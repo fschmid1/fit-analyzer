@@ -58,6 +58,12 @@ export type IcuSyncAction =
 	| {
 			kind: "upsert";
 			key: string;
+			/**
+			 * The uid key the event actually carries when it differs from `key`
+			 * (an adopted event whose uid has drifted from its current identity).
+			 * Write marks are stored under this key so edit detection keeps working.
+			 */
+			markKey?: string;
 			row: CalendarSyncRow;
 			event: IntervalsIcuEventInput;
 			existingId: number | null;
@@ -89,7 +95,9 @@ export function icuUid(syncKey: string): string {
 /** Sync key of one of our events, or null for anyone else's. */
 export function icuEventSyncKey(ev: IntervalsIcuEvent): string | null {
 	if (ev.category && ev.category !== "WORKOUT") return null;
-	const uid = ev.uid ?? "";
+	// `external_id` mirrors the uid; keeping it as a fallback recognises events
+	// whose uid did not survive a round trip.
+	const uid = ev.uid ?? ev.external_id ?? "";
 	return uid.startsWith(ICU_UID_PREFIX)
 		? uid.slice(ICU_UID_PREFIX.length)
 		: null;
@@ -100,6 +108,39 @@ function eventWallStart(ev: IntervalsIcuEvent): string | null {
 	const local = ev.start_date_local;
 	if (!local || local.length < 16) return null;
 	return `${local.slice(0, 10)}T${local.slice(11, 16)}`;
+}
+
+/**
+ * The sync key an event represents *now*, from its current wall-clock start and
+ * name. The uid keeps the key an event was written with; when the athlete moves
+ * or renames it, this is the key it has today. The merge matches on the uid
+ * first and falls back to this, so an edited event is adopted in place instead
+ * of being left behind while a twin is created.
+ */
+export function icuEventCurrentKey(ev: IntervalsIcuEvent): string | null {
+	const start = eventWallStart(ev);
+	const focus = (ev.name ?? "").trim();
+	if (!start || !focus) return null;
+	return planSyncKey({
+		date: start.slice(0, 10),
+		startTime: start.slice(11, 16),
+		focus,
+	});
+}
+
+/**
+ * The write mark to store for an upsert: the provider's own `updated`
+ * timestamp when it returns the event, else our clock. Using the provider time
+ * keeps edit detection independent of clock skew between us and intervals.icu.
+ */
+export function icuWrittenAt(
+	confirmed: IntervalsIcuEvent | undefined,
+	fallback: number,
+): number {
+	const parsed = confirmed?.updated
+		? Date.parse(confirmed.updated)
+		: Number.NaN;
+	return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function eventDurationMinutes(ev: IntervalsIcuEvent): number {
@@ -285,11 +326,20 @@ export function mergeIcuPlan(
 
 	const existingByKey = new Map<string, IntervalsIcuEvent>();
 	const duplicates: IntervalsIcuEvent[] = [];
+	const currentKeyByEventId = new Map<number, string>();
+	const byCurrentKey = new Map<string, IntervalsIcuEvent[]>();
 	for (const ev of existing) {
 		const key = icuEventSyncKey(ev);
 		if (!key) continue;
 		if (existingByKey.has(key)) duplicates.push(ev);
 		else existingByKey.set(key, ev);
+
+		const currentKey = icuEventCurrentKey(ev);
+		if (!currentKey) continue;
+		currentKeyByEventId.set(ev.id, currentKey);
+		const list = byCurrentKey.get(currentKey);
+		if (list) list.push(ev);
+		else byCurrentKey.set(currentKey, [ev]);
 	}
 
 	// Edit detection is independent of `respectEdits`: a projection reports the
@@ -307,14 +357,47 @@ export function mergeIcuPlan(
 	result.errors.push(...errors);
 	const seenKeys = new Set(valid.map((v) => v.key));
 
+	// Match plan entries to our events. A uid match wins; otherwise an event
+	// whose *current* start/name matches is adopted in place. The uid records
+	// the key an event was written with, so after an athlete moves or renames it
+	// the uid no longer matches the plan — adopting the event prevents the old
+	// one from being left behind while a twin is written. Events recognised only
+	// by `external_id` (their uid did not survive) are not adopted: they are
+	// removed by the cleanup below and written fresh, which is safe because an
+	// upsert could not match them by uid anyway.
+	const assigned = new Map<string, IntervalsIcuEvent>();
+	const claimedIds = new Set<number>();
+	for (const { key, startWall } of valid) {
+		if (startWall <= nowWall) continue;
+		const ev = existingByKey.get(key);
+		if (!ev || claimedIds.has(ev.id)) continue;
+		assigned.set(key, ev);
+		claimedIds.add(ev.id);
+	}
+	for (const { key, startWall } of valid) {
+		if (startWall <= nowWall || assigned.has(key)) continue;
+		const candidates = byCurrentKey.get(key);
+		const ev = candidates?.find(
+			(c) => !claimedIds.has(c.id) && (c.uid ?? "").startsWith(ICU_UID_PREFIX),
+		);
+		if (!ev) continue;
+		assigned.set(key, ev);
+		claimedIds.add(ev.id);
+	}
+
 	for (const { workout, key, startWall } of valid) {
 		if (startWall <= nowWall) {
 			result.notScheduled.push(planSyncRow(workout));
 			continue;
 		}
 
-		const existingEvent = existingByKey.get(key);
-		if (existingEvent && isEdited(existingEvent, key)) {
+		const existingEvent = assigned.get(key);
+		// Marks belong to the uid the event actually carries, even when its
+		// current identity (and therefore the plan key) has moved on.
+		const existingKey = existingEvent
+			? (icuEventSyncKey(existingEvent) ?? key)
+			: key;
+		if (existingEvent && isEdited(existingEvent, existingKey)) {
 			if (options.respectEdits) {
 				result.skipped.push(planSyncRow(workout));
 				continue;
@@ -323,12 +406,21 @@ export function mergeIcuPlan(
 		}
 
 		const event = buildIcuEvent(workout);
+		if (existingEvent && existingKey !== key) {
+			// Reuse the event's uid so upsertOnUid updates it in place. The next
+			// sync matches it by its current identity again, so a stale uid keeps
+			// working instead of producing another copy.
+			const uid = icuUid(existingKey);
+			event.uid = uid;
+			event.external_id = uid;
+		}
 		const changed = !existingEvent || icuEventsDiffer(existingEvent, event);
 		if (existingEvent && !changed) continue;
 
 		actions.push({
 			kind: "upsert",
 			key,
+			...(existingEvent && existingKey !== key ? { markKey: existingKey } : {}),
 			row: planSyncRow(workout),
 			event,
 			existingId: existingEvent?.id ?? null,
@@ -340,15 +432,23 @@ export function mergeIcuPlan(
 	for (const ev of existing) {
 		const key = icuEventSyncKey(ev);
 		if (!key) continue;
+		if (claimedIds.has(ev.id)) continue;
+
 		const isDuplicate = duplicates.includes(ev);
-		if (!isDuplicate && seenKeys.has(key)) continue;
+		const currentKey = currentKeyByEventId.get(ev.id) ?? null;
+		// A twin is either the same uid twice or an app-owned event whose
+		// current identity is already represented by a claimed event. It
+		// belongs to no plan entry, so it is removed even if it was edited.
+		const isTwin =
+			isDuplicate || (currentKey !== null && seenKeys.has(currentKey));
+		if (!isTwin && seenKeys.has(key)) continue;
 
 		const startWall = eventWallStart(ev);
 		if (startWall == null || startWall <= nowWall) {
 			// Started or past: never touched, duplicates included.
 			continue;
 		}
-		if (isDuplicate) {
+		if (isTwin) {
 			actions.push({ kind: "delete", key, row: rowOfEvent(ev), event: ev });
 			result.deleted += 1;
 			result.deletedRows.push(rowOfEvent(ev));

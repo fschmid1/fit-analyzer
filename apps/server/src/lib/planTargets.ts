@@ -39,6 +39,7 @@ import { getIntervalsIcuConnection } from "./intervalsIcuConnection.js";
 import {
 	icuEventSyncKey,
 	icuRemovalCandidates,
+	icuWrittenAt,
 	mergeIcuPlan,
 } from "./intervalsIcuPlanSync.js";
 import {
@@ -252,17 +253,28 @@ async function syncIcuTarget(
 	const upserts = actions.filter((a) => a.kind === "upsert");
 	if (upserts.length > 0) {
 		try {
-			await upsertIntervalsIcuEvents(
+			const confirmed = await upsertIntervalsIcuEvents(
 				apiKey,
 				upserts
 					.map((a) => (a.kind === "upsert" ? a.event : null))
 					.filter((e): e is NonNullable<typeof e> => e !== null),
 			);
+			const confirmedByUid = new Map<string, IntervalsIcuEvent>();
+			for (const event of confirmed) {
+				const uid = event.uid ?? event.external_id;
+				if (uid) confirmedByUid.set(uid, event);
+			}
 			for (const action of upserts) {
 				if (action.kind !== "upsert") continue;
+				// Use intervals.icu's own `updated` timestamp as the write mark so
+				// a clock skew or a slow bulk write cannot make our own events look
+				// like athlete edits on the next sync.
 				recordPlanSyncMark(userId, "intervalsIcu", {
-					syncKey: action.key,
-					writtenAt,
+					syncKey: action.markKey ?? action.key,
+					writtenAt: icuWrittenAt(
+						confirmedByUid.get(action.event.uid),
+						writtenAt,
+					),
 				});
 				if (action.existingId != null) applied.updated.push(action.row);
 				else applied.created.push(action.row);

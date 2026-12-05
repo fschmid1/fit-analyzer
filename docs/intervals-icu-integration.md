@@ -73,6 +73,17 @@ without the prefix belongs to the athlete (race, note, own workout) and is
 never touched. Because intervals.icu has no extended properties, the server
 records `plan_sync_marks(user_id, target, sync_key, written_at)` and compares
 `event.updated` against it (with a 60 s write skew) to detect athlete edits.
+The mark is the `updated` timestamp intervals.icu returns for the write, not
+our clock, so clock skew and slow bulk writes cannot make our own events look
+like edits.
+
+The uid keeps the key an event was *written* with. If the athlete renames or
+moves it, the uid no longer matches its current date/time/name. The merge
+therefore matches a plan entry by uid first and by the event's **current
+identity** second, adopting the event in place instead of leaving the old one
+behind and writing a twin. App-owned events whose current identity duplicates
+an adopted event are removed, so copies accumulated by earlier syncs are
+cleaned up on the next write.
 
 ## Activity import
 
