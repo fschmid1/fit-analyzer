@@ -335,11 +335,13 @@ describe("mergeIcuPlan", () => {
 		expect(actions).toHaveLength(0);
 	});
 
-	it("adopts an event whose uid no longer matches its current identity", () => {
+	it("adopts an event whose external id no longer matches its current identity", () => {
 		const staleKey = "2026-09-20T17:00|threshold intervals";
+		const staleExternalId = `${ICU_UID_PREFIX}${staleKey}`;
 		const existing = event({
 			id: 42,
-			uid: `${ICU_UID_PREFIX}${staleKey}`,
+			uid: "f1094561-6fad-448c-8465-3933d004b228",
+			external_id: staleExternalId,
 			start_date_local: "2026-10-01T17:00:00",
 			name: "Threshold intervals",
 		});
@@ -360,17 +362,19 @@ describe("mergeIcuPlan", () => {
 		if (action?.kind !== "upsert") throw new Error("expected an upsert");
 		expect(action.existingId).toBe(42);
 		expect(action.markKey).toBe(staleKey);
-		expect(action.event.uid).toBe(`${ICU_UID_PREFIX}${staleKey}`);
+		expect(action.event.external_id).toBe(staleExternalId);
 	});
 
-	it("removes a twin with the same current identity but a stale uid", () => {
+	it("removes a twin with the same current identity but a stale external id", () => {
 		const first = event({
 			id: 7,
-			uid: `${ICU_UID_PREFIX}2026-09-01T17:00|threshold intervals`,
+			uid: "f1094561-6fad-448c-8465-3933d004b228",
+			external_id: `${ICU_UID_PREFIX}2026-09-01T17:00|threshold intervals`,
 		});
 		const twin = event({
 			id: 8,
-			uid: `${ICU_UID_PREFIX}2026-09-02T17:00|threshold intervals`,
+			uid: "712fdc9d-eb31-45bb-afe4-41c3f8cb2ad6",
+			external_id: `${ICU_UID_PREFIX}2026-09-02T17:00|threshold intervals`,
 		});
 		const { actions, result } = mergeIcuPlan(
 			[workout()],
@@ -390,7 +394,8 @@ describe("mergeIcuPlan", () => {
 		const staleKey = "2026-09-20T17:00|old focus";
 		const existing = event({
 			id: 11,
-			uid: `${ICU_UID_PREFIX}${staleKey}`,
+			uid: "b8848a9d-3b9a-40bd-aef8-82171ebb98ff",
+			external_id: `${ICU_UID_PREFIX}${staleKey}`,
 			start_date_local: "2026-10-01T17:00:00",
 			name: "Threshold intervals",
 			updated: new Date(NOW_MS - 60 * 60_000).toISOString(),
@@ -446,6 +451,28 @@ describe("icuWrittenAt", () => {
 describe("icuEventSyncKey", () => {
 	it("returns null for someone else's event", () => {
 		expect(icuEventSyncKey(event({ uid: "someone-else" }))).toBeNull();
+	});
+
+	it("recognises the external id when intervals.icu replaced the uid", () => {
+		expect(
+			icuEventSyncKey(
+				event({
+					uid: "f1094561-6fad-448c-8465-3933d004b228",
+					external_id: `${ICU_UID_PREFIX}2026-10-01T17:00|threshold intervals`,
+				}),
+			),
+		).toBe("2026-10-01T17:00|threshold intervals");
+	});
+
+	it("prefers the external id over a uid that also carries the prefix", () => {
+		expect(
+			icuEventSyncKey(
+				event({
+					uid: `${ICU_UID_PREFIX}old`,
+					external_id: `${ICU_UID_PREFIX}new`,
+				}),
+			),
+		).toBe("new");
 	});
 
 	it("returns null for a non-workout category", () => {

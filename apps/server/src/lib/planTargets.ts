@@ -259,10 +259,10 @@ async function syncIcuTarget(
 					.map((a) => (a.kind === "upsert" ? a.event : null))
 					.filter((e): e is NonNullable<typeof e> => e !== null),
 			);
-			const confirmedByUid = new Map<string, IntervalsIcuEvent>();
+			const confirmedByExternalId = new Map<string, IntervalsIcuEvent>();
 			for (const event of confirmed) {
-				const uid = event.uid ?? event.external_id;
-				if (uid) confirmedByUid.set(uid, event);
+				const externalId = event.external_id ?? event.uid;
+				if (externalId) confirmedByExternalId.set(externalId, event);
 			}
 			for (const action of upserts) {
 				if (action.kind !== "upsert") continue;
@@ -272,7 +272,7 @@ async function syncIcuTarget(
 				recordPlanSyncMark(userId, "intervalsIcu", {
 					syncKey: action.markKey ?? action.key,
 					writtenAt: icuWrittenAt(
-						confirmedByUid.get(action.event.uid),
+						confirmedByExternalId.get(action.event.external_id),
 						writtenAt,
 					),
 				});

@@ -154,8 +154,10 @@ export async function listIntervalsIcuEvents(
 }
 
 /**
- * Create/update events by uid. `upsertOnUid` is available to every credential,
- * unlike `upsert` on external_id which is scoped to OAuth-app-created events.
+ * Create/update events by `external_id`. intervals.icu replaces the `uid` we
+ * write with its own UUID, but preserves `external_id`, so that is the identity
+ * we upsert on. `upsert` on external_id works for events with a personal API
+ * key (unlike activities, which scope it to OAuth-app-created rows).
  */
 export async function upsertIntervalsIcuEvents(
 	apiKey: string,
@@ -163,8 +165,8 @@ export async function upsertIntervalsIcuEvents(
 ): Promise<IntervalsIcuEvent[]> {
 	if (events.length === 0) return [];
 	const params = new URLSearchParams({
-		upsertOnUid: "true",
-		upsert: "false",
+		upsert: "true",
+		upsertOnUid: "false",
 		updatePlanApplied: "false",
 	});
 	const res = await icuFetch(
