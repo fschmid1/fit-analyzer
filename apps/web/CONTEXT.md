@@ -32,6 +32,10 @@ _Avoid_: rider, client, trainee
 A recorded ride: the FIT-derived summary, records, laps and intervals the app stores and analyses. Distinct from a **Planned workout**, which is prescribed rather than recorded.
 _Avoid_: session, workout (that word belongs to a Planned workout)
 
+**Activity analysis**:
+The coach's structured report on one Activity, with its fixed sections. The web only shows it: either the stored report, or the coach run still producing it, which the page attaches to and can stop or ask to redo.
+_Avoid_: ride summary, ride report, AI analysis, review (the summary is the recorded data, not the coach's reading of it)
+
 **Cross-training session**:
 A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu as a summary and shown in Activity History beside the rides, with its notes and tags. Read-only and never charted; the coach uses it as load and scheduling context. Distinct from an **Activity**, which is a ride.
 _Avoid_: activity, workout, gym log

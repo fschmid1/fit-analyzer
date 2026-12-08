@@ -18,6 +18,10 @@ _Avoid_: length, brevity, tone, detail level
 The athlete's own free-form standing instructions, appended to every coach system prompt and subordinate to the built-in rules. Empty by default and capped at 2000 characters.
 _Avoid_: system prompt, custom prompt (the athlete adds to the prompt, never replaces it)
 
+**Coach run**:
+One execution of the coach that produces one reply: a trainer chat answer or an activity analysis. The server owns it and stores its result; a client only attaches to watch it.
+_Avoid_: stream, generation, job, request (a stream is the view a client attaches to, not the run itself)
+
 ### Athlete and activity
 
 **Athlete**:
@@ -27,6 +31,10 @@ _Avoid_: rider, client, trainee
 **Activity**:
 A recorded ride: the FIT-derived summary, records, laps and intervals the app stores and analyses. Distinct from a **Planned workout**, which is prescribed rather than recorded.
 _Avoid_: session, workout (that word belongs to a Planned workout)
+
+**Activity analysis**:
+The coach's structured report on one Activity, with its fixed sections. Its state (never requested, waiting, running, done, failed) crosses between server and web as part of the stored activity; a row from before the state existed is done when it holds a report and otherwise never requested.
+_Avoid_: ride summary, ride report, AI analysis, review (the summary is the recorded data, not the coach's reading of it)
 
 **Cross-training session**:
 A completed non-ride training session — strength, run, swim, yoga — the server imports from intervals.icu as a summary: date, sport, duration, heart rate, training load, kilograms lifted, notes and tags. Never records, never charted. Distinct from an **Activity**, which is a ride, and from a **Planned workout**, which is prescribed.

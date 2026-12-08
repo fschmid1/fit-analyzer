@@ -28,6 +28,7 @@ import {
 	type ModelEntry,
 } from "@fit-analyzer/shared";
 import {
+	cancelTrainerStream,
 	fetchTrainerHistory,
 	importTrainerChat,
 	saveTrainerHistory,
@@ -238,6 +239,11 @@ export function TrainerChat({
 	// and unknown models → undefined → no chip (fail open to silence).
 	const attachmentsBlindToModel = isKnownTextOnlyModel(activeModel) === true;
 
+	// A coach run belongs to the server, so one that was started earlier (in
+	// this tab or any other) is still going. Pick up its stream and render
+	// it from the beginning; the stored history already holds every turn
+	// that completed before this page loaded.
+	const [resuming, setResuming] = useState(false);
 	useEffect(() => {
 		const activeStream = loadActiveTrainerStream(threadId);
 		if (!activeStream) return;
@@ -245,7 +251,13 @@ export function TrainerChat({
 		const abortController = new AbortController();
 		let baseMessages = stripTrailingAssistant(initialMessages);
 		setMessages(baseMessages);
+		setResuming(true);
 
+		const finish = () => {
+			setResuming(false);
+			clearActiveTrainerStream(threadId);
+			clearTrainerDraft(threadId);
+		};
 		streamResumedChat(
 			activeStream.streamId,
 			(chunk) => {
@@ -256,26 +268,33 @@ export function TrainerChat({
 					chunk.type === "RUN_FINISHED" &&
 					chunk.finishReason !== "tool_calls"
 				) {
-					clearActiveTrainerStream(threadId);
-					clearTrainerDraft(threadId);
-					// `useTrainerHistoryPersist` will save the full merged history
-					// on the streaming → ready transition.
+					// The reply is persisted by the server; the merged
+					// history is saved when this client's own state settles.
+					finish();
 				}
 				if (chunk.type === "RUN_ERROR") {
-					clearActiveTrainerStream(threadId);
-					clearTrainerDraft(threadId);
+					finish();
 				}
 			},
 			abortController.signal,
-		).catch((resumeError) => {
-			if (resumeError instanceof Error && resumeError.name === "AbortError")
-				return;
-			console.error("Failed to resume trainer stream:", resumeError);
-		});
+		)
+			// A normal return means the server sent [DONE]: the run is over.
+			// Otherwise this connection dropped while the run carries on;
+			// keep the marker so the next visit reattaches.
+			.then((done) => {
+				setResuming(false);
+				if (done) finish();
+			})
+			.catch((resumeError) => {
+				setResuming(false);
+				if (resumeError instanceof Error && resumeError.name === "AbortError")
+					return;
+				// The run itself is unaffected by this connection failing.
+				console.error("Failed to resume trainer stream:", resumeError);
+			});
 
 		return () => {
 			abortController.abort();
-			clearActiveTrainerStream(threadId);
 		};
 	}, [initialMessages, setMessages, threadId]);
 
@@ -637,6 +656,21 @@ export function TrainerChat({
 		[messages, setMessages, threadId, ensureFullHistory, toolCalls],
 	);
 
+	// The run lives on the server, so detaching is not enough to stop it:
+	// ask the server to cancel it, otherwise it would finish and be stored
+	// as if the athlete had let it run. Read the marker before stop(),
+	// since stop() aborts the connection and the abort path only detaches.
+	const cancelActiveRun = useCallback(() => {
+		const active = loadActiveTrainerStream(threadId);
+		stop();
+		if (active) cancelTrainerStream(active.streamId).catch(() => {});
+		clearActiveTrainerStream(threadId);
+	}, [stop, threadId]);
+
+	const handleStop = useCallback(() => {
+		cancelActiveRun();
+	}, [cancelActiveRun]);
+
 	const isGeneralChat = activityId === "general";
 
 	return (
@@ -692,7 +726,7 @@ export function TrainerChat({
 					</span>
 					<span className="truncate text-xs text-[#94a3b8]">
 						{status === "submitted" && "Sending…"}
-						{status === "streaming" && "Responding…"}
+						{(status === "streaming" || resuming) && "Responding…"}
 						{(status === "ready" || status === "error") &&
 							(coachModelName
 								? `${coachModelName} via ${getModelProvider(activeModel) === "ollama-cloud" ? "Ollama Cloud" : "OpenRouter"} · ${totalServerMessages} message${totalServerMessages === 1 ? "" : "s"}`
@@ -770,7 +804,8 @@ export function TrainerChat({
 
 					{messages.map((msg, msgIndex) => {
 						const isLastMsg = msg.id === lastMessageId;
-						const isCurrentlyStreaming = isLastMsg && status === "streaming";
+						const isCurrentlyStreaming =
+							isLastMsg && (status === "streaming" || resuming);
 
 						const handleRetry = async () => {
 							const msgText = getTextContent(msg);
@@ -796,7 +831,10 @@ export function TrainerChat({
 							};
 							const sendContent = buildContent(msgText, msgRefs);
 							if (msg.role === "user") {
-								if (isLoading) stop();
+								// Resending supersedes any in-flight run; cancel it on
+								// the server so it cannot append a reply to the
+								// history we are about to truncate.
+								if (isLoading) cancelActiveRun();
 								const truncated = messages.slice(0, msgIndex);
 								setMessages(truncated);
 								const full = await ensureFullHistory(
@@ -806,7 +844,10 @@ export function TrainerChat({
 									.filter((m) => m.role === "user" || m.role === "assistant")
 									.map(toTrainerMessage)
 									.filter(isPersistableTrainerMessage);
-								saveTrainerHistory(threadId, toSave).catch(console.error);
+								// Await the whole-history PUT: the server appends the
+								// new user turn separately, and a late PUT would
+								// delete the question while keeping its reply.
+								await saveTrainerHistory(threadId, toSave).catch(console.error);
 								setTotalServerMessages((n) => Math.max(0, n - 1));
 								await sendMessage(sendContent);
 								return;
@@ -826,7 +867,9 @@ export function TrainerChat({
 							const userText = getTextContent(userMsg);
 							const userRefs = getAttachmentRefs(userMsg);
 							const userContent = buildContent(userText, userRefs);
-							if (isLoading) stop();
+							// Same as above: superseding the run must cancel it on
+							// the server before the history it writes to is truncated.
+							if (isLoading) cancelActiveRun();
 							const truncated = messages.slice(0, lastUserIndex);
 							setMessages(truncated);
 							const full = await ensureFullHistory(
@@ -836,7 +879,10 @@ export function TrainerChat({
 								.filter((m) => m.role === "user" || m.role === "assistant")
 								.map(toTrainerMessage)
 								.filter(isPersistableTrainerMessage);
-							saveTrainerHistory(threadId, toSave).catch(console.error);
+							// Await the whole-history PUT before sending: the server
+							// appends the new user turn separately, and a late PUT
+							// would delete the question while keeping its reply.
+							await saveTrainerHistory(threadId, toSave).catch(console.error);
 							setTotalServerMessages((n) => Math.max(0, n - 1));
 							await sendMessage(userContent);
 						};
@@ -987,13 +1033,10 @@ export function TrainerChat({
 							onToggleFavorite={onToggleFavorite}
 						/>
 						<div className="ml-auto">
-							{isLoading ? (
+							{isLoading || resuming ? (
 								<button
 									type="button"
-									onClick={() => {
-										stop();
-										clearActiveTrainerStream(threadId);
-									}}
+									onClick={handleStop}
 									title="Stop generation"
 									className="flex items-center justify-center w-8 h-8 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/30 text-rose-400 transition-all duration-200 cursor-pointer shrink-0"
 								>

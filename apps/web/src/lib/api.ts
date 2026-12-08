@@ -2,6 +2,7 @@ import {
 	AVAILABLE_MODELS,
 	type ActivityListItem,
 	type ActivityStats,
+	type AnalysisStatus,
 	type AthleteProfile,
 	type CoachModelSettings,
 	type CoachVerbosity,
@@ -336,6 +337,8 @@ export async function fetchActivity(id: string): Promise<
 		customRanges: [number, number][];
 		analysis?: string | null;
 		analysisToolCalls?: UIToolCall[];
+		analysisStatus: AnalysisStatus;
+		analysisError: string | null;
 	}
 > {
 	const res = await fetch(`${API_BASE}/activities/${id}`);
@@ -354,6 +357,8 @@ export async function fetchActivity(id: string): Promise<
 		customRanges: data.customRanges ?? [],
 		analysis: data.analysis ?? null,
 		analysisToolCalls: data.analysisToolCalls ?? undefined,
+		analysisStatus: data.analysisStatus ?? "idle",
+		analysisError: data.analysisError ?? null,
 	};
 }
 
@@ -361,33 +366,26 @@ export interface StreamActivityAnalysisCallbacks {
 	onText?: (text: string) => void;
 	onToolChunk?: (chunk: ToolStreamChunk) => void;
 	onError?: (error: { message: string }) => void;
-	/** Called with the server-assigned stream id when the request starts. */
-	onStreamId?: (streamId: string) => void;
 }
 
+/**
+ * Watch the coach's analysis of one ride. The analysis runs on the server;
+ * this only attaches to it. A page that reopens mid-analysis attaches to the
+ * same run and receives its chunks from the beginning.
+ */
 export async function streamActivityAnalysis(
 	activityId: string,
 	callbacks: StreamActivityAnalysisCallbacks,
 	signal?: AbortSignal,
-	resumeStreamId?: string,
-): Promise<{ text: string; toolCalls: UIToolCall[] }> {
-	const headers: Record<string, string> = {};
-	if (resumeStreamId) {
-		headers["x-stream-id"] = resumeStreamId;
-	}
-	const res = await fetch(`${API_BASE}/trainer/analyze/${activityId}`, {
-		method: "POST",
-		signal,
-		headers,
-	});
+	options: { regenerate?: boolean } = {},
+): Promise<{ text: string; toolCalls: UIToolCall[]; complete: boolean }> {
+	const res = await fetch(
+		`${API_BASE}/trainer/analyze/${activityId}${options.regenerate ? "?regenerate=true" : ""}`,
+		{ method: "POST", signal },
+	);
 	if (!res.ok) {
 		const data = await res.json().catch(() => ({ error: "Analysis failed" }));
 		throw new Error((data as { error?: string }).error ?? "Analysis failed");
-	}
-
-	const streamId = res.headers.get("x-stream-id") ?? undefined;
-	if (streamId) {
-		callbacks.onStreamId?.(streamId);
 	}
 
 	const reader = res.body?.getReader();
@@ -414,7 +412,7 @@ export async function streamActivityAnalysis(
 			const payload = dataLine.slice(6).trim();
 			if (payload === "[DONE]") {
 				callbacks.onText?.(accumulated);
-				return { text: accumulated, toolCalls };
+				return { text: accumulated, toolCalls, complete: true };
 			}
 			if (!payload) continue;
 			try {
@@ -481,8 +479,11 @@ export async function streamActivityAnalysis(
 		throw new Error("Analysis aborted");
 	}
 
+	// The connection closed before the server's final marker, so the analysis
+	// is still running or has failed elsewhere; the text gathered so far is
+	// not a finished report.
 	callbacks.onText?.(accumulated);
-	return { text: accumulated, toolCalls };
+	return { text: accumulated, toolCalls, complete: false };
 }
 
 export async function saveActivityToServer(
@@ -658,8 +659,17 @@ export async function fetchTrainerHistory(
 			nextCursor: null,
 			hasMore: false,
 			total: 0,
+			activeStreamId: null,
 		};
 	return res.json();
+}
+
+/** Ask the server to stop the coach run behind a stream. The run outlives the page, so detaching is not enough. */
+export async function cancelTrainerStream(streamId: string): Promise<void> {
+	await fetch(`${API_BASE}/trainer/chat/${streamId}`, {
+		method: "DELETE",
+		credentials: "same-origin",
+	});
 }
 
 export async function saveTrainerHistory(

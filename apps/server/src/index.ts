@@ -21,8 +21,13 @@ import {
 	startPlanRefreshScheduler,
 } from "./lib/planRefreshScheduler.js";
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
+import { startActivityAnalysisWorker } from "./lib/activityAnalysis.js";
 
 initTools();
+
+// Activity analysis: rides are queued for the coach as they are imported.
+// A run interrupted by a restart is put back in line, then the queue starts.
+startActivityAnalysisWorker();
 
 // Weekly Plan refresh (ADR-0003): register the hourly tick and run one catch-up
 // pass on startup so a missed week is refreshed after downtime.

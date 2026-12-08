@@ -28,6 +28,7 @@ import {
 	clearActiveTrainerStream,
 	clearTrainerDraft,
 	loadTrainerDraft,
+	saveActiveTrainerStream,
 } from "../lib/trainerStreamState";
 import { ThreadSidebar } from "./trainer/ThreadSidebar";
 import { TrainerChat } from "./trainer/TrainerChat";
@@ -183,6 +184,13 @@ export function TrainerView({
 		})
 			.then((h) => {
 				if (abortController.signal.aborted) return;
+				// The server knows whether a coach run is still going for this
+				// thread; trust it over what this browser remembers from last time.
+				if (h.activeStreamId) {
+					saveActiveTrainerStream(activeThreadId, h.activeStreamId);
+				} else {
+					clearActiveTrainerStream(activeThreadId);
+				}
 				const draft = loadTrainerDraft(activeThreadId);
 				const messages = draft ?? h.messages.map(toUIMessage);
 				const toolCalls = reconstructToolCalls(h.messages);

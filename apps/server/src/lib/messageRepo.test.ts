@@ -45,6 +45,40 @@ function seedThread(): {
 }
 
 describe("messageRepo", () => {
+	describe("appendIfAbsent", () => {
+		it("appends new messages and leaves existing ids untouched", () => {
+			const { threadId, messages } = seedThread();
+			const kept = makeMessage("user", "original", "2025-01-01T00:00:00.000Z");
+			messages.insertMany(threadId, [kept]);
+
+			const reply = makeMessage("assistant", "hi", "2025-01-01T00:00:01.000Z");
+			const inserted = messages.appendIfAbsent(threadId, [
+				{ ...kept, content: "edited copy" },
+				reply,
+			]);
+
+			expect(inserted).toEqual([reply.id]);
+			const all = messages.getAll(threadId);
+			expect(all.map((m) => [m.id, m.content])).toEqual([
+				[kept.id, "original"],
+				[reply.id, "hi"],
+			]);
+		});
+
+		it("persists tool calls on an appended reply", () => {
+			const { threadId, messages } = seedThread();
+			const toolCall = makeToolCall("zone_analysis");
+			const reply: TrainerMessage = {
+				...makeMessage("assistant", "", "2025-01-01T00:00:01.000Z"),
+				toolCalls: [toolCall],
+			};
+
+			messages.appendIfAbsent(threadId, [reply]);
+
+			expect(messages.getAll(threadId)[0]?.toolCalls).toEqual([toolCall]);
+		});
+	});
+
 	describe("insertMany + getAll", () => {
 		it("inserts and retrieves all messages in ascending order", () => {
 			const { threadId, messages } = seedThread();

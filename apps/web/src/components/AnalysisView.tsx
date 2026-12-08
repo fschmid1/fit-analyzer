@@ -1,4 +1,5 @@
 import type {
+	AnalysisStatus,
 	Interval,
 	ParsedActivity,
 	ChartHighlight,
@@ -23,6 +24,8 @@ interface AnalysisViewProps {
 	activityId: string;
 	analysis?: string | null;
 	analysisToolCalls?: UIToolCall[];
+	analysisStatus: AnalysisStatus;
+	analysisError: string | null;
 	isSendingToTrainer?: boolean;
 	selectionRange: [number, number] | null;
 	chartZoom: [number, number] | null;
@@ -44,6 +47,8 @@ export function AnalysisView({
 	activityId,
 	analysis,
 	analysisToolCalls,
+	analysisStatus,
+	analysisError,
 	isSendingToTrainer,
 	selectionRange,
 	chartZoom,
@@ -99,9 +104,13 @@ export function AnalysisView({
 			<SummaryCards summary={activity.summary} />
 
 			<ActivityAnalysis
+				// One panel per ride: it holds the analysis state the ride loaded with.
+				key={activityId}
 				activityId={activityId}
 				initialAnalysis={analysis}
 				initialToolCalls={analysisToolCalls}
+				analysisStatus={analysisStatus}
+				analysisError={analysisError}
 				onSendToTrainer={onSendAnalysisToTrainer}
 				isSendingToTrainer={isSendingToTrainer}
 			/>

@@ -9,7 +9,11 @@ import {
 	type CompareColumnHandle,
 	type CompareColumnStatus,
 } from "./trainer/CompareColumn";
-import { loadTrainerDraft } from "../lib/trainerStreamState";
+import {
+	clearActiveTrainerStream,
+	loadTrainerDraft,
+	saveActiveTrainerStream,
+} from "../lib/trainerStreamState";
 
 export const MAX_COMPARE_THREADS = 4;
 export const TRAINER_PAGE_SIZE = 20;
@@ -77,6 +81,15 @@ export function TrainerCompareView({
 						const history = await fetchTrainerHistory(thread.id, undefined, {
 							limit: TRAINER_PAGE_SIZE,
 						});
+						// The run lives on the server, so it may still be going even
+						// though this column just loaded. Trust the server over what
+						// this browser remembers: a stale marker would resume a run
+						// that already finished, a missing one would drop a live run.
+						if (history.activeStreamId) {
+							saveActiveTrainerStream(thread.id, history.activeStreamId);
+						} else {
+							clearActiveTrainerStream(thread.id);
+						}
 						const draft = loadTrainerDraft(thread.id);
 						return [
 							thread.id,

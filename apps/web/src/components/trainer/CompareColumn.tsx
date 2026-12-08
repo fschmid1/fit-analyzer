@@ -18,7 +18,7 @@ import {
 	type ModelEntry,
 	type TrainerThread,
 } from "@fit-analyzer/shared";
-import { fetchTrainerHistory } from "../../lib/api";
+import { cancelTrainerStream, fetchTrainerHistory } from "../../lib/api";
 import { createTrainerStreamConnection } from "../../lib/trainerStreamConnection";
 import {
 	clearActiveTrainerStream,
@@ -146,6 +146,11 @@ export const CompareColumn = forwardRef<
 		},
 		stop: () => {
 			stopRef.current();
+			// The run lives on the server, so detaching is not enough to stop
+			// it: ask the server to cancel it, otherwise it would finish and be
+			// stored as if the athlete had let it run.
+			const active = loadActiveTrainerStream(thread.id);
+			if (active) cancelTrainerStream(active.streamId).catch(() => {});
 			clearActiveTrainerStream(thread.id);
 		},
 		isLoading,
@@ -196,6 +201,14 @@ export const CompareColumn = forwardRef<
 			setToolCalls([]);
 			const abortController = new AbortController();
 
+			// Only a run the server has ended is done. A connection that drops
+			// earlier leaves the run in progress, so the marker stays and the
+			// next visit reattaches.
+			const finish = () => {
+				clearActiveTrainerStream(thread.id);
+				clearTrainerDraft(thread.id);
+			};
+
 			streamResumedChat(
 				activeStream.streamId,
 				(chunk) => {
@@ -209,24 +222,29 @@ export const CompareColumn = forwardRef<
 						chunk.type === "RUN_FINISHED" &&
 						chunk.finishReason !== "tool_calls"
 					) {
-						clearActiveTrainerStream(thread.id);
-						clearTrainerDraft(thread.id);
+						// The reply is persisted by the server; the merged
+						// history is saved when this client's own state settles.
+						finish();
 					}
 					if (chunk.type === "RUN_ERROR") {
-						clearActiveTrainerStream(thread.id);
-						clearTrainerDraft(thread.id);
+						finish();
 					}
 				},
 				abortController.signal,
-			).catch((resumeError) => {
-				if (resumeError instanceof Error && resumeError.name === "AbortError")
-					return;
-				console.error("Failed to resume trainer stream:", resumeError);
-			});
+			)
+				// True means the server sent [DONE], so the run is over.
+				.then((done) => {
+					if (done) finish();
+				})
+				.catch((resumeError) => {
+					if (resumeError instanceof Error && resumeError.name === "AbortError")
+						return;
+					// The run itself is unaffected by this connection failing.
+					console.error("Failed to resume trainer stream:", resumeError);
+				});
 
 			return () => {
 				abortController.abort();
-				clearActiveTrainerStream(thread.id);
 			};
 		}
 

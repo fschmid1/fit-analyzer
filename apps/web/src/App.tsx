@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import { Routes, Route, useNavigate, useMatch } from "react-router-dom";
 import type {
 	ActivityListItem,
+	AnalysisStatus,
 	CrossTrainingSession,
 	Interval,
 	ParsedActivity,
@@ -53,6 +54,8 @@ function App() {
 	const [user, setUser] = useState<UserInfo | null>(null);
 	const [analysis, setAnalysis] = useState<string | null>(null);
 	const [analysisToolCalls, setAnalysisToolCalls] = useState<UIToolCall[]>([]);
+	const [analysisStatus, setAnalysisStatus] = useState<AnalysisStatus>("idle");
+	const [analysisError, setAnalysisError] = useState<string | null>(null);
 
 	const [selectionRange, setSelectionRange] = useState<[number, number] | null>(
 		null,
@@ -92,6 +95,8 @@ function App() {
 					setActivityId(data.id);
 					setAnalysis(data.analysis ?? null);
 					setAnalysisToolCalls(data.analysisToolCalls ?? []);
+					setAnalysisStatus(data.analysisStatus);
+					setAnalysisError(data.analysisError);
 
 					const mins = data.intervalMinutes || "";
 					setSavedIntervalMinutes(mins);
@@ -150,6 +155,8 @@ function App() {
 		setSavedIntervalMinutes("");
 		setAnalysis(null);
 		setAnalysisToolCalls([]);
+		setAnalysisStatus("idle");
+		setAnalysisError(null);
 		clearCustomIntervals();
 		clearIntervalMinutes();
 	}, []);
@@ -181,6 +188,8 @@ function App() {
 				setActivityId(data.id);
 				setAnalysis(data.analysis ?? null);
 				setAnalysisToolCalls(data.analysisToolCalls ?? []);
+				setAnalysisStatus(data.analysisStatus);
+				setAnalysisError(data.analysisError);
 				loadedActivityId.current = data.id;
 
 				setSelectionRange(null);
@@ -359,6 +368,8 @@ function App() {
 			activityId={activityId ?? ""}
 			analysis={analysis}
 			analysisToolCalls={analysisToolCalls}
+			analysisStatus={analysisStatus}
+			analysisError={analysisError}
 			isSendingToTrainer={sendingToTrainer}
 			selectionRange={selectionRange}
 			chartZoom={chartZoom}

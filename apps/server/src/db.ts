@@ -494,6 +494,21 @@ try {
 	/* column already exists */
 }
 
+// Migration: analysis lifecycle. The server owns the activity analysis end to
+// end (queued on import, run with or without a client), so its progress has to
+// outlive the request that asked for it. NULL on rows that predate the queue
+// means "infer from analysis": a stored report is done, otherwise idle.
+for (const column of ["analysis_status TEXT", "analysis_error TEXT"]) {
+	try {
+		db.exec(`ALTER TABLE activities ADD COLUMN ${column}`);
+	} catch {
+		/* column already exists */
+	}
+}
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_activities_analysis_status ON activities(analysis_status)",
+);
+
 // Migration: add strava_activity_id to activities for duplicate prevention
 try {
 	db.exec("ALTER TABLE activities ADD COLUMN strava_activity_id TEXT");

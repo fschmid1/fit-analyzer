@@ -113,7 +113,18 @@ export interface StoredActivity {
 	analysis?: string | null;
 	/** Server-persisted tool calls that produced the analysis. */
 	analysisToolCalls?: UIToolCall[];
+	/** Lifecycle of the activity analysis; absent on legacy rows (infer from `analysis`). */
+	analysisStatus?: AnalysisStatus;
+	/** Why the last analysis attempt failed; set only while `analysisStatus` is `error`. */
+	analysisError?: string | null;
 }
+
+/**
+ * Lifecycle of an Activity analysis. The server owns it end to end: an import
+ * queues the analysis, the coach runs it with or without a client attached, and
+ * the athlete's page only observes the result.
+ */
+export type AnalysisStatus = "idle" | "queued" | "running" | "done" | "error";
 
 /** POST body for creating an activity */
 export interface CreateActivityBody {
@@ -416,6 +427,12 @@ export interface TrainerChatHistory {
 	hasMore: boolean;
 	/** Total number of messages persisted for the thread (useful to detect partial windows). */
 	total: number;
+	/**
+	 * Stream of a coach run still in flight for this thread, or null. The run
+	 * continues on the server when the athlete leaves; a returning client
+	 * attaches with this id instead of restarting the generation.
+	 */
+	activeStreamId: string | null;
 }
 
 /** Body returned by POST /api/trainer/attachments */

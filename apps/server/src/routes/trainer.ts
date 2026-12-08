@@ -1,28 +1,28 @@
 import type {
-	ActivitySummary,
-	Interval,
-	LapMarker,
 	SaveTrainerHistoryBody,
-	StoredRecord,
 	TrainerMessage,
-	UIToolCall,
 } from "@fit-analyzer/shared";
-import { AVAILABLE_MODELS } from "@fit-analyzer/shared";
+import { AVAILABLE_MODELS, isKnownTextOnlyModel } from "@fit-analyzer/shared";
 import { convertMessagesToModelMessages } from "@tanstack/ai";
-import type { ModelMessage } from "@tanstack/ai";
 import { Hono } from "hono";
 import { db } from "../db.js";
+import { requestActivityAnalysis } from "../lib/activityAnalysis.js";
+import { activityAnalysisRepo } from "../lib/activityAnalysisRepo.js";
 import {
-	getCoachInstructionsSettings,
-	getCoachModelSettings,
-	getCoachVerbositySettings,
-} from "../lib/coachSettings.js";
-import { recomputeSummaryPeakPowers } from "../lib/tools/activityUtils.js";
+	hydrateAttachmentSources,
+	stripImageParts,
+} from "../lib/attachmentPayload.js";
+import { buildCoachSystemPrompt } from "../lib/coachSystemPrompt.js";
+import {
+	persistCoachReply,
+	userTurnFromUiMessages,
+} from "../lib/coachTurnPersistence.js";
 import {
 	compactMessages,
 	messageTokenLength,
 } from "../lib/compactionEngine.js";
 import { getUserId } from "../lib/getUserId.js";
+import { messageRepo } from "../lib/messageRepo.js";
 import { getOllamaModels } from "../lib/ollamaModelCache.js";
 import {
 	parseCoachingMarkdown,
@@ -35,29 +35,18 @@ import {
 	resolveThreadModel,
 	sanitizeMessagesForModel,
 } from "../lib/providerConfig.js";
-import {
-	hydrateAttachmentSources,
-	stripImageParts,
-} from "../lib/attachmentPayload.js";
-import { isKnownTextOnlyModel } from "@fit-analyzer/shared";
-import { messageRepo, serializeToolCalls } from "../lib/messageRepo.js";
 import { threadRepo } from "../lib/threadRepo.js";
 import { getToolDefinitions } from "../lib/tools/registry.js";
+import { withSettledResult } from "../lib/trainerLoopAccumulator.js";
 import {
 	cancelTrainerStream,
 	createTrainerStreamConsumer,
+	findActiveTrainerStreamId,
 	hasActiveTrainerStream,
 	startTrainerStreamProducer,
 	verifyStreamOwner,
 } from "../lib/trainerStreamRegistry.js";
-import {
-	accumulateChunk,
-	createLoopAccumulator,
-} from "../lib/trainerLoopAccumulator.js";
 import { createTrainerToolLoop } from "../lib/trainerToolLoop.js";
-import { buildCoachSystemPrompt } from "../lib/coachSystemPrompt.js";
-import { buildCoachInstructionsGuidance } from "../lib/coachInstructionsGuidance.js";
-import { buildReplyShapeGuidance } from "../lib/replyShapeGuidance.js";
 
 type TrainerChatRequestBody = {
 	messages?: Parameters<typeof convertMessagesToModelMessages>[0];
@@ -79,108 +68,12 @@ function compactionKey(userId: string, threadId: string) {
 
 const trainer = new Hono();
 
-// ─── Inline activity analysis ───────────────────────────────────────────────
-// These two statements are activity-analysis specific and stay in the route
-// until plan 10 extracts an activityRepo. They are not trainer-concern SQL.
+// ─── Activity analysis ───────────────────────────────────────────────────────
+// The analysis itself lives in lib/activityAnalysis.ts: the server runs it and
+// persists it whether or not a client is attached. This route only decides
+// which run a client gets to watch.
 
-const updateActivityAnalysisStmt = db.prepare(
-	"UPDATE activities SET analysis = ?, analysis_tool_calls = ? WHERE id = ? AND user_id = ?",
-);
-
-const getActivityStmt = db.prepare(
-	`SELECT id, summary, records, laps, intervals, interval_minutes, custom_ranges, analysis, analysis_tool_calls
-   FROM activities WHERE id = ? AND user_id = ?`,
-);
-
-const ANALYSIS_SYSTEM_PROMPT =
-	"You are an expert endurance sports coach specialising in cycling. " +
-	"Analyze the provided ride and produce a structured markdown report. " +
-	"You have access to tools that can enrich the analysis: " +
-	"use zone_analysis for power/heart-rate zone distribution, " +
-	"power_curve for the rider's power-duration profile, " +
-	"cardiac_drift for aerobic-decoupling trends, " +
-	"training_load for recent training context, " +
-	"and activity_lookup to compare with similar past rides. " +
-	"For any activity-specific tool call, pass the exact activityId provided by the user. " +
-	"Call the tools that are relevant to this ride, then base your report on their combined output. " +
-	"Use exactly these sections in this order, each written as bullets:\n\n" +
-	"## Overview\n" +
-	"Duration, distance (if available) and the key metrics.\n\n" +
-	"## Intensity Distribution\n" +
-	"How power and heart rate were distributed across the ride, with time-in-zones and peak values where relevant.\n\n" +
-	"## Key Efforts\n" +
-	"The most notable intervals, climbs, sprints or sustained efforts, with durations and watts/HR where available.\n\n" +
-	"## Highlights\n" +
-	"What stands out positively: consistency, pacing, breakthroughs, strong finishes.\n\n" +
-	"## Suggestions\n" +
-	"Training suggestions including recovery and next-workout ideas.\n\n" +
-	"Keep the report factual and encouraging. Use markdown formatting only.";
-
-function formatRideContext(
-	activityId: string,
-	activity: {
-		summary: ActivitySummary;
-		records: StoredRecord[];
-		laps: LapMarker[];
-		intervals: Interval[];
-	},
-): string {
-	const { summary, records, laps, intervals } = activity;
-	const durationMin = Math.round(summary.totalTimerTime / 60);
-	let text = `Activity ID: ${activityId}\n`;
-	text += `Ride date: ${summary.date}\n`;
-	text += `Duration: ${durationMin} minutes\n`;
-	if (summary.totalDistanceKm != null)
-		text += `Distance: ${summary.totalDistanceKm.toFixed(1)} km\n`;
-	if (summary.avgPower != null)
-		text += `Average power: ${summary.avgPower} W\n`;
-	if (summary.normalizedPower != null)
-		text += `Normalized power: ${summary.normalizedPower} W\n`;
-	if (summary.maxPower != null) text += `Max power: ${summary.maxPower} W\n`;
-	if (summary.avgHeartRate != null)
-		text += `Average heart rate: ${summary.avgHeartRate} bpm\n`;
-	if (summary.maxHeartRate != null)
-		text += `Max heart rate: ${summary.maxHeartRate} bpm\n`;
-	if (summary.avgCadence != null)
-		text += `Average cadence: ${summary.avgCadence} rpm\n`;
-	if (summary.totalWork != null)
-		text += `Total work: ${summary.totalWork} kJ\n`;
-	if (summary.peak1minPower != null)
-		text += `Peak 1 min power: ${summary.peak1minPower} W\n`;
-	if (summary.peak5minPower != null)
-		text += `Peak 5 min power: ${summary.peak5minPower} W\n`;
-	if (summary.peak20minPower != null)
-		text += `Peak 20 min power: ${summary.peak20minPower} W\n`;
-
-	text += `\nRecords: ${records.length} data points.\n`;
-
-	if (laps.length > 0) {
-		text += `\nLaps (${laps.length}):\n`;
-		for (const [i, lap] of laps.entries()) {
-			const lapMin = Math.round((lap.endSeconds - lap.startSeconds) / 60);
-			text += `- Lap ${i + 1}: ${lapMin} min`;
-			if (lap.avgPower != null) text += `, avg ${lap.avgPower} W`;
-			if (lap.avgHeartRate != null) text += `, avg HR ${lap.avgHeartRate} bpm`;
-			text += "\n";
-		}
-	}
-
-	if (intervals.length > 0) {
-		text += `\nDetected intervals (${intervals.length}):\n`;
-		for (const [i, int] of intervals.entries()) {
-			const intMin = Math.round(int.duration / 60);
-			text += `- Interval ${i + 1}: ${intMin} min`;
-			if (int.avgPower != null) text += `, avg ${int.avgPower} W`;
-			if (int.normalizedPower != null) text += `, NP ${int.normalizedPower} W`;
-			if (int.avgHeartRate != null) text += `, avg HR ${int.avgHeartRate} bpm`;
-			text += "\n";
-		}
-	}
-
-	return text;
-}
-
-trainer.post("/analyze/:activityId", async (c) => {
+trainer.post("/analyze/:activityId", (c) => {
 	let userId: string;
 	try {
 		userId = getUserId(c);
@@ -192,141 +85,26 @@ trainer.post("/analyze/:activityId", async (c) => {
 	}
 
 	const { activityId } = c.req.param();
-	const row = getActivityStmt.get(activityId, userId) as {
-		id: string;
-		summary: string;
-		records: string;
-		laps: string;
-		intervals: string;
-		interval_minutes: string;
-		custom_ranges: string;
-		analysis_tool_calls: string | null;
-	} | null;
-
-	if (!row) {
+	if (!activityAnalysisRepo.getState(activityId, userId)) {
 		return c.json({ error: "Activity not found" }, 404);
 	}
 
-	const activity = {
-		summary: recomputeSummaryPeakPowers(
-			JSON.parse(row.summary) as ActivitySummary,
-			JSON.parse(row.records) as StoredRecord[],
-		),
-		records: JSON.parse(row.records) as StoredRecord[],
-		laps: JSON.parse(row.laps),
-		intervals: JSON.parse(row.intervals || "[]") as Interval[],
-	};
-
-	const model = await getCoachModelSettings(userId).then((s) => s.coachModel);
-	const providerConfig = await getProviderConfig(model);
-
-	if (!providerConfig.apiKey) {
-		return c.json(
-			{ error: `${providerConfig.apiKeyEnvName} is not configured` },
-			500,
-		);
-	}
-
-	// The report keeps its own fixed sections, but shape and length still belong
-	// to the athlete's Verbosity (ADR-0004), and their own instructions apply to
-	// it too — one source of truth for both coach surfaces.
-	const systemPrompt = [
-		ANALYSIS_SYSTEM_PROMPT,
-		buildReplyShapeGuidance(getCoachVerbositySettings(userId)),
-		buildCoachInstructionsGuidance(getCoachInstructionsSettings(userId)),
-	]
-		.filter(Boolean)
-		.join("\n\n");
-	const rideContext = formatRideContext(activityId, activity);
-	const messages: ModelMessage[] = [
-		{
-			role: "user",
-			content: `Analyze this ride (activityId: ${activityId}).\n\n${rideContext}`,
-		},
-	];
-
-	const streamId =
-		c.req.header("x-stream-id") ??
-		c.req.query("streamId") ??
-		crypto.randomUUID();
-	const existingStreamId =
-		c.req.header("x-stream-id") || c.req.query("streamId");
-
-	if (hasActiveTrainerStream(streamId)) {
-		if (!verifyStreamOwner(streamId, userId)) {
-			return c.json({ error: "Stream not found or already completed" }, 404);
-		}
-	} else if (!existingStreamId) {
-		const stream = createTrainerToolLoop({
-			baseUrl: providerConfig.baseUrl,
-			apiKey: providerConfig.apiKey,
-			model,
-			systemPrompt,
-			messages,
-			provider: providerConfig.provider,
-			includeReasoning: providerConfig.includeReasoning,
-			threadId: undefined,
-			userId,
-			tools: getToolDefinitions(),
-			abortSignal: c.req.raw.signal,
-		});
-
-		const accumulated = createLoopAccumulator();
-		const wrappedStream = (async function* () {
-			try {
-				for await (const chunk of stream) {
-					accumulateChunk(accumulated, chunk);
-					yield chunk;
-				}
-			} catch (error) {
-				console.error(
-					`[analyze] Stream error for activity ${activityId}:`,
-					error,
-				);
-				yield {
-					type: "RUN_ERROR" as const,
-					timestamp: Date.now(),
-					error: {
-						message: error instanceof Error ? error.message : "Analysis failed",
-					},
-				};
-			} finally {
-				if (accumulated.text.trim()) {
-					try {
-						updateActivityAnalysisStmt.run(
-							accumulated.text.trim(),
-							serializeToolCalls(accumulated.toolCalls),
-							activityId,
-							userId,
-						);
-					} catch (err) {
-						console.error(
-							`[analyze] Failed to persist analysis for activity ${activityId}:`,
-							err,
-						);
-					}
-				}
-			}
-		})();
-
-		startTrainerStreamProducer(
-			streamId,
-			wrappedStream,
-			userId,
-			undefined,
-			c.req.raw.signal,
-		);
-	}
+	// Without `regenerate` a run already in flight is joined, so a page that
+	// reopens mid-analysis watches the same run instead of starting another.
+	const streamId = requestActivityAnalysis(userId, activityId, {
+		regenerate: c.req.query("regenerate") === "true",
+	});
 
 	return new Response(createTrainerStreamConsumer(streamId), {
 		headers: {
 			"Content-Type": "text/event-stream",
 			"Cache-Control": "no-cache",
 			Connection: "keep-alive",
-			"X-Stream-Id": streamId,
 		},
 	});
 });
+
+// ─── Server-owned coach turns ────────────────────────────────────────────────
 
 // ─── Chat streaming ───────────────────────────────────────────────────────────
 
@@ -354,6 +132,7 @@ trainer.post("/chat", async (c) => {
 			500,
 		);
 	}
+	const apiKey = providerConfig.apiKey;
 
 	// Attachment travel rule (ADR-0001 + apps/server/CONTEXT.md): resolve
 	// attachment URL refs to inline base64 so providers receive bytes they
@@ -383,25 +162,37 @@ trainer.post("/chat", async (c) => {
 				)
 			: undefined;
 
-		startTrainerStreamProducer(
-			streamId,
-			createTrainerToolLoop({
-				baseUrl: providerConfig.baseUrl,
-				apiKey: providerConfig.apiKey,
-				model,
-				systemPrompt,
-				messages: modelMessages,
-				provider: providerConfig.provider,
-				includeReasoning: providerConfig.includeReasoning,
-				metadata,
-				threadId: getStringBodyValue(body.threadId),
-				userId,
-				tools,
-				abortSignal: c.req.raw.signal,
-			}),
-			userId,
-			threadId ?? undefined,
-			c.req.raw.signal,
+		// The run belongs to the server, not to this request: it outlives the
+		// connection and both of its turns are stored here. Storing the
+		// athlete's turn first means a reply that arrives after the athlete
+		// leaves still lands under the question it answers.
+		const userTurn = thread
+			? userTurnFromUiMessages(body.messages ?? [])
+			: null;
+		if (thread && userTurn) {
+			messageRepo.appendIfAbsent(thread.id, [userTurn]);
+		}
+
+		startTrainerStreamProducer(streamId, userId, thread?.id, (abortSignal) =>
+			withSettledResult(
+				createTrainerToolLoop({
+					baseUrl: providerConfig.baseUrl,
+					apiKey,
+					model,
+					systemPrompt,
+					messages: modelMessages,
+					provider: providerConfig.provider,
+					includeReasoning: providerConfig.includeReasoning,
+					metadata,
+					threadId: thread?.id,
+					userId,
+					tools,
+					abortSignal,
+				}),
+				(result, outcome) => {
+					if (thread) persistCoachReply(thread.id, userTurn, result, outcome);
+				},
+			),
 		);
 	}
 
@@ -589,6 +380,7 @@ trainer.get("/history/:threadId", (c) => {
 			nextCursor: null,
 			hasMore: false,
 			total: 0,
+			activeStreamId: null,
 		});
 	}
 
@@ -615,6 +407,7 @@ trainer.get("/history/:threadId", (c) => {
 		hasMore: page.hasMore,
 		total: page.total,
 		contextTokens,
+		activeStreamId: findActiveTrainerStreamId(thread.id),
 	});
 });
 
