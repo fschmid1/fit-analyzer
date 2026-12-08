@@ -137,6 +137,22 @@ describe("userTurnFromUiMessages", () => {
 
 		expect(turn).toBe(null);
 	});
+
+	it("accepts a createdAt that arrived over JSON as a string", () => {
+		const message = makeUserMessage("msg-json", [
+			{ type: "text", content: "question" },
+		]);
+		// The client sends UIMessages over JSON, which turns the Date into an
+		// ISO string before the server ever sees it.
+		const transported = JSON.parse(JSON.stringify(message)) as UIMessage;
+
+		expect((transported as { createdAt?: unknown }).createdAt).toBe(
+			"2026-01-01T10:00:00.000Z",
+		);
+		expect(userTurnFromUiMessages([transported])?.createdAt).toBe(
+			"2026-01-01T10:00:00.000Z",
+		);
+	});
 });
 
 describe("persistCoachReply", () => {

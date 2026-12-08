@@ -7,6 +7,24 @@ import { type MessageRepo, messageRepo } from "./messageRepo.js";
 import type { LoopAccumulator, LoopOutcome } from "./trainerLoopAccumulator.js";
 
 /**
+ * Timestamps cross the wire as JSON, so a `UIMessage.createdAt` that was a
+ * `Date` in the browser arrives as an ISO string on the server. Accept every
+ * shape that can make the trip (Date, ISO string, epoch millis), falling back
+ * to now when the value is unusable.
+ */
+function toIsoTimestamp(value: unknown): string {
+	if (value instanceof Date) {
+		const ms = value.getTime();
+		return Number.isNaN(ms) ? new Date().toISOString() : value.toISOString();
+	}
+	if (typeof value === "string" || typeof value === "number") {
+		const ms = typeof value === "number" ? value : Date.parse(value);
+		if (Number.isFinite(ms)) return new Date(ms).toISOString();
+	}
+	return new Date().toISOString();
+}
+
+/**
  * The athlete's turn a coach run answers: the last user message of the
  * history the client sent, with its attachment refs. Null when the history
  * ends without one (a regenerate, for instance) — nothing new to store then.
@@ -36,7 +54,7 @@ export function userTurnFromUiMessages(
 			id: msg.id,
 			role: "user",
 			content,
-			createdAt: msg.createdAt?.toISOString() ?? new Date().toISOString(),
+			createdAt: toIsoTimestamp(msg.createdAt),
 			...(attachments.length > 0 ? { attachments } : {}),
 		};
 	}
