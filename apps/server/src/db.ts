@@ -22,6 +22,14 @@ const db = new Database(DB_PATH_ABS);
 db.exec("PRAGMA journal_mode = WAL");
 db.exec("PRAGMA foreign_keys = ON");
 
+function addColumn(table: string, definition: string): void {
+	try {
+		db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
+	} catch {
+		/* column already exists */
+	}
+}
+
 // Create tables
 db.exec(`
   CREATE TABLE IF NOT EXISTS activities (
@@ -96,11 +104,7 @@ db.exec(`
 // Migration: session notes and tags. The create-table above carries them for
 // new databases; existing ones predate them.
 for (const column of ["description TEXT", "tags TEXT NOT NULL DEFAULT '[]'"]) {
-	try {
-		db.exec(`ALTER TABLE cross_training_sessions ADD COLUMN ${column}`);
-	} catch {
-		/* column already exists */
-	}
+	addColumn("cross_training_sessions", `${column}`);
 }
 
 // Trainer chat history tables
@@ -192,25 +196,13 @@ try {
 }
 
 // Migration: add coach_model column to existing trainer_chats rows
-try {
-	db.exec("ALTER TABLE trainer_chats ADD COLUMN coach_model TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("trainer_chats", "coach_model TEXT");
 
 // Migration: add context_tokens column to trainer_chats (client-computed full context size)
-try {
-	db.exec("ALTER TABLE trainer_chats ADD COLUMN context_tokens INTEGER");
-} catch {
-	/* column already exists */
-}
+addColumn("trainer_chats", "context_tokens INTEGER");
 
 // Migration: add tool_calls column to trainer_messages
-try {
-	db.exec("ALTER TABLE trainer_messages ADD COLUMN tool_calls TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("trainer_messages", "tool_calls TEXT");
 
 // Trainer chat attachments (ADR-0001): metadata row + image bytes in SQLite.
 // `data` is a BLOB; referenced by trainer_messages via JSON ref lists.
@@ -233,11 +225,7 @@ db.exec(`
 
 // Migration: add attachments column to trainer_messages (JSON array of
 // TrainerAttachmentRef — ids only, never the bytes).
-try {
-	db.exec("ALTER TABLE trainer_messages ADD COLUMN attachments TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("trainer_messages", "attachments TEXT");
 
 // OAuth2 CSRF state store — shared by Strava and Wahoo flows.
 // Replaces the previous in-memory `pendingStates` Maps, which were lost on
@@ -447,26 +435,10 @@ try {
 } catch {
 	/* column already exists */
 }
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN plan_refresh_week TEXT");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN plan_refresh_at TEXT");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN plan_refresh_status TEXT");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN plan_refresh_error TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "plan_refresh_week TEXT");
+addColumn("user_settings", "plan_refresh_at TEXT");
+addColumn("user_settings", "plan_refresh_status TEXT");
+addColumn("user_settings", "plan_refresh_error TEXT");
 // Retry accounting for the current due Plan week: attempts reset when the
 // attempt week differs from the week being refreshed. Capped so a persistent
 // failure notifies once instead of retrying every tick forever.
@@ -497,41 +469,25 @@ try {
 
 // Migration: add analysis column to activities
 // (nullable TEXT, stores markdown ride report)
-try {
-	db.exec("ALTER TABLE activities ADD COLUMN analysis TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("activities", "analysis TEXT");
 
 // Migration: add analysis_tool_calls column to activities
 // (nullable TEXT, stores JSON array of UIToolCall for the generated analysis)
-try {
-	db.exec("ALTER TABLE activities ADD COLUMN analysis_tool_calls TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("activities", "analysis_tool_calls TEXT");
 
 // Migration: analysis lifecycle. The server owns the activity analysis end to
 // end (queued on import, run with or without a client), so its progress has to
 // outlive the request that asked for it. NULL on rows that predate the queue
 // means "infer from analysis": a stored report is done, otherwise idle.
 for (const column of ["analysis_status TEXT", "analysis_error TEXT"]) {
-	try {
-		db.exec(`ALTER TABLE activities ADD COLUMN ${column}`);
-	} catch {
-		/* column already exists */
-	}
+	addColumn("activities", `${column}`);
 }
 db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_activities_analysis_status ON activities(analysis_status)",
 );
 
 // Migration: add strava_activity_id to activities for duplicate prevention
-try {
-	db.exec("ALTER TABLE activities ADD COLUMN strava_activity_id TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("activities", "strava_activity_id TEXT");
 db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_activities_strava_id
     ON activities(user_id, strava_activity_id)
@@ -539,11 +495,7 @@ db.exec(`
 `);
 
 // Migration: add wahoo_activity_id to activities for duplicate prevention
-try {
-	db.exec("ALTER TABLE activities ADD COLUMN wahoo_activity_id TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("activities", "wahoo_activity_id TEXT");
 db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_activities_wahoo_id
     ON activities(user_id, wahoo_activity_id)
@@ -552,11 +504,7 @@ db.exec(`
 
 // Migration: add intervals_icu_activity_id to activities for duplicate
 // prevention when rides are imported from IntervalsIcu.
-try {
-	db.exec("ALTER TABLE activities ADD COLUMN intervals_icu_activity_id TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("activities", "intervals_icu_activity_id TEXT");
 db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_activities_intervals_icu_id
     ON activities(user_id, intervals_icu_activity_id)
@@ -571,21 +519,13 @@ for (const column of [
 	"poll_failures INTEGER NOT NULL DEFAULT 0",
 	"backfill_days INTEGER",
 ]) {
-	try {
-		db.exec(`ALTER TABLE intervals_icu_connections ADD COLUMN ${column}`);
-	} catch {
-		/* column already exists */
-	}
+	addColumn("intervals_icu_connections", `${column}`);
 }
 
 // Migration: the training timezone is a property of the athlete, not of one
 // plan target (ADR-0005). Google's captured tz remains the fallback for rows
 // written before this column existed.
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN training_timezone TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "training_timezone TEXT");
 try {
 	db.exec(
 		"UPDATE user_settings SET training_timezone = (SELECT tz FROM google_tokens g WHERE g.user_id = user_settings.user_id) WHERE training_timezone IS NULL",
@@ -606,18 +546,10 @@ try {
 }
 
 // Migration: add ow_user_id to user_settings
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN ow_user_id TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "ow_user_id TEXT");
 
 // Migration: add Health Auto Export settings to user_settings
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN hae_api_token TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "hae_api_token TEXT");
 try {
 	db.exec(
 		"ALTER TABLE user_settings ADD COLUMN health_source TEXT NOT NULL DEFAULT 'openwearables'",
@@ -625,48 +557,16 @@ try {
 } catch {
 	/* column already exists */
 }
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN hae_last_sync_at TEXT");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN ow_last_sync_at TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "hae_last_sync_at TEXT");
+addColumn("user_settings", "ow_last_sync_at TEXT");
 
 // Migration: add athlete profile columns to user_settings
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN athlete_ftp INTEGER");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN athlete_max_hr INTEGER");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN athlete_goal_event_date TEXT");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN athlete_goal_event_name TEXT");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN athlete_goal_description TEXT");
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN athlete_weekly_hours REAL");
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "athlete_ftp INTEGER");
+addColumn("user_settings", "athlete_max_hr INTEGER");
+addColumn("user_settings", "athlete_goal_event_date TEXT");
+addColumn("user_settings", "athlete_goal_event_name TEXT");
+addColumn("user_settings", "athlete_goal_description TEXT");
+addColumn("user_settings", "athlete_weekly_hours REAL");
 try {
 	db.exec(
 		"ALTER TABLE user_settings ADD COLUMN athlete_focus_areas TEXT NOT NULL DEFAULT '[]'",
@@ -674,11 +574,7 @@ try {
 } catch {
 	/* column already exists */
 }
-try {
-	db.exec("ALTER TABLE user_settings ADD COLUMN athlete_location TEXT");
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "athlete_location TEXT");
 
 // Health Auto Export historical data table
 db.exec(`

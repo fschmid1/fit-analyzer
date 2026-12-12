@@ -49,7 +49,41 @@ import {
 	type ZoneOverride,
 } from "@fit-analyzer/shared";
 
+import { randomUUID } from "./randomUUID";
+
 const API_BASE = "/api";
+
+function jsonInit(method: string, body: unknown): RequestInit {
+	return {
+		method,
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	};
+}
+
+async function request<T>(
+	path: string,
+	init: RequestInit | undefined,
+	fallbackError: string,
+): Promise<T> {
+	const res = await fetch(`${API_BASE}${path}`, init);
+	const data = (await res.json().catch(() => ({}))) as T & { error?: string };
+	if (!res.ok) throw new Error(data.error ?? fallbackError);
+	return data;
+}
+
+async function requestSettings<T>(
+	body: unknown,
+	pick: (settings: UserSettingsResponse) => T,
+	fallbackError: string,
+): Promise<T> {
+	const settings = await request<UserSettingsResponse>(
+		"/me/settings",
+		jsonInit("PATCH", body),
+		fallbackError,
+	);
+	return pick(settings);
+}
 
 export interface UserInfo {
 	username: string;
@@ -100,40 +134,36 @@ export async function fetchStats(
 	startDate: string,
 	endDate: string,
 ): Promise<StatsResponse> {
-	const res = await fetch(
-		`${API_BASE}/health?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
-	);
-	if (!res.ok) throw new Error("Failed to fetch stats");
-	return res.json();
+	const query = new URLSearchParams({ startDate, endDate }).toString();
+	return request(`/health?${query}`, undefined, "Failed to fetch stats");
 }
 
 export async function fetchHeatmap(
 	startDate: string,
 	endDate: string,
 ): Promise<HeatmapResponse> {
-	const res = await fetch(
-		`${API_BASE}/heatmap?startDate=${encodeURIComponent(startDate)}&endDate=${encodeURIComponent(endDate)}`,
+	const query = new URLSearchParams({ startDate, endDate }).toString();
+	return request(
+		`/heatmap?${query}`,
+		undefined,
+		"Failed to fetch heatmap data",
 	);
-	if (!res.ok) throw new Error("Failed to fetch heatmap data");
-	return res.json();
 }
 
 export async function fetchUserSettings(): Promise<UserSettingsResponse> {
-	const res = await fetch(`${API_BASE}/me/settings`);
-	if (!res.ok) throw new Error("Failed to fetch settings");
-	return res.json();
+	return request("/me/settings", undefined, "Failed to fetch settings");
 }
 
 export async function fetchAthleteEstimates(): Promise<AthleteEstimatesResponse> {
-	const res = await fetch(`${API_BASE}/me/athlete-estimates`);
-	if (!res.ok) throw new Error("Failed to fetch athlete estimates");
-	return res.json();
+	return request(
+		"/me/athlete-estimates",
+		undefined,
+		"Failed to fetch athlete estimates",
+	);
 }
 
 export async function fetchZones(): Promise<ZonesResponse> {
-	const res = await fetch(`${API_BASE}/me/zones`, { cache: "no-store" });
-	if (!res.ok) throw new Error("Failed to fetch zones");
-	return res.json();
+	return request("/me/zones", { cache: "no-store" }, "Failed to fetch zones");
 }
 
 export async function updateWaxedChainReminderSettings(input: {
@@ -141,180 +171,98 @@ export async function updateWaxedChainReminderSettings(input: {
 	thresholdKm: number;
 	ntfyTopic: string;
 }): Promise<WaxedChainReminderSettings> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-	});
-
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update settings" }));
-
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update settings",
-		);
-	}
-
-	return (data as UserSettingsResponse).waxedChainReminder;
+	return requestSettings(
+		input,
+		(s) => s.waxedChainReminder,
+		"Failed to update settings",
+	);
 }
 
 export async function updateCoachModelSettings(input: {
 	coachModel: string;
 }): Promise<CoachModelSettings> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ coachModel: input.coachModel }),
-	});
-
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update settings" }));
-
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update settings",
-		);
-	}
-
-	return (data as UserSettingsResponse).coachModel;
+	return requestSettings(
+		{ coachModel: input.coachModel },
+		(s) => s.coachModel,
+		"Failed to update settings",
+	);
 }
 
 export async function updateCoachVerbosity(input: {
 	verbosity: CoachVerbosity;
 }): Promise<CoachVerbosity> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ coachVerbosity: input.verbosity }),
-	});
-
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update settings" }));
-
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update settings",
-		);
-	}
-
-	return (data as UserSettingsResponse).coachVerbosity;
+	return requestSettings(
+		{ coachVerbosity: input.verbosity },
+		(s) => s.coachVerbosity,
+		"Failed to update settings",
+	);
 }
 
 export async function updateCoachInstructions(input: {
 	instructions: string;
 }): Promise<string> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ coachInstructions: input.instructions }),
-	});
-
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update settings" }));
-
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update settings",
-		);
-	}
-
-	return (data as UserSettingsResponse).coachInstructions;
+	return requestSettings(
+		{ coachInstructions: input.instructions },
+		(s) => s.coachInstructions,
+		"Failed to update settings",
+	);
 }
 
 export async function updateFavoriteModels(
 	favoriteModels: string[],
 ): Promise<string[]> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ favoriteModels }),
-	});
-
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update favorites" }));
-
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update favorites",
-		);
-	}
-
-	return (data as UserSettingsResponse).favoriteModels;
+	return requestSettings(
+		{ favoriteModels },
+		(s) => s.favoriteModels,
+		"Failed to update favorites",
+	);
 }
 
 export async function resetWaxedChainReminderProgress(): Promise<WaxedChainReminderSettings> {
-	const res = await fetch(`${API_BASE}/me/settings/waxed-chain/reset`, {
-		method: "POST",
-	});
-
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to reset reminder progress" }));
-
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to reset reminder progress",
-		);
-	}
-
-	return (data as UserSettingsResponse).waxedChainReminder;
+	const data = await request<{
+		waxedChainReminder: WaxedChainReminderSettings;
+	}>(
+		"/me/settings/waxed-chain/reset",
+		{ method: "POST" },
+		"Failed to reset reminder progress",
+	);
+	return data.waxedChainReminder;
 }
 
 export async function sendWaxedChainReminderTest(): Promise<void> {
-	const res = await fetch(`${API_BASE}/me/settings/waxed-chain/send-test`, {
-		method: "POST",
-	});
-
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to send test notification" }));
-
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to send test notification",
-		);
-	}
+	await request(
+		"/me/settings/waxed-chain/send-test",
+		{ method: "POST" },
+		"Failed to send test notification",
+	);
 }
 
 export async function updateOpenwearablesSettings(input: {
 	owUserId: string;
 }): Promise<OpenwearablesSettings> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ owUserId: input.owUserId }),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update settings" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update settings",
-		);
-	}
-	return (data as UserSettingsResponse).openwearables;
+	return requestSettings(
+		{ owUserId: input.owUserId },
+		(s) => s.openwearables,
+		"Failed to update settings",
+	);
 }
 
 export async function fetchActivities(): Promise<ActivityListItem[]> {
-	const res = await fetch(`${API_BASE}/activities`);
-	if (!res.ok) throw new Error("Failed to fetch activities");
-	const data = await res.json();
+	const data = await request<{ activities: ActivityListItem[] }>(
+		"/activities",
+		undefined,
+		"Failed to fetch activities",
+	);
 	return data.activities;
 }
 
 /** Completed non-ride sessions (gym, runs, swims) imported from intervals.icu. */
 export async function fetchTrainingSessions(): Promise<CrossTrainingSession[]> {
-	const res = await fetch(`${API_BASE}/sessions`, { cache: "no-store" });
-	if (!res.ok) throw new Error("Failed to fetch training sessions");
-	const data = (await res.json()) as {
-		sessions: CrossTrainingSession[];
-	};
+	const data = await request<{ sessions: CrossTrainingSession[] }>(
+		"/sessions",
+		{ cache: "no-store" },
+		"Failed to fetch training sessions",
+	);
 	return data.sessions;
 }
 
@@ -486,13 +434,11 @@ export async function saveActivityToServer(
 		})),
 		laps: activity.laps,
 	};
-	const res = await fetch(`${API_BASE}/activities`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
-	});
-	if (!res.ok) throw new Error("Failed to save activity");
-	const data = await res.json();
+	const data = await request<{ id: string }>(
+		"/activities",
+		jsonInit("POST", body),
+		"Failed to save activity",
+	);
 	return data.id;
 }
 
@@ -502,12 +448,11 @@ export async function updateIntervals(
 	intervalMinutes: string,
 	customRanges: [number, number][],
 ): Promise<void> {
-	const res = await fetch(`${API_BASE}/activities/${id}/intervals`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ intervals, intervalMinutes, customRanges }),
-	});
-	if (!res.ok) throw new Error("Failed to update intervals");
+	await request(
+		`/activities/${id}/intervals`,
+		jsonInit("PATCH", { intervals, intervalMinutes, customRanges }),
+		"Failed to update intervals",
+	);
 }
 
 export async function deleteActivity(id: string): Promise<void> {
@@ -515,8 +460,6 @@ export async function deleteActivity(id: string): Promise<void> {
 	if (!res.ok && res.status !== 404)
 		throw new Error("Failed to delete activity");
 }
-
-import { randomUUID } from "./randomUUID";
 
 // ─── Threads ─────────────────────────────────────────────────────────────────
 
@@ -727,14 +670,11 @@ export async function fetchStravaStatus(): Promise<StravaStatus> {
 export async function syncStravaActivities(
 	daysBack: number | "all" = 30,
 ): Promise<{ imported: number; updated: number }> {
-	const res = await fetch(`${API_BASE}/strava/sync?daysBack=${daysBack}`, {
-		method: "POST",
-	});
-	if (!res.ok) {
-		const err = await res.json().catch(() => ({ error: "Sync failed" }));
-		throw new Error((err as { error?: string }).error ?? "Sync failed");
-	}
-	return res.json();
+	return request(
+		`/strava/sync?daysBack=${daysBack}`,
+		{ method: "POST" },
+		"Sync failed",
+	);
 }
 
 export async function disconnectStrava(): Promise<void> {
@@ -828,27 +768,19 @@ export async function updateStravaAutoDescription(
 }
 
 export async function registerStravaWebhook(): Promise<{ id: number }> {
-	const res = await fetch(`${API_BASE}/strava/webhook/subscription`, {
-		method: "POST",
-	});
-	const data = await res.json();
-	if (!res.ok)
-		throw new Error(
-			(data as { error?: string }).error ?? "Registration failed",
-		);
-	return data;
+	return request(
+		"/strava/webhook/subscription",
+		{ method: "POST" },
+		"Registration failed",
+	);
 }
 
 export async function unregisterStravaWebhook(): Promise<void> {
-	const res = await fetch(`${API_BASE}/strava/webhook/subscription`, {
-		method: "DELETE",
-	});
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to remove webhook",
-		);
-	}
+	await request(
+		"/strava/webhook/subscription",
+		{ method: "DELETE" },
+		"Failed to remove webhook",
+	);
 }
 
 // ─── Google Calendar ──────────────────────────────────────────────────────────
@@ -877,20 +809,13 @@ export async function disconnectGoogleCalendar(): Promise<void> {
 }
 
 export async function updateCalendarTimezone(timezone: string): Promise<void> {
-	const res = await fetch(`${API_BASE}/me/training-timezone`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ timezone } satisfies UpdateCalendarTimezoneBody),
-	});
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update timezone",
-		);
-	}
+	await request(
+		"/me/training-timezone",
+		jsonInit("PATCH", { timezone } satisfies UpdateCalendarTimezoneBody),
+		"Failed to update timezone",
+	);
 }
 
-/** The athlete's training timezone, shared by every plan target. */
 export async function fetchTrainingTimezone(): Promise<string | null> {
 	const res = await fetch(`${API_BASE}/me/training-timezone`, {
 		cache: "no-store",
@@ -929,47 +854,26 @@ export async function fetchIntervalsIcuStatus(): Promise<IntervalsIcuStatus> {
 export async function connectIntervalsIcu(
 	input: Omit<ConnectIntervalsIcuBody, "timezone"> & { timezone?: string },
 ): Promise<IntervalsIcuStatus> {
-	const res = await fetch(`${API_BASE}/intervals-icu/connect`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({
+	return request(
+		"/intervals-icu/connect",
+		jsonInit("POST", {
 			apiKey: input.apiKey,
 			timezone:
 				input.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
 			backfillDays: input.backfillDays ?? null,
 		} satisfies ConnectIntervalsIcuBody),
-	});
-	const data = await res.json().catch(() => ({ error: "Failed to connect" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to connect intervals.icu",
-		);
-	}
-	return data as IntervalsIcuStatus;
+		"Failed to connect intervals.icu",
+	);
 }
 
-/**
- * Start a background history import for the chosen number of days. The
- * request returns the connection status with `backfill.status = "running"`;
- * poll `fetchIntervalsIcuStatus` for progress.
- */
 export async function startIntervalsIcuBackfill(
 	days: number,
 ): Promise<IntervalsIcuStatus> {
-	const res = await fetch(`${API_BASE}/intervals-icu/backfill`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ days } satisfies StartIntervalsIcuBackfillBody),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to start history import" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to start history import",
-		);
-	}
-	return data as IntervalsIcuStatus;
+	return request(
+		"/intervals-icu/backfill",
+		jsonInit("POST", { days } satisfies StartIntervalsIcuBackfillBody),
+		"Failed to start history import",
+	);
 }
 
 export async function disconnectIntervalsIcu(): Promise<void> {
@@ -985,51 +889,28 @@ export async function syncIntervalsIcuNow(): Promise<{
 	failed: number;
 	errors: string[];
 }> {
-	const res = await fetch(`${API_BASE}/intervals-icu/sync`, { method: "POST" });
-	const data = await res.json().catch(() => ({ error: "Sync failed" }));
-	if (!res.ok) {
-		throw new Error((data as { error?: string }).error ?? "Sync failed");
-	}
-	return data as {
-		imported: number;
-		updated: number;
-		sessionsImported: number;
-		sessionsUpdated: number;
-		skipped: number;
-		failed: number;
-		errors: string[];
-	};
+	return request("/intervals-icu/sync", { method: "POST" }, "Sync failed");
 }
 
 // ─── Training plan ────────────────────────────────────────────────────────────
 
 export async function fetchTrainingPlan(): Promise<TrainingPlanResponse> {
-	const res = await fetch(`${API_BASE}/plan`, { cache: "no-store" });
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to load training plan",
-		);
-	}
-	return res.json();
+	return request(
+		"/plan",
+		{ cache: "no-store" },
+		"Failed to load training plan",
+	);
 }
 
 export async function refreshTrainingPlan(): Promise<{
 	weekKey: string;
 	plan: TrainingPlanResponse;
 }> {
-	const res = await fetch(`${API_BASE}/plan/refresh`, {
-		method: "POST",
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to refresh training plan" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to refresh training plan",
-		);
-	}
-	return data as { weekKey: string; plan: TrainingPlanResponse };
+	return request(
+		"/plan/refresh",
+		{ method: "POST" },
+		"Failed to refresh training plan",
+	);
 }
 
 // ─── Training state (ADR-0009) ───────────────────────────────────────────────
@@ -1108,39 +989,20 @@ export async function fetchRefreshLog(): Promise<PlanRefreshLogEntry[]> {
 export async function updatePlanRefreshSettings(input: {
 	enabled: boolean;
 }): Promise<PlanRefreshSettings> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ planRefreshEnabled: input.enabled }),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update plan refresh settings" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ??
-				"Failed to update plan refresh settings",
-		);
-	}
-	return (data as UserSettingsResponse).planRefresh;
+	return requestSettings(
+		{ planRefreshEnabled: input.enabled },
+		(s) => s.planRefresh,
+		"Failed to update plan refresh settings",
+	);
 }
 
 export async function updateNtfyTopic(topic: string): Promise<string> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ ntfyTopic: topic }),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update notification topic" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ??
-				"Failed to update notification topic",
-		);
-	}
-	return (data as UserSettingsResponse).waxedChainReminder.ntfyTopic;
+	const settings = await requestSettings(
+		{ ntfyTopic: topic },
+		(s) => s,
+		"Failed to update notification topic",
+	);
+	return settings.waxedChainReminder.ntfyTopic;
 }
 
 export interface StravaEventsPage {
@@ -1153,17 +1015,11 @@ export async function fetchStravaEvents(
 	page = 1,
 	perPage = 20,
 ): Promise<StravaEventsPage> {
-	const res = await fetch(
-		`${API_BASE}/strava/events?page=${page}&perPage=${perPage}`,
+	return request(
+		`/strava/events?page=${page}&perPage=${perPage}`,
+		undefined,
+		"Failed to fetch Strava events",
 	);
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to fetch Strava events",
-		);
-	}
-	const data = (await res.json()) as StravaEventsPage;
-	return data;
 }
 
 export async function fetchRouteGpx(routeId: string): Promise<{
@@ -1200,14 +1056,11 @@ export async function fetchWahooStatus(): Promise<WahooStatus> {
 export async function syncWahooActivities(
 	daysBack: number | "all" = 30,
 ): Promise<{ imported: number; updated: number; skipped: number }> {
-	const res = await fetch(`${API_BASE}/wahoo/sync?daysBack=${daysBack}`, {
-		method: "POST",
-	});
-	if (!res.ok) {
-		const err = await res.json().catch(() => ({ error: "Sync failed" }));
-		throw new Error((err as { error?: string }).error ?? "Sync failed");
-	}
-	return res.json();
+	return request(
+		`/wahoo/sync?daysBack=${daysBack}`,
+		{ method: "POST" },
+		"Sync failed",
+	);
 }
 
 export async function disconnectWahoo(): Promise<void> {
@@ -1219,27 +1072,19 @@ export function connectWahoo(): void {
 }
 
 export async function registerWahooWebhook(): Promise<void> {
-	const res = await fetch(`${API_BASE}/wahoo/webhook/register`, {
-		method: "POST",
-	});
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to register webhook",
-		);
-	}
+	await request(
+		"/wahoo/webhook/register",
+		{ method: "POST" },
+		"Failed to register webhook",
+	);
 }
 
 export async function unregisterWahooWebhook(): Promise<void> {
-	const res = await fetch(`${API_BASE}/wahoo/webhook/register`, {
-		method: "DELETE",
-	});
-	if (!res.ok) {
-		const data = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to unregister webhook",
-		);
-	}
+	await request(
+		"/wahoo/webhook/register",
+		{ method: "DELETE" },
+		"Failed to unregister webhook",
+	);
 }
 
 // ─── Trainer ─────────────────────────────────────────────────────────────────
@@ -1309,70 +1154,43 @@ export async function fetchHaeStatus(): Promise<{
 	lastSyncAt?: string | null;
 	healthSource?: HealthSource;
 }> {
-	const res = await fetch(`${API_BASE}/health-auto-export/status`);
-	if (!res.ok) throw new Error("Failed to fetch HAE status");
-	return res.json();
+	return request(
+		"/health-auto-export/status",
+		undefined,
+		"Failed to fetch HAE status",
+	);
 }
 
 export async function generateHaeKey(): Promise<{ apiKey: string }> {
-	const res = await fetch(`${API_BASE}/health-auto-export/generate-key`, {
-		method: "POST",
-	});
-	if (!res.ok) {
-		const err = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error(
-			(err as { error?: string }).error ?? "Failed to generate key",
-		);
-	}
-	return res.json();
+	return request(
+		"/health-auto-export/generate-key",
+		{ method: "POST" },
+		"Failed to generate key",
+	);
 }
 
 export async function clearHaeSettings(): Promise<void> {
-	const res = await fetch(`${API_BASE}/health-auto-export`, {
-		method: "DELETE",
-	});
-	if (!res.ok) {
-		const err = await res.json().catch(() => ({ error: "Failed" }));
-		throw new Error((err as { error?: string }).error ?? "Failed to clear");
-	}
+	await request("/health-auto-export", { method: "DELETE" }, "Failed to clear");
 }
 
 export async function updateHealthSource(
 	healthSource: HealthSource,
 ): Promise<HealthAutoExportSettings> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ healthSource }),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update health source" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update health source",
-		);
-	}
-	return (data as UserSettingsResponse).healthAutoExport;
+	return requestSettings(
+		{ healthSource },
+		(s) => s.healthAutoExport,
+		"Failed to update health source",
+	);
 }
 
 export async function updateAthleteProfile(
 	input: UpdateAthleteProfileBody,
 ): Promise<AthleteProfile> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update athlete profile" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update athlete profile",
-		);
-	}
-	return (data as UserSettingsResponse).athleteProfile;
+	return requestSettings(
+		input,
+		(s) => s.athleteProfile,
+		"Failed to update athlete profile",
+	);
 }
 
 // ─── Zone overrides ────────────────────────────────────────────────────────
@@ -1380,37 +1198,19 @@ export async function updateAthleteProfile(
 export async function updateZoneOverrides(
 	input: UpdateZoneOverridesBody,
 ): Promise<ZonesResponse> {
-	const res = await fetch(`${API_BASE}/me/zones`, {
-		method: "PUT",
-		headers: { "Content-Type": "application/json" },
-		cache: "no-store",
-		body: JSON.stringify(input),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update zones" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update zones",
-		);
-	}
-	return data as ZonesResponse;
+	return request(
+		"/me/zones",
+		{ ...jsonInit("PUT", input), cache: "no-store" },
+		"Failed to update zones",
+	);
 }
 
 export async function resetZoneOverrides(): Promise<ZonesResponse> {
-	const res = await fetch(`${API_BASE}/me/zones/reset`, {
-		method: "POST",
-		cache: "no-store",
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to reset zones" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to reset zones",
-		);
-	}
-	return data as ZonesResponse;
+	return request(
+		"/me/zones/reset",
+		{ method: "POST", cache: "no-store" },
+		"Failed to reset zones",
+	);
 }
 
 // ─── Profile changelog ─────────────────────────────────────────────────────
@@ -1420,10 +1220,10 @@ export interface ProfileChangesResponse {
 }
 
 export async function fetchProfileChanges(): Promise<ProfileChangeEntry[]> {
-	const res = await fetch(`${API_BASE}/me/profile-changes`, {
-		cache: "no-store",
-	});
-	if (!res.ok) throw new Error("Failed to fetch profile changes");
-	const data = await res.json();
-	return (data as ProfileChangesResponse).entries;
+	const data = await request<ProfileChangesResponse>(
+		"/me/profile-changes",
+		{ cache: "no-store" },
+		"Failed to fetch profile changes",
+	);
+	return data.entries;
 }
