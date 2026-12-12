@@ -7,7 +7,7 @@ import {
 	type ToolDefinition,
 	type ToolResult,
 } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 
 const DURATIONS_SECONDS = [5, 30, 60, 300, 600, 1200, 3600] as const;
 
@@ -71,24 +71,15 @@ export const powerCurveHandler: ToolHandler = async (args, context) => {
 		if (activityId) {
 			row = getByIdStmt.get(activityId, userId) as ActivityRow | undefined;
 			if (!row) {
-				return {
-					id: "",
-					name: "power_curve",
-					content: "",
-					display: null,
-					error: `No activity found for id ${activityId}.`,
-				};
+				return toolError(
+					"power_curve",
+					`No activity found for id ${activityId}.`,
+				);
 			}
 		} else {
 			row = mostRecentStmt.get(userId) as ActivityRow | undefined;
 			if (!row) {
-				return {
-					id: "",
-					name: "power_curve",
-					content: "",
-					display: null,
-					error: "No activities found for this user.",
-				};
+				return toolError("power_curve", "No activities found for this user.");
 			}
 		}
 
@@ -96,13 +87,7 @@ export const powerCurveHandler: ToolHandler = async (args, context) => {
 		try {
 			activityRecords = JSON.parse(row.records) as StoredRecord[];
 		} catch {
-			return {
-				id: "",
-				name: "power_curve",
-				content: "",
-				display: null,
-				error: "Failed to parse activity records.",
-			};
+			return toolError("power_curve", "Failed to parse activity records.");
 		}
 		const current = computePowerCurve(activityRecords);
 
@@ -167,13 +152,9 @@ export const powerCurveHandler: ToolHandler = async (args, context) => {
 			},
 		};
 	} catch (error) {
-		return {
-			id: "",
-			name: "power_curve",
-			content: "",
-			display: null,
-			error:
-				error instanceof Error ? error.message : "Power curve analysis failed",
-		};
+		return toolError(
+			"power_curve",
+			error instanceof Error ? error.message : "Power curve analysis failed",
+		);
 	}
 };

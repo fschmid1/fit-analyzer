@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { resolveActivityId } from "./activityUtils.js";
 
 export const highlightChartDefinition: ToolDefinition = {
@@ -35,14 +35,10 @@ export const highlightChartDefinition: ToolDefinition = {
 export const highlightChartHandler: ToolHandler = async (args, context) => {
 	const activityId = resolveActivityId(args, context);
 	if (!activityId) {
-		return {
-			id: "",
-			name: "highlight_chart",
-			content: "",
-			display: null,
-			error:
-				"No activity specified. Use highlight_chart within a thread linked to an activity.",
-		};
+		return toolError(
+			"highlight_chart",
+			"No activity specified. Use highlight_chart within a thread linked to an activity.",
+		);
 	}
 
 	const startSeconds = Number(args.startSeconds);
@@ -55,23 +51,17 @@ export const highlightChartHandler: ToolHandler = async (args, context) => {
 		startSeconds < 0 ||
 		endSeconds < 0
 	) {
-		return {
-			id: "",
-			name: "highlight_chart",
-			content: "",
-			display: null,
-			error: "startSeconds and endSeconds must be non-negative finite numbers.",
-		};
+		return toolError(
+			"highlight_chart",
+			"startSeconds and endSeconds must be non-negative finite numbers.",
+		);
 	}
 
 	if (startSeconds >= endSeconds) {
-		return {
-			id: "",
-			name: "highlight_chart",
-			content: "",
-			display: null,
-			error: "startSeconds must be less than endSeconds.",
-		};
+		return toolError(
+			"highlight_chart",
+			"startSeconds must be less than endSeconds.",
+		);
 	}
 
 	const content = label

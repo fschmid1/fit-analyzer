@@ -8,7 +8,7 @@ import {
 	type ToolDefinition,
 	type ToolResult,
 } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { computeAllTimeEstimates } from "../athleteStats.js";
 import { crossTrainingSessionRepo } from "../crossTrainingSessionRepo.js";
 
@@ -136,14 +136,10 @@ export const trainingLoadHandler: ToolHandler = async (args, context) => {
 			);
 
 		if (ftp == null && sessionLoads.length === 0) {
-			return {
-				id: "",
-				name: "training_load",
-				content: "",
-				display: null,
-				error:
-					"Could not estimate FTP — the athlete has no power data yet. Ask them for their FTP before calculating training load.",
-			};
+			return toolError(
+				"training_load",
+				"Could not estimate FTP — the athlete has no power data yet. Ask them for their FTP before calculating training load.",
+			);
 		}
 
 		const rows = summaryStmt.all(userId, startStr, endStr) as {
@@ -259,15 +255,9 @@ export const trainingLoadHandler: ToolHandler = async (args, context) => {
 			},
 		};
 	} catch (error) {
-		return {
-			id: "",
-			name: "training_load",
-			content: "",
-			display: null,
-			error:
-				error instanceof Error
-					? error.message
-					: "Training load analysis failed",
-		};
+		return toolError(
+			"training_load",
+			error instanceof Error ? error.message : "Training load analysis failed",
+		);
 	}
 };

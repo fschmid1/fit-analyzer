@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { getAthleteProfile, updateAthleteProfile } from "../athleteProfile.js";
 import { profileChangesRepo, buildProfileDiff } from "../profileChanges.js";
 
@@ -68,13 +68,7 @@ export const updateProfileHandler: ToolHandler = async (args, context) => {
 	}
 
 	if (Object.keys(updates).length === 0) {
-		return {
-			id: "",
-			name: "update_profile",
-			content: "",
-			display: null,
-			error: "No profile fields provided to update.",
-		};
+		return toolError("update_profile", "No profile fields provided to update.");
 	}
 
 	const beforeProfile = getAthleteProfile(context.userId);

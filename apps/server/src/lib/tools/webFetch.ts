@@ -1,5 +1,5 @@
 import type { ToolDefinition, ToolResult } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 
 export const webFetchDefinition: ToolDefinition = {
 	name: "web_fetch",
@@ -21,13 +21,7 @@ export const webFetchHandler: ToolHandler = async (args) => {
 	try {
 		const url = typeof args.url === "string" ? args.url.trim() : "";
 		if (!url) {
-			return {
-				id: "",
-				name: "web_fetch",
-				content: "",
-				display: null,
-				error: "Missing required argument: url",
-			};
+			return toolError("web_fetch", "Missing required argument: url");
 		}
 
 		const response = await fetch(url, {
@@ -39,13 +33,10 @@ export const webFetchHandler: ToolHandler = async (args) => {
 			signal: AbortSignal.timeout(15_000),
 		});
 		if (!response.ok) {
-			return {
-				id: "",
-				name: "web_fetch",
-				content: "",
-				display: null,
-				error: `Fetch failed: ${response.status} ${response.statusText}`,
-			};
+			return toolError(
+				"web_fetch",
+				`Fetch failed: ${response.status} ${response.statusText}`,
+			);
 		}
 
 		const contentType = response.headers.get("content-type") ?? "";
@@ -70,12 +61,9 @@ export const webFetchHandler: ToolHandler = async (args) => {
 			display: { url, status: response.status, length: text.length },
 		};
 	} catch (error) {
-		return {
-			id: "",
-			name: "web_fetch",
-			content: "",
-			display: null,
-			error: error instanceof Error ? error.message : "Web fetch failed",
-		};
+		return toolError(
+			"web_fetch",
+			error instanceof Error ? error.message : "Web fetch failed",
+		);
 	}
 };

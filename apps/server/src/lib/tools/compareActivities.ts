@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { getActivityById } from "./activityUtils.js";
 import { db } from "../../db.js";
 
@@ -107,46 +107,27 @@ export const compareActivitiesHandler: ToolHandler = async (args, context) => {
 	const id2 = resolveActivityId(args, context.userId, "activityId2", "date2");
 
 	if (!id1 || !id2) {
-		return {
-			id: "",
-			name: "compare_activities",
-			content: "",
-			display: null,
-			error:
-				"Provide two activity IDs or dates to compare. Use activityId1/activityId2 or date1/date2.",
-		};
+		return toolError(
+			"compare_activities",
+			"Provide two activity IDs or dates to compare. Use activityId1/activityId2 or date1/date2.",
+		);
 	}
 
 	if (id1 === id2) {
-		return {
-			id: "",
-			name: "compare_activities",
-			content: "",
-			display: null,
-			error: "Both activities are the same. Provide two different activities.",
-		};
+		return toolError(
+			"compare_activities",
+			"Both activities are the same. Provide two different activities.",
+		);
 	}
 
 	const a1 = getActivityById(id1, context.userId);
 	const a2 = getActivityById(id2, context.userId);
 
 	if (!a1) {
-		return {
-			id: "",
-			name: "compare_activities",
-			content: "",
-			display: null,
-			error: `Activity ${id1} not found.`,
-		};
+		return toolError("compare_activities", `Activity ${id1} not found.`);
 	}
 	if (!a2) {
-		return {
-			id: "",
-			name: "compare_activities",
-			content: "",
-			display: null,
-			error: `Activity ${id2} not found.`,
-		};
+		return toolError("compare_activities", `Activity ${id2} not found.`);
 	}
 
 	const s1 = a1.summary;

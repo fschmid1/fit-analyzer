@@ -5,7 +5,7 @@ import {
 	applyZoneOverrides,
 } from "@fit-analyzer/shared";
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { parseUtcMidnight } from "./activityUtils.js";
 import { athleteZonesRepo } from "../athleteZones.js";
 
@@ -308,13 +308,10 @@ export const workoutGeneratorHandler: ToolHandler = async (args, context) => {
 	const userId = context.userId;
 	const focusRaw = typeof args.focus === "string" ? args.focus : "";
 	if (!FOCUS_LIST.includes(focusRaw as Focus)) {
-		return {
-			id: "",
-			name: "workout_generator",
-			content: "",
-			display: null,
-			error: `Invalid focus. Must be one of: ${FOCUS_LIST.join(", ")}`,
-		};
+		return toolError(
+			"workout_generator",
+			`Invalid focus. Must be one of: ${FOCUS_LIST.join(", ")}`,
+		);
 	}
 	const focus = focusRaw as Focus;
 
@@ -337,14 +334,10 @@ export const workoutGeneratorHandler: ToolHandler = async (args, context) => {
 	}
 
 	if (ftp == null) {
-		return {
-			id: "",
-			name: "workout_generator",
-			content: "",
-			display: null,
-			error:
-				"Could not estimate FTP. Provide the ftp parameter or upload activities with power data.",
-		};
+		return toolError(
+			"workout_generator",
+			"Could not estimate FTP. Provide the ftp parameter or upload activities with power data.",
+		);
 	}
 
 	const eventDateRaw =

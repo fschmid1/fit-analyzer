@@ -1,6 +1,6 @@
 import type { ToolDefinition, ToolResult } from "@fit-analyzer/shared";
 import { parseUtcMidnight } from "./activityUtils.js";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -80,24 +80,15 @@ export const eventCountdownHandler: ToolHandler = async (args) => {
 			typeof args.eventName === "string" ? args.eventName.trim() : "";
 
 		if (!DATE_RE.test(eventDate)) {
-			return {
-				id: "",
-				name: "event_countdown",
-				content: "",
-				display: null,
-				error: "`eventDate` must be in YYYY-MM-DD format.",
-			};
+			return toolError(
+				"event_countdown",
+				"`eventDate` must be in YYYY-MM-DD format.",
+			);
 		}
 
 		const target = parseUtcMidnight(eventDate);
 		if (target === null) {
-			return {
-				id: "",
-				name: "event_countdown",
-				content: "",
-				display: null,
-				error: "Invalid date.",
-			};
+			return toolError("event_countdown", "Invalid date.");
 		}
 
 		const now = new Date();
@@ -133,12 +124,9 @@ export const eventCountdownHandler: ToolHandler = async (args) => {
 			},
 		};
 	} catch (error) {
-		return {
-			id: "",
-			name: "event_countdown",
-			content: "",
-			display: null,
-			error: error instanceof Error ? error.message : "Event countdown failed",
-		};
+		return toolError(
+			"event_countdown",
+			error instanceof Error ? error.message : "Event countdown failed",
+		);
 	}
 };

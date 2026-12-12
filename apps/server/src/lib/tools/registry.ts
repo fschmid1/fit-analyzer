@@ -15,6 +15,10 @@ export interface ToolEntry {
 	handler: ToolHandler;
 }
 
+export function toolError(name: string, error: string): ToolResult {
+	return { id: "", name, content: "", display: null, error };
+}
+
 const tools = new Map<string, ToolEntry>();
 
 export function registerTool(
@@ -38,25 +42,14 @@ export async function executeTool(
 	context: ToolHandlerContext,
 ): Promise<ToolResult> {
 	const tool = tools.get(name);
-	if (!tool) {
-		return {
-			id: "",
-			name,
-			content: "",
-			display: null,
-			error: `Unknown tool: ${name}`,
-		};
-	}
+	if (!tool) return toolError(name, `Unknown tool: ${name}`);
 	try {
 		const result = await tool.handler(args, context);
 		return result;
 	} catch (error) {
-		return {
-			id: "",
+		return toolError(
 			name,
-			content: "",
-			display: null,
-			error: error instanceof Error ? error.message : String(error),
-		};
+			error instanceof Error ? error.message : String(error),
+		);
 	}
 }

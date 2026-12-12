@@ -5,7 +5,7 @@ import {
 	type Interval,
 	type ToolDefinition,
 } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { getActivityById, resolveActivityId } from "./activityUtils.js";
 
 export const analyzeIntervalsDefinition: ToolDefinition = {
@@ -51,25 +51,15 @@ export const analyzeIntervalsDefinition: ToolDefinition = {
 export const analyzeIntervalsHandler: ToolHandler = async (args, context) => {
 	const activityId = resolveActivityId(args, context);
 	if (!activityId) {
-		return {
-			id: "",
-			name: "analyze_intervals",
-			content: "",
-			display: null,
-			error:
-				"No activity specified. Provide an activityId or use within a thread linked to an activity.",
-		};
+		return toolError(
+			"analyze_intervals",
+			"No activity specified. Provide an activityId or use within a thread linked to an activity.",
+		);
 	}
 
 	const data = getActivityById(activityId, context.userId);
 	if (!data) {
-		return {
-			id: "",
-			name: "analyze_intervals",
-			content: "",
-			display: null,
-			error: `Activity ${activityId} not found.`,
-		};
+		return toolError("analyze_intervals", `Activity ${activityId} not found.`);
 	}
 
 	const rawMode =
@@ -79,13 +69,10 @@ export const analyzeIntervalsHandler: ToolHandler = async (args, context) => {
 	const ALLOWED_MODES = ["power", "heart_rate", "both"];
 	const mode = ALLOWED_MODES.includes(rawMode) ? rawMode : null;
 	if (mode == null) {
-		return {
-			id: "",
-			name: "analyze_intervals",
-			content: "",
-			display: null,
-			error: "detectionMode must be one of: power, heart_rate, both",
-		};
+		return toolError(
+			"analyze_intervals",
+			"detectionMode must be one of: power, heart_rate, both",
+		);
 	}
 	const minPower =
 		typeof args.minPower === "number" && args.minPower > 0
@@ -106,13 +93,7 @@ export const analyzeIntervalsHandler: ToolHandler = async (args, context) => {
 
 	const storedRecords = data.records;
 	if (storedRecords.length === 0) {
-		return {
-			id: "",
-			name: "analyze_intervals",
-			content: "",
-			display: null,
-			error: "Activity has no records.",
-		};
+		return toolError("analyze_intervals", "Activity has no records.");
 	}
 	const records = mapStoredRecords(storedRecords);
 

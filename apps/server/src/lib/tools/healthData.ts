@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { getAthleteProfile } from "../athleteProfile.js";
 import {
 	computeActivityStats,
@@ -402,15 +402,9 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 			},
 		};
 	} catch (error) {
-		return {
-			id: "",
-			name: "health_data",
-			content: "",
-			display: null,
-			error:
-				error instanceof Error
-					? error.message
-					: "Failed to retrieve health data",
-		};
+		return toolError(
+			"health_data",
+			error instanceof Error ? error.message : "Failed to retrieve health data",
+		);
 	}
 };

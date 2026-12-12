@@ -7,7 +7,7 @@ import {
 	type StoredRecord,
 	type ToolDefinition,
 } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 
 const PEAK_POWER_METRICS = new Set<string>([
 	"peak1minPower",
@@ -125,13 +125,10 @@ export const trendAnalysisHandler: ToolHandler = async (args, context) => {
 	const userId = context.userId;
 	const metricRaw = typeof args.metric === "string" ? args.metric : "";
 	if (!METRIC_LIST.includes(metricRaw as MetricKey)) {
-		return {
-			id: "",
-			name: "trend_analysis",
-			content: "",
-			display: null,
-			error: `Invalid metric. Must be one of: ${METRIC_LIST.join(", ")}`,
-		};
+		return toolError(
+			"trend_analysis",
+			`Invalid metric. Must be one of: ${METRIC_LIST.join(", ")}`,
+		);
 	}
 	const metric = metricRaw as MetricKey;
 

@@ -4,7 +4,7 @@ import {
 	isZoneOverride,
 	normalizeZoneOverride,
 } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { getAthleteProfile } from "../athleteProfile.js";
 import { athleteZonesRepo } from "../athleteZones.js";
 import { profileChangesRepo, buildZoneDiff } from "../profileChanges.js";
@@ -89,13 +89,10 @@ export const setZonesHandler: ToolHandler = async (args, context) => {
 	const hasHr = args.hrZones !== undefined;
 
 	if (!hasPower && !hasHr) {
-		return {
-			id: "",
-			name: "set_zones",
-			content: "",
-			display: null,
-			error: "Provide powerZones and/or hrZones to update.",
-		};
+		return toolError(
+			"set_zones",
+			"Provide powerZones and/or hrZones to update.",
+		);
 	}
 
 	const before = athleteZonesRepo.get(userId);
@@ -105,24 +102,16 @@ export const setZonesHandler: ToolHandler = async (args, context) => {
 	const nextHr = hasHr ? coerceZones(args.hrZones) : before.hrZonesOverride;
 
 	if (hasPower && nextPower == null) {
-		return {
-			id: "",
-			name: "set_zones",
-			content: "",
-			display: null,
-			error:
-				"powerZones must be an array of {name, lower, upper} objects aligned to the standard zone order.",
-		};
+		return toolError(
+			"set_zones",
+			"powerZones must be an array of {name, lower, upper} objects aligned to the standard zone order.",
+		);
 	}
 	if (hasHr && nextHr == null) {
-		return {
-			id: "",
-			name: "set_zones",
-			content: "",
-			display: null,
-			error:
-				"hrZones must be an array of {name, lower, upper} objects aligned to the standard zone order.",
-		};
+		return toolError(
+			"set_zones",
+			"hrZones must be an array of {name, lower, upper} objects aligned to the standard zone order.",
+		);
 	}
 
 	const after = athleteZonesRepo.upsert(userId, nextPower, nextHr);

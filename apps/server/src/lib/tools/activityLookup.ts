@@ -1,6 +1,6 @@
 import { db } from "../../db.js";
 import type { ToolDefinition, ToolResult } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { type ActivityRow, rowToActivity } from "./activityUtils.js";
 
 const getByIdStmt = db.prepare(
@@ -51,26 +51,20 @@ export const activityLookupHandler: ToolHandler = async (args, context) => {
 		typeof args.activityId === "string" ? args.activityId.trim() : "";
 
 	if (!date && !activityId) {
-		return {
-			id: "",
-			name: "activity_lookup",
-			content: "",
-			display: null,
-			error: "Provide at least one of `date` or `activityId`.",
-		};
+		return toolError(
+			"activity_lookup",
+			"Provide at least one of `date` or `activityId`.",
+		);
 	}
 
 	let row: ActivityRow | undefined;
 	if (activityId) {
 		row = getByIdStmt.get(activityId, userId) as ActivityRow | undefined;
 		if (!row) {
-			return {
-				id: "",
-				name: "activity_lookup",
-				content: "",
-				display: null,
-				error: `No activity found for id ${activityId}.`,
-			};
+			return toolError(
+				"activity_lookup",
+				`No activity found for id ${activityId}.`,
+			);
 		}
 	} else {
 		row = getByDateStmt.get(userId, date) as ActivityRow | undefined;
@@ -80,13 +74,10 @@ export const activityLookupHandler: ToolHandler = async (args, context) => {
 				date: string;
 			}[];
 			if (sameDate.length === 0) {
-				return {
-					id: "",
-					name: "activity_lookup",
-					content: "",
-					display: null,
-					error: `No activity found for date ${date}.`,
-				};
+				return toolError(
+					"activity_lookup",
+					`No activity found for date ${date}.`,
+				);
 			}
 			row = getByIdStmt.get(sameDate[0].id, userId) as ActivityRow;
 		}
@@ -94,13 +85,7 @@ export const activityLookupHandler: ToolHandler = async (args, context) => {
 
 	const data = rowToActivity(row);
 	if (!data) {
-		return {
-			id: "",
-			name: "activity_lookup",
-			content: "",
-			display: null,
-			error: "Failed to parse activity data.",
-		};
+		return toolError("activity_lookup", "Failed to parse activity data.");
 	}
 	const s = data.summary;
 	const lines: string[] = [];

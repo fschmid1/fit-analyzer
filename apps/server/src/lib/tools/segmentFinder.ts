@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { getActivityById, resolveActivityId } from "./activityUtils.js";
 
 interface Segment {
@@ -50,25 +50,15 @@ export const segmentFinderDefinition: ToolDefinition = {
 export const segmentFinderHandler: ToolHandler = async (args, context) => {
 	const activityId = resolveActivityId(args, context);
 	if (!activityId) {
-		return {
-			id: "",
-			name: "segment_finder",
-			content: "",
-			display: null,
-			error:
-				"No activity specified. Provide an activityId or use within a thread linked to an activity.",
-		};
+		return toolError(
+			"segment_finder",
+			"No activity specified. Provide an activityId or use within a thread linked to an activity.",
+		);
 	}
 
 	const data = getActivityById(activityId, context.userId);
 	if (!data) {
-		return {
-			id: "",
-			name: "segment_finder",
-			content: "",
-			display: null,
-			error: `Activity ${activityId} not found.`,
-		};
+		return toolError("segment_finder", `Activity ${activityId} not found.`);
 	}
 
 	const minGradient =
@@ -90,13 +80,10 @@ export const segmentFinderHandler: ToolHandler = async (args, context) => {
 
 	const records = data.records;
 	if (records.length < 2) {
-		return {
-			id: "",
-			name: "segment_finder",
-			content: "",
-			display: null,
-			error: "Activity has insufficient records for segment analysis.",
-		};
+		return toolError(
+			"segment_finder",
+			"Activity has insufficient records for segment analysis.",
+		);
 	}
 
 	type GradSegment = {

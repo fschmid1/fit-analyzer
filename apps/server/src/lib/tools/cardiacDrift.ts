@@ -1,5 +1,5 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { getActivityById, resolveActivityId } from "./activityUtils.js";
 
 interface SteadyBlock {
@@ -51,25 +51,15 @@ export const cardiacDriftDefinition: ToolDefinition = {
 export const cardiacDriftHandler: ToolHandler = async (args, context) => {
 	const activityId = resolveActivityId(args, context);
 	if (!activityId) {
-		return {
-			id: "",
-			name: "cardiac_drift",
-			content: "",
-			display: null,
-			error:
-				"No activity specified. Provide an activityId or use within a thread linked to an activity.",
-		};
+		return toolError(
+			"cardiac_drift",
+			"No activity specified. Provide an activityId or use within a thread linked to an activity.",
+		);
 	}
 
 	const data = getActivityById(activityId, context.userId);
 	if (!data) {
-		return {
-			id: "",
-			name: "cardiac_drift",
-			content: "",
-			display: null,
-			error: `Activity ${activityId} not found.`,
-		};
+		return toolError("cardiac_drift", `Activity ${activityId} not found.`);
 	}
 
 	const minDuration =
@@ -83,13 +73,10 @@ export const cardiacDriftHandler: ToolHandler = async (args, context) => {
 
 	const records = data.records;
 	if (records.length < minDuration) {
-		return {
-			id: "",
-			name: "cardiac_drift",
-			content: "",
-			display: null,
-			error: `Activity too short (${records.length}s) for drift analysis (minimum ${minDuration}s).`,
-		};
+		return toolError(
+			"cardiac_drift",
+			`Activity too short (${records.length}s) for drift analysis (minimum ${minDuration}s).`,
+		);
 	}
 
 	const blocks: SteadyBlock[] = [];

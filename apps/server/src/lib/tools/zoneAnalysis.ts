@@ -3,7 +3,7 @@ import {
 	HR_ZONE_BANDS,
 	type ToolDefinition,
 } from "@fit-analyzer/shared";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 import { computeAllTimeEstimates } from "../athleteStats.js";
 import { getActivityById, resolveActivityId } from "./activityUtils.js";
 
@@ -35,25 +35,15 @@ export const zoneAnalysisDefinition: ToolDefinition = {
 export const zoneAnalysisHandler: ToolHandler = async (args, context) => {
 	const activityId = resolveActivityId(args, context);
 	if (!activityId) {
-		return {
-			id: "",
-			name: "zone_analysis",
-			content: "",
-			display: null,
-			error:
-				"No activity specified. Provide an activityId or use within a thread linked to an activity.",
-		};
+		return toolError(
+			"zone_analysis",
+			"No activity specified. Provide an activityId or use within a thread linked to an activity.",
+		);
 	}
 
 	const data = getActivityById(activityId, context.userId);
 	if (!data) {
-		return {
-			id: "",
-			name: "zone_analysis",
-			content: "",
-			display: null,
-			error: `Activity ${activityId} not found.`,
-		};
+		return toolError("zone_analysis", `Activity ${activityId} not found.`);
 	}
 
 	const ftp =
@@ -61,13 +51,10 @@ export const zoneAnalysisHandler: ToolHandler = async (args, context) => {
 			? args.ftp
 			: computeAllTimeEstimates(context.userId, null).estimatedFtp;
 	if (!ftp) {
-		return {
-			id: "",
-			name: "zone_analysis",
-			content: "",
-			display: null,
-			error: "Could not estimate FTP. Please provide the ftp parameter.",
-		};
+		return toolError(
+			"zone_analysis",
+			"Could not estimate FTP. Please provide the ftp parameter.",
+		);
 	}
 
 	const maxHr =
@@ -75,13 +62,10 @@ export const zoneAnalysisHandler: ToolHandler = async (args, context) => {
 			? args.maxHr
 			: data.summary.maxHeartRate;
 	if (!maxHr) {
-		return {
-			id: "",
-			name: "zone_analysis",
-			content: "",
-			display: null,
-			error: "Could not determine max HR. Please provide the maxHr parameter.",
-		};
+		return toolError(
+			"zone_analysis",
+			"Could not determine max HR. Please provide the maxHr parameter.",
+		);
 	}
 
 	const records = data.records;

@@ -1,6 +1,6 @@
 import type { ToolDefinition, ToolResult } from "@fit-analyzer/shared";
 import { parseUtcMidnight } from "./activityUtils.js";
-import type { ToolHandler } from "./registry.js";
+import { toolError, type ToolHandler } from "./registry.js";
 
 interface OpenMeteoDaily {
 	time?: string[];
@@ -125,34 +125,22 @@ export const weatherHistoryHandler: ToolHandler = async (args) => {
 	const lng = args.lng;
 
 	if (!isValidDateString(date)) {
-		return {
-			id: "",
-			name: "weather_history",
-			content: "",
-			display: null,
-			error: "`date` must be in YYYY-MM-DD format.",
-		};
+		return toolError("weather_history", "`date` must be in YYYY-MM-DD format.");
 	}
 	if (!isValidLat(lat) || !isValidLng(lng)) {
-		return {
-			id: "",
-			name: "weather_history",
-			content: "",
-			display: null,
-			error: "`lat` must be in [-90, 90] and `lng` in [-180, 180].",
-		};
+		return toolError(
+			"weather_history",
+			"`lat` must be in [-90, 90] and `lng` in [-180, 180].",
+		);
 	}
 
 	const data = await fetchWeatherData(lat, lng, date);
 	const daily = data.daily;
 	if (!daily?.time?.[0]) {
-		return {
-			id: "",
-			name: "weather_history",
-			content: "",
-			display: null,
-			error: "No weather data available for that date.",
-		};
+		return toolError(
+			"weather_history",
+			"No weather data available for that date.",
+		);
 	}
 
 	const idx = 0;
