@@ -113,7 +113,18 @@ export interface StoredActivity {
 	analysis?: string | null;
 	/** Server-persisted tool calls that produced the analysis. */
 	analysisToolCalls?: UIToolCall[];
+	/** Lifecycle of the activity analysis; absent on legacy rows (infer from `analysis`). */
+	analysisStatus?: AnalysisStatus;
+	/** Why the last analysis attempt failed; set only while `analysisStatus` is `error`. */
+	analysisError?: string | null;
 }
+
+/**
+ * Lifecycle of an Activity analysis. The server owns it end to end: an import
+ * queues the analysis, the coach runs it with or without a client attached, and
+ * the athlete's page only observes the result.
+ */
+export type AnalysisStatus = "idle" | "queued" | "running" | "done" | "error";
 
 /** POST body for creating an activity */
 export interface CreateActivityBody {
@@ -226,7 +237,7 @@ export interface HealthAutoExportSettings {
 	lastSyncAt: string | null;
 }
 
-// --- Training state (ADR-0008) ---
+// --- Training state (ADR-0009) ---
 
 /** The three kinds of Training note. */
 export type TrainingNoteType = "constraint" | "feedback" | "narrative";
@@ -397,7 +408,7 @@ export const APPROX_CHARS_PER_TOKEN = 4;
 /**
  * The activity id every general (non-activity) trainer thread is filed under.
  * The web opens `TrainerView` with this id. Threads are throwaway chats: the
- * Plan refresh reads Training state, never a general thread (ADR-0008).
+ * Plan refresh reads Training state, never a general thread (ADR-0009).
  */
 export const GENERAL_ACTIVITY_ID = "general";
 
@@ -467,6 +478,12 @@ export interface TrainerChatHistory {
 	hasMore: boolean;
 	/** Total number of messages persisted for the thread (useful to detect partial windows). */
 	total: number;
+	/**
+	 * Stream of a coach run still in flight for this thread, or null. The run
+	 * continues on the server when the athlete leaves; a returning client
+	 * attaches with this id instead of restarting the generation.
+	 */
+	activeStreamId: string | null;
 }
 
 /** Body returned by POST /api/trainer/attachments */
@@ -534,7 +551,7 @@ export interface HealthHistoryEntry {
 
 /**
  * Tools whose calls are silent: no Tool card is rendered and their result only
- * says whether the action was saved (ADR-0008).
+ * says whether the action was saved (ADR-0009).
  */
 export const SILENT_TOOL_NAMES = ["record_training_note"] as const;
 

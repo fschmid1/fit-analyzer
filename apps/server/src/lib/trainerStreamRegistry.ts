@@ -18,6 +18,21 @@ type RegistryEntry = {
 
 type ProducerChunk = StreamChunk | ToolStreamChunk;
 
+/**
+ * Builds the run's chunk stream for a caller-supplied abort signal. The
+ * registry owns that signal: it fires when the athlete stops the run or when
+ * the run exceeds its deadline, never when a client disconnects.
+ */
+export type ProducerFactory = (
+	abortSignal: AbortSignal,
+) => AsyncIterable<ProducerChunk>;
+
+/**
+ * Upper bound on a single coach run. A run the athlete walked away from has no
+ * connection to drop and no one to notice it stalled, so it needs a deadline.
+ */
+const RUN_TIMEOUT_MS = 15 * 60 * 1000;
+
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const registry = new Map<string, RegistryEntry>();
 
@@ -50,12 +65,17 @@ function cleanupIfExpired(streamId: string, entry: RegistryEntry) {
 	registry.delete(streamId);
 }
 
+/**
+ * Start a coach run on the server. The run is detached from the request that
+ * started it: it keeps producing until the model finishes, the athlete stops
+ * it (`cancelTrainerStream`) or it times out. Consumers attach and detach as
+ * often as they like and always receive every chunk from the beginning.
+ */
 export function startTrainerStreamProducer(
 	streamId: string,
-	stream: AsyncIterable<ProducerChunk>,
 	userId: string,
 	threadId: string | undefined,
-	abortSignal?: AbortSignal,
+	createStream: ProducerFactory,
 ) {
 	const entry = getOrCreateEntry(streamId);
 	if (entry.chunks.length > 0 || entry.done) {
@@ -66,16 +86,13 @@ export function startTrainerStreamProducer(
 
 	const abortController = new AbortController();
 	entry.abortController = abortController;
-
-	const combinedSignal = abortSignal
-		? AbortSignal.any([abortController.signal, abortSignal])
-		: abortController.signal;
+	const timeoutId = setTimeout(() => abortController.abort(), RUN_TIMEOUT_MS);
 
 	void (async () => {
 		let lastPromptTokens: number | undefined;
 		try {
-			for await (const chunk of stream) {
-				if (combinedSignal.aborted) break;
+			for await (const chunk of createStream(abortController.signal)) {
+				if (abortController.signal.aborted) break;
 				entry.chunks.push(`data: ${JSON.stringify(chunk)}\n\n`);
 				notify(entry);
 				if (
@@ -89,11 +106,11 @@ export function startTrainerStreamProducer(
 					lastPromptTokens = chunk.usage.promptTokens;
 				}
 			}
-			if (!combinedSignal.aborted) {
+			if (!abortController.signal.aborted) {
 				entry.chunks.push("data: [DONE]\n\n");
 			}
 		} catch (error) {
-			if (combinedSignal.aborted) return;
+			if (abortController.signal.aborted) return;
 			entry.chunks.push(
 				`data: ${JSON.stringify({
 					type: "RUN_ERROR",
@@ -106,6 +123,7 @@ export function startTrainerStreamProducer(
 			);
 			entry.chunks.push("data: [DONE]\n\n");
 		} finally {
+			clearTimeout(timeoutId);
 			entry.done = true;
 			entry.abortController = null;
 			if (
@@ -135,6 +153,15 @@ export function hasActiveTrainerStream(streamId: string): boolean {
 	return Boolean(entry && (!entry.done || entry.chunks.length > 0));
 }
 
+/** The stream of the coach run still producing for `threadId`, if any. */
+export function findActiveTrainerStreamId(threadId: string): string | null {
+	for (const [streamId, entry] of registry) {
+		if (entry.threadId === threadId && !entry.done) return streamId;
+	}
+	return null;
+}
+
+/** Stop a run on the athlete's request. False when nothing is producing. */
 export function cancelTrainerStream(streamId: string): boolean {
 	const entry = registry.get(streamId);
 	if (!entry || entry.done) return false;
@@ -148,6 +175,11 @@ export function verifyStreamOwner(streamId: string, userId: string): boolean {
 	return entry.userId === null || entry.userId === userId;
 }
 
+/**
+ * A client view of a run. Cancelling it (a closed tab, a dropped connection)
+ * only detaches that client; the run itself carries on and its result is
+ * persisted regardless.
+ */
 export function createTrainerStreamConsumer(
 	streamId: string,
 ): ReadableStream<string> {
@@ -195,7 +227,6 @@ export function createTrainerStreamConsumer(
 			if (waiter) {
 				entry.waiters.delete(waiter);
 			}
-			entry.abortController?.abort();
 		},
 	});
 }

@@ -130,10 +130,12 @@ function recordingSideEffects(): {
 	sideEffects: Partial<ImportSideEffects>;
 	notifyCalls: { userId: string; records: StoredRecord[] }[];
 	locationCalls: string[];
+	analysisCalls: { userId: string; activityId: string }[];
 	throwInNotify: boolean;
 } {
 	const notifyCalls: { userId: string; records: StoredRecord[] }[] = [];
 	const locationCalls: string[] = [];
+	const analysisCalls: { userId: string; activityId: string }[] = [];
 	let throwInNotify = false;
 	const sideEffects: Partial<ImportSideEffects> = {
 		notifyWaxedChain: mock(async (userId, records) => {
@@ -143,11 +145,15 @@ function recordingSideEffects(): {
 		maybeUpdateAthleteLocation: mock((userId) => {
 			locationCalls.push(userId);
 		}),
+		queueAnalysis: mock((userId, activityId) => {
+			analysisCalls.push({ userId, activityId });
+		}),
 	};
 	return {
 		sideEffects,
 		notifyCalls,
 		locationCalls,
+		analysisCalls,
 		get throwInNotify() {
 			return throwInNotify;
 		},
@@ -374,17 +380,63 @@ describe("importActivity", () => {
 		expect(readRow(db, expectId(wahooRow)).wahoo_activity_id).toBe("shared-99");
 	});
 
-	it("fires both side effects after commit", async () => {
+	it("fires every side effect after commit", async () => {
 		const db = makeTestDb();
 		const fx = recordingSideEffects();
 		const payload = makePayload();
 
-		await importActivity(db, payload, { sideEffects: fx.sideEffects });
+		const result = await importActivity(db, payload, {
+			sideEffects: fx.sideEffects,
+		});
 
 		expect(fx.notifyCalls).toHaveLength(1);
 		expect(fx.notifyCalls[0].userId).toBe("user-1");
 		expect(fx.notifyCalls[0].records).toEqual(payload.records);
 		expect(fx.locationCalls).toEqual(["user-1"]);
+		expect(fx.analysisCalls).toEqual([
+			{ userId: "user-1", activityId: expectId(result) },
+		]);
+	});
+
+	it("queues an analysis for every ride that is new to the store, never for a skip", async () => {
+		const db = makeTestDb();
+		const fx = recordingSideEffects();
+		const payload = makePayload();
+
+		const first = await importActivity(db, payload, {
+			sideEffects: fx.sideEffects,
+		});
+		// Same content again: nothing new was stored, so nothing to analyse.
+		await importActivity(db, payload, { sideEffects: fx.sideEffects });
+		// Changed content replaces the row: the new row is analysed again.
+		const updated = await importActivity(
+			db,
+			makePayload({ summary: makeSummary("2025-01-02") }),
+			{ sideEffects: fx.sideEffects },
+		);
+
+		expect(fx.analysisCalls.map((c) => c.activityId)).toEqual([
+			expectId(first),
+			expectId(updated),
+		]);
+	});
+
+	it("does not abort when queueAnalysis throws", async () => {
+		const db = makeTestDb();
+		const fx = recordingSideEffects();
+		const throwing = {
+			...fx.sideEffects,
+			queueAnalysis: mock(() => {
+				throw new Error("queue-fail");
+			}),
+		};
+
+		const result = await importActivity(db, makePayload(), {
+			sideEffects: throwing,
+		});
+
+		expect(result.status).toBe("imported");
+		expect(readRow(db, expectId(result)).user_id).toBe("user-1");
 	});
 
 	it("does not abort when notifyWaxedChain throws", async () => {

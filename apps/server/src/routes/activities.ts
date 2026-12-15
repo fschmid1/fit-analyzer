@@ -13,6 +13,7 @@ import { recomputeSummaryPeakPowers } from "../lib/tools/activityUtils.js";
 import { computeDistanceKm } from "../lib/waxedChainReminders.js";
 import { importActivity } from "../lib/activityImporter.js";
 import { getUserId } from "../lib/getUserId.js";
+import { resolveAnalysisStatus } from "../lib/activityAnalysisRepo.js";
 
 const activities = new Hono();
 
@@ -25,7 +26,7 @@ const listStmt = db.prepare(
 );
 
 const getStmt = db.prepare(
-	`SELECT id, date, summary, records, laps, intervals, interval_minutes, custom_ranges, created_at as createdAt, analysis, analysis_tool_calls as analysisToolCalls
+	`SELECT id, date, summary, records, laps, intervals, interval_minutes, custom_ranges, created_at as createdAt, analysis, analysis_tool_calls as analysisToolCalls, analysis_status as analysisStatus, analysis_error as analysisError
    FROM activities
    WHERE id = ? AND user_id = ?`,
 );
@@ -144,6 +145,8 @@ activities.get("/:id", (c) => {
 		createdAt: string;
 		analysis: string | null;
 		analysisToolCalls: string | null;
+		analysisStatus: string | null;
+		analysisError: string | null;
 	} | null;
 
 	if (!row) {
@@ -174,6 +177,12 @@ activities.get("/:id", (c) => {
 		}
 	}
 
+	const analysisState = resolveAnalysisStatus({
+		analysis: row.analysis,
+		analysis_status: row.analysisStatus,
+		analysis_error: row.analysisError,
+	});
+
 	const activity: StoredActivity = {
 		id: row.id,
 		date: row.date,
@@ -186,6 +195,8 @@ activities.get("/:id", (c) => {
 		createdAt: row.createdAt,
 		analysis: row.analysis,
 		analysisToolCalls,
+		analysisStatus: analysisState.status,
+		analysisError: analysisState.error,
 	};
 
 	return c.json(activity);

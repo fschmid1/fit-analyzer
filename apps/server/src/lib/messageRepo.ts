@@ -130,6 +130,10 @@ export function createMessageRepo(database: Database) {
 		`UPDATE trainer_chats SET updated_at = datetime('now') WHERE id = ?`,
 	);
 
+	const existsStmt = database.prepare(
+		"SELECT 1 FROM trainer_messages WHERE chat_id = ? AND id = ?",
+	);
+
 	return {
 		/** All messages for a thread, ascending (oldest → newest). */
 		getAll(threadId: string): TrainerMessage[] {
@@ -206,6 +210,34 @@ export function createMessageRepo(database: Database) {
 				}
 				attachments.deleteUnreferenced();
 			})();
+		},
+
+		/**
+		 * Append messages the server produced on its own (the user turn a coach
+		 * run was started for, and its reply). A message whose id is already
+		 * stored is left untouched, so a resend or regenerate never duplicates a
+		 * turn, and nothing already in the thread is removed. Returns the ids
+		 * that were inserted.
+		 */
+		appendIfAbsent(threadId: string, messages: TrainerMessage[]): string[] {
+			const inserted: string[] = [];
+			database.transaction(() => {
+				for (const m of messages) {
+					if (existsStmt.get(threadId, m.id)) continue;
+					insertStmt.run(
+						m.id,
+						threadId,
+						m.role,
+						m.content,
+						m.createdAt,
+						serializeToolCalls(m.toolCalls),
+						serializeAttachmentRefs(m.attachments),
+					);
+					inserted.push(m.id);
+				}
+				if (inserted.length > 0) touchThreadStmt.run(threadId);
+			})();
+			return inserted;
 		},
 
 		/**

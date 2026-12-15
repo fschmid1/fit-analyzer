@@ -23,11 +23,16 @@ import {
 } from "./lib/planRefreshScheduler.js";
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
 import { runCompareRemovalMigration } from "./lib/compareRemovalMigration.js";
+import { startActivityAnalysisWorker } from "./lib/activityAnalysis.js";
 
 initTools();
 
-// One-time Compare-mode removal and Training state extraction (ADR-0008).
+// One-time Compare-mode removal and Training state extraction (ADR-0009).
 await runCompareRemovalMigration();
+
+// Activity analysis: rides are queued for the coach as they are imported.
+// A run interrupted by a restart is put back in line, then the queue starts.
+startActivityAnalysisWorker();
 
 // Weekly Plan refresh (ADR-0003): register the hourly tick and run one catch-up
 // pass on startup so a missed week is refreshed after downtime.

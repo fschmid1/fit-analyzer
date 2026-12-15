@@ -128,7 +128,6 @@ export function createTrainerStreamConnection(
 	const runStream = async (
 		request: Promise<Response>,
 		activeThreadId: string,
-		streamId?: string,
 	) => {
 		queue.reset();
 		let shouldClearActiveStream = false;
@@ -137,18 +136,19 @@ export function createTrainerStreamConnection(
 			const completionState = await streamSseResponse(response, (chunk) =>
 				queue.push(chunk),
 			);
+			// A stream that ended with [DONE] is settled; nothing left to
+			// resume.
 			shouldClearActiveStream = completionState === "done";
 		} catch (error) {
 			if (error instanceof Error) {
 				const isAbort = error.name === "AbortError";
 				const isMissingStream = error.message.includes("404");
-				shouldClearActiveStream = isMissingStream || isAbort;
-				if (isAbort && streamId) {
-					fetch(`/api/trainer/chat/${streamId}`, {
-						method: "DELETE",
-						credentials: "same-origin",
-					}).catch(() => {});
-				}
+				// The run is server-owned: an abort only detaches this
+				// viewer. It must not stop the run, so do not send a
+				// cancel here, and keep the resume marker so a returning
+				// page (or another tab) reattaches. Callers that really
+				// supersede a run cancel it explicitly.
+				shouldClearActiveStream = isMissingStream;
 				if (!isAbort) throw error;
 				return;
 			}
@@ -186,7 +186,6 @@ export function createTrainerStreamConnection(
 					signal: abortSignal,
 				}),
 				activeThreadId,
-				streamId,
 			);
 		},
 	};

@@ -16,7 +16,7 @@ import { trainingNotesRepo } from "./trainingNotesRepo.js";
 import { todayInTrainingTimezone } from "./trainingToday.js";
 
 /**
- * The unattended Plan refresh run (ADR-0003, amended by ADR-0008): drive the
+ * The unattended Plan refresh run (ADR-0003, amended by ADR-0009): drive the
  * trainer tool loop directly — no SSE, no client — to regenerate the forward
  * plan and Plan-sync it. It reads Training state, never a chat thread, uses the
  * athlete's global coach model (no thread override), and writes its summary
@@ -123,7 +123,7 @@ export async function runPlanRefresh(
 	});
 
 	try {
-		// ADR-0008: the refresh always uses the athlete's global coach model —
+		// ADR-0009: the refresh always uses the athlete's global coach model —
 		// there is no thread to carry an override.
 		const model = (await getCoachModelSettings(userId)).coachModel;
 		const providerConfig = await getProviderConfig(model);
@@ -180,7 +180,7 @@ export async function runPlanRefresh(
 		if (!outcome.ok) return fail(outcome.error);
 
 		const summary = fullText.trim();
-		// ADR-0008: the Refresh log holds the coach's summary and its Plan sync
+		// ADR-0009: the Refresh log holds the coach's summary and its Plan sync
 		// card only — intermediate lookups (health, activities) are not surfaced.
 		const syncToolCalls = toolCalls.filter((tc) => tc.name === SYNC_PLAN_TOOL);
 		const entry = planRefreshLogRepo.upsert(userId, {

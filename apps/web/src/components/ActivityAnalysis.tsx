@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -8,7 +8,11 @@ import {
 	AlertCircle,
 	BotMessageSquare,
 } from "lucide-react";
-import type { ToolStreamChunk, UIToolCall } from "@fit-analyzer/shared";
+import type {
+	AnalysisStatus,
+	ToolStreamChunk,
+	UIToolCall,
+} from "@fit-analyzer/shared";
 import { addChartHighlight } from "../lib/chartHighlightStore";
 import { mdComponents } from "../components/trainer/markdownComponents";
 import { DotsLoader } from "../components/trainer/DotsLoader";
@@ -19,31 +23,31 @@ interface ActivityAnalysisProps {
 	activityId: string;
 	initialAnalysis: string | null | undefined;
 	initialToolCalls?: UIToolCall[];
+	/** The analysis state the ride loaded with; the server owns what happens next. */
+	analysisStatus: AnalysisStatus;
+	analysisError: string | null;
 	onSendToTrainer?: (text: string, toolCalls?: UIToolCall[]) => void;
 	isSendingToTrainer?: boolean;
 }
-
-type AnalysisState =
-	| { status: "idle" }
-	| { status: "streaming"; text: string }
-	| { status: "error"; message: string };
 
 export function ActivityAnalysis({
 	activityId,
 	initialAnalysis,
 	initialToolCalls,
+	analysisStatus,
+	analysisError,
 	onSendToTrainer,
 	isSendingToTrainer,
 }: ActivityAnalysisProps) {
 	const [expanded, setExpanded] = useState(true);
 	const [analysis, setAnalysis] = useState(initialAnalysis ?? null);
-	const [state, setState] = useState<AnalysisState>({ status: "idle" });
+	const [status, setStatus] = useState<AnalysisStatus>(analysisStatus);
+	const [error, setError] = useState<string | null>(analysisError);
+	const [streamingText, setStreamingText] = useState("");
 	const [toolCalls, setToolCalls] = useState<UIToolCall[]>(
 		initialToolCalls ?? [],
 	);
 	const abortRef = useRef<AbortController | null>(null);
-	const hasTriggeredRef = useRef(false);
-	const streamIdRef = useRef<string | null>(null);
 
 	const applyToolChunk = useCallback((chunk: ToolStreamChunk) => {
 		if (chunk.toolName === "highlight_chart" && chunk.display && !chunk.error) {
@@ -91,74 +95,78 @@ export function ActivityAnalysis({
 		});
 	}, []);
 
-	const stopStream = useCallback(() => {
-		abortRef.current?.abort();
-		abortRef.current = null;
-	}, []);
+	/**
+	 * Watch the analysis until it ends. The run itself lives on the server:
+	 * detaching here (leaving the page, reopening it) never interrupts it, and
+	 * a later visit simply reads the stored report or reattaches.
+	 */
+	const watch = useCallback(
+		(regenerate: boolean) => {
+			abortRef.current?.abort();
+			const controller = new AbortController();
+			abortRef.current = controller;
+			setStatus("running");
+			setError(null);
+			setStreamingText("");
+			if (regenerate) setToolCalls([]);
+			setExpanded(true);
 
-	const startStream = useCallback(() => {
-		stopStream();
-		const controller = new AbortController();
-		abortRef.current = controller;
-		setState({ status: "streaming", text: "" });
-		setToolCalls([]);
-		setExpanded(true);
-
-		streamActivityAnalysis(
-			activityId,
-			{
-				onText: (text) => {
-					setState((prev) =>
-						prev.status === "streaming" ? { status: "streaming", text } : prev,
-					);
+			streamActivityAnalysis(
+				activityId,
+				{
+					onText: (text) => setStreamingText(text),
+					onToolChunk: applyToolChunk,
 				},
-				onToolChunk: applyToolChunk,
-				onStreamId: (id) => {
-					streamIdRef.current = id;
-				},
-			},
-			controller.signal,
-			streamIdRef.current ?? undefined,
-		)
-			.then(({ text }) => {
-				setAnalysis(text);
-				setState({ status: "idle" });
-			})
-			.catch((err) => {
-				if (controller.signal.aborted) {
-					setState({ status: "idle" });
-					return;
-				}
-				setState({
-					status: "error",
-					message: err instanceof Error ? err.message : "Analysis failed",
+				controller.signal,
+				{ regenerate },
+			)
+				.then(({ text, complete }) => {
+					if (!complete) {
+						// The run goes on without this page; reconnecting
+						// attaches to it again, or picks up where a restart
+						// put it back in line.
+						setStatus("error");
+						setError(
+							"Lost the connection to the analysis. Retry to reconnect.",
+						);
+						return;
+					}
+					setAnalysis(text);
+					setStatus("done");
+				})
+				.catch((err) => {
+					// Detached on purpose: the run carries on without this page.
+					if (controller.signal.aborted) return;
+					setStatus("error");
+					setError(err instanceof Error ? err.message : "Analysis failed");
+				})
+				.finally(() => {
+					if (abortRef.current === controller) {
+						abortRef.current = null;
+					}
 				});
-			})
-			.finally(() => {
-				if (abortRef.current === controller) {
-					abortRef.current = null;
-				}
-			});
-	}, [activityId, stopStream, applyToolChunk]);
+		},
+		[activityId, applyToolChunk],
+	);
 
+	// Decided once, when the ride loads: watching sets the status to
+	// "running", and that must not re-run this effect and cancel the watch.
+	const [shouldWatchOnLoad] = useState(
+		() => status === "queued" || status === "running" || status === "idle",
+	);
+
+	// A ride that is waiting, being analysed, or never analysed has a run
+	// to attach to or start. A failed one is not retried behind the
+	// athlete's back; a finished one needs nothing.
 	useEffect(() => {
-		if (!analysis && !hasTriggeredRef.current) {
-			hasTriggeredRef.current = true;
-			startStream();
-		}
-		return () => {
-			stopStream();
-		};
-	}, [analysis, startStream, stopStream]);
+		if (!shouldWatchOnLoad) return;
+		watch(false);
+		return () => abortRef.current?.abort();
+	}, [shouldWatchOnLoad, watch]);
 
-	const displayText =
-		state.status === "streaming"
-			? state.text
-			: state.status === "error"
-				? null
-				: analysis;
+	const isBusy = status === "queued" || status === "running";
 
-	const isStreaming = state.status === "streaming";
+	const displayText = isBusy ? streamingText : analysis;
 
 	return (
 		<div className="mx-6 mb-6">
@@ -172,7 +180,7 @@ export function ActivityAnalysis({
 						<p className="text-xs font-medium text-[#94a3b8] uppercase tracking-wider">
 							Analysis
 						</p>
-						{isStreaming && (
+						{isBusy && (
 							<span className="relative flex h-2 w-2">
 								<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#8b5cf6] opacity-75" />
 								<span className="relative inline-flex rounded-full h-2 w-2 bg-[#8b5cf6]" />
@@ -187,7 +195,7 @@ export function ActivityAnalysis({
 									e.stopPropagation();
 									onSendToTrainer(analysis ?? "", toolCalls);
 								}}
-								disabled={isStreaming || isSendingToTrainer || !analysis}
+								disabled={isBusy || isSendingToTrainer || !analysis}
 								className="flex items-center gap-1.5 px-3 py-1.5 mr-1 text-xs font-medium rounded-lg transition-[background-color,border-color,color] duration-200 cursor-pointer bg-[#8b5cf6]/10 text-[#8b5cf6] hover:bg-[#8b5cf6]/20 border border-[#8b5cf6]/20 hover:border-[#8b5cf6]/40 disabled:opacity-50 disabled:cursor-not-allowed"
 								title="Send analysis to trainer"
 								aria-label="Send analysis to trainer"
@@ -200,15 +208,15 @@ export function ActivityAnalysis({
 							type="button"
 							onClick={(e) => {
 								e.stopPropagation();
-								startStream();
+								watch(true);
 							}}
-							disabled={isStreaming}
+							disabled={isBusy}
 							className="p-2 rounded-lg transition-colors text-[#8b5cf6] hover:bg-[#8b5cf6]/10 disabled:opacity-50 disabled:cursor-not-allowed"
 							title="Regenerate analysis"
 							aria-label="Regenerate analysis"
 						>
 							<RefreshCw
-								className={`w-4 h-4 ${isStreaming ? "animate-spin" : ""}`}
+								className={`w-4 h-4 ${isBusy ? "animate-spin" : ""}`}
 							/>
 						</button>
 						<button
@@ -231,24 +239,24 @@ export function ActivityAnalysis({
 
 				{expanded && (
 					<div className="p-4">
-						{isStreaming && !state.text && (
+						{isBusy && !streamingText && (
 							<div className="flex items-center gap-2 text-sm text-[#94a3b8]">
 								<span>Analyzing your ride</span>
 								<DotsLoader />
 							</div>
 						)}
 
-						{state.status === "error" && (
+						{status === "error" && (
 							<div className="rounded-lg bg-red-500/10 border border-red-500/20 p-3 mb-3">
 								<div className="flex items-start gap-2 text-red-400 text-sm">
 									<AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
 									<div className="flex-1">
 										<p className="font-medium">Analysis failed</p>
-										<p className="mt-0.5 opacity-90">{state.message}</p>
+										{error && <p className="mt-0.5 opacity-90">{error}</p>}
 									</div>
 									<button
 										type="button"
-										onClick={startStream}
+										onClick={() => watch(false)}
 										className="shrink-0 px-3 py-1.5 text-xs font-medium rounded-lg bg-red-500/20 text-red-300 hover:bg-red-500/30 transition-colors"
 									>
 										Retry
@@ -267,7 +275,7 @@ export function ActivityAnalysis({
 
 						{displayText && (
 							<div
-								className={`text-sm leading-relaxed text-[#c4b5fd] ${isStreaming ? "animate-pulse" : ""}`}
+								className={`text-sm leading-relaxed text-[#c4b5fd] ${isBusy ? "animate-pulse" : ""}`}
 							>
 								<ReactMarkdown
 									remarkPlugins={[remarkGfm]}

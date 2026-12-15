@@ -6,7 +6,7 @@ import {
 import { todayInTrainingTimezone } from "./trainingToday.js";
 
 /**
- * The Training state block (ADR-0008). Appended after the fixed base prompt
+ * The Training state block (ADR-0009). Appended after the fixed base prompt
  * (like the plan guidance) so the cacheable prefix is unaffected even though
  * Training state changes whenever a note is filed.
  */

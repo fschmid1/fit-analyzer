@@ -54,7 +54,7 @@ export function applyToolChunks(
 	toolCalls: UIToolCall[],
 	chunk: ToolStreamChunk,
 ): UIToolCall[] {
-	// Silent tools never produce a Tool card (ADR-0008).
+	// Silent tools never produce a Tool card (ADR-0009).
 	if (isSilentToolName(chunk.toolName)) return toolCalls;
 	// TOOL_CALL_START/ARGS/END are handled inside the @tanstack/ai
 	// stream processor; we just patch in the result here so the UI
@@ -434,7 +434,7 @@ export async function streamResumedChat(
 	streamId: string,
 	onChunk: (chunk: StreamChunk) => void,
 	signal: AbortSignal,
-) {
+): Promise<boolean> {
 	const response = await fetch(`/api/trainer/chat/${streamId}`, {
 		method: "GET",
 		credentials: "same-origin",
@@ -473,10 +473,13 @@ export async function streamResumedChat(
 				}
 			}
 			if (data === undefined) continue;
-			if (data === "[DONE]") return;
+			// True only when the server itself ended the run; a connection
+			// that drops earlier leaves the run in progress.
+			if (data === "[DONE]") return true;
 			onChunk(JSON.parse(data) as StreamChunk);
 		}
 	}
+	return false;
 }
 
 export function formatTime(date: Date | undefined): string {

@@ -53,8 +53,3 @@ export async function getOllamaModels(): Promise<
 		return cachedModels ?? [];
 	}
 }
-
-export function isOllamaModelKnown(modelId: string): boolean {
-	if (!cachedModels) return false;
-	return cachedModels.some((m) => m.id === modelId);
-}

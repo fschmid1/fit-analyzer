@@ -494,6 +494,21 @@ try {
 	/* column already exists */
 }
 
+// Migration: analysis lifecycle. The server owns the activity analysis end to
+// end (queued on import, run with or without a client), so its progress has to
+// outlive the request that asked for it. NULL on rows that predate the queue
+// means "infer from analysis": a stored report is done, otherwise idle.
+for (const column of ["analysis_status TEXT", "analysis_error TEXT"]) {
+	try {
+		db.exec(`ALTER TABLE activities ADD COLUMN ${column}`);
+	} catch {
+		/* column already exists */
+	}
+}
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_activities_analysis_status ON activities(analysis_status)",
+);
+
 // Migration: add strava_activity_id to activities for duplicate prevention
 try {
 	db.exec("ALTER TABLE activities ADD COLUMN strava_activity_id TEXT");
@@ -718,7 +733,7 @@ db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_profile_changes_user_created ON profile_changes(user_id, created_at DESC, id)",
 );
 
-// Training state (ADR-0008): per-athlete notes the coach carries between
+// Training state (ADR-0009): per-athlete notes the coach carries between
 // throwaway chat threads — constraints, feedback and one narrative per Plan
 // week. Notes stay in the store after their until-date; only the prompt drops
 // them.
@@ -745,7 +760,7 @@ db.exec(`
     WHERE type = 'narrative' AND week_key IS NOT NULL
 `);
 
-// Refresh log (ADR-0008): one entry per Plan week holding the Plan refresh's
+// Refresh log (ADR-0009): one entry per Plan week holding the Plan refresh's
 // summary and Plan sync tool card. The refresh writes no chat thread.
 db.exec(`
   CREATE TABLE IF NOT EXISTS plan_refresh_log (

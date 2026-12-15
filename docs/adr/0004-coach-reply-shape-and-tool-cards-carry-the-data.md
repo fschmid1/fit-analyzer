@@ -1,6 +1,6 @@
 # The coach's reply shape is prompt-enforced, and the tool cards carry the data
 
-> **Amended by [ADR-0008](0008-training-state-and-throwaway-threads.md).** Compare mode is removed, so the consequences that mention it no longer apply. `record_training_note` is the one tool whose result is not rendered as a Tool card.
+> **Amended by [ADR-0009](0009-training-state-and-throwaway-threads.md).** Compare mode is removed, so the consequences that mention it no longer apply. `record_training_note` is the one tool whose result is not rendered as a Tool card.
 
 The coach's replies read as walls of prose: long, repetitive, and hard to scan on a phone. We decided the athlete's reading experience is governed by an explicit reply-shape contract in the system prompt, parameterised by a per-user **Verbosity** (Concise, Standard or Detailed, default Concise), rather than by trimming or restructuring the model's output in the renderer.
 

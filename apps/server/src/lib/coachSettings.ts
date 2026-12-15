@@ -1,12 +1,12 @@
 import type { CoachModelSettings, CoachVerbosity } from "@fit-analyzer/shared";
 import {
-	AVAILABLE_MODELS,
 	DEFAULT_COACH_VERBOSITY,
 	isCoachVerbosity,
 	normalizeCoachInstructions,
 } from "@fit-analyzer/shared";
 import { db } from "../db.js";
-import { isOllamaModelKnown } from "./ollamaModelCache.js";
+import { resolveCoachModel } from "./coachModelResolution.js";
+import { getOllamaModels } from "./ollamaModelCache.js";
 
 /**
  * The coach settings: which model plays the coach, how verbose its replies are
@@ -16,8 +16,6 @@ import { isOllamaModelKnown } from "./ollamaModelCache.js";
  *
  * These are per-user only — unlike the model, none has a per-thread override.
  */
-
-const DEFAULT_COACH_MODEL = "moonshotai/kimi-k2.6";
 
 interface UserSettingsRow {
 	coach_model: string | null;
@@ -47,12 +45,7 @@ const upsertInstructionsStmt = db.prepare(
 async function sanitizeCoachModel(
 	value: string | null | undefined,
 ): Promise<string> {
-	if (!value) return DEFAULT_COACH_MODEL;
-	const id = value.trim();
-	const known = AVAILABLE_MODELS.find((m) => m.id === id);
-	if (known) return known.id;
-	if (await isOllamaModelKnown(id)) return id;
-	return DEFAULT_COACH_MODEL;
+	return resolveCoachModel(value, getOllamaModels);
 }
 
 function sanitizeCoachVerbosity(value: unknown): CoachVerbosity {

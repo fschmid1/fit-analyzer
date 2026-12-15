@@ -9,7 +9,7 @@ import { trainingNotesRepo } from "./trainingNotesRepo.js";
 import { threadRepo } from "./threadRepo.js";
 
 /**
- * One-time Compare-mode removal and Training state extraction (ADR-0008).
+ * One-time Compare-mode removal and Training state extraction (ADR-0009).
  * Runs at server start when the legacy compare columns still exist:
  *
  * 1. Extract Training state from each user's general threads using their

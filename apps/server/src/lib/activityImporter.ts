@@ -8,6 +8,7 @@ import { handleNewActivityForWaxedChainReminder } from "./waxedChainReminders.js
 import { getAthleteProfile, updateAthleteProfile } from "./athleteProfile.js";
 import { inferLocationFromActivities } from "./athleteStats.js";
 import { wallClockMs } from "./wallClock.js";
+import { queueActivityAnalysis } from "./activityAnalysis.js";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -57,11 +58,18 @@ export interface ImportSideEffects {
 	 * location from recent activities. Synchronous, best-effort.
 	 */
 	maybeUpdateAthleteLocation: (userId: string) => void;
+	/**
+	 * Called after commit to put the ride in line for the coach's analysis.
+	 * The analysis then runs on the server whether or not the athlete ever
+	 * opens the ride. Failures are logged and never change the import result.
+	 */
+	queueAnalysis: (userId: string, activityId: string) => void;
 }
 
 const defaultSideEffects: ImportSideEffects = {
 	notifyWaxedChain: handleNewActivityForWaxedChainReminder,
 	maybeUpdateAthleteLocation: maybeUpdateAthleteLocationDefault,
+	queueAnalysis: queueActivityAnalysis,
 };
 
 /**
@@ -280,8 +288,8 @@ export interface ImportOptions {
  * row, matching the historical behavior of POST /api/activities.
  *
  * After commit, fires the post-import side effects (waxed-chain reminder,
- * athlete location inference). Those are best-effort: failures are logged and
- * do not change the returned status.
+ * athlete location inference, activity analysis). Those are best-effort:
+ * failures are logged and do not change the returned status.
  */
 export async function importActivity(
 	db: Database,
@@ -383,6 +391,16 @@ export async function importActivity(
 	} catch (err) {
 		console.error(
 			`[activityImporter] maybeUpdateAthleteLocation failed for user ${userId}:`,
+			err,
+		);
+	}
+	// Only a ride that is new to the store gets a fresh analysis. An update
+	// replaces the row, so its id — and its analysis — starts over too.
+	try {
+		sideEffects.queueAnalysis(userId, id);
+	} catch (err) {
+		console.error(
+			`[activityImporter] queueAnalysis failed for activity ${id}:`,
 			err,
 		);
 	}

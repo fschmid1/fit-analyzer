@@ -8,6 +8,7 @@ export type {
 	StoredRecord,
 	ActivityListItem,
 	StoredActivity,
+	AnalysisStatus,
 	CrossTrainingSession,
 	CrossTrainingSessionsResponse,
 	CreateActivityBody,

@@ -55,7 +55,7 @@ export interface UpdateTrainingNoteInput {
 export type TrainingNotesRepo = ReturnType<typeof createTrainingNotesRepo>;
 
 /**
- * Training state persistence (ADR-0008). Notes are owned per user; every query
+ * Training state persistence (ADR-0009). Notes are owned per user; every query
  * is keyed by user_id so a note can never leak across athletes. Coach writes
  * use `create` for constraints/feedback and `upsertCoachNarrative` for the
  * weekly narrative; athlete hand-written notes are marked `author = 'athlete'`

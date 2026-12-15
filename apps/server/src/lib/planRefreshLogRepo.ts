@@ -42,7 +42,7 @@ export interface UpsertRefreshLogInput {
 
 export type PlanRefreshLogRepo = ReturnType<typeof createPlanRefreshLogRepo>;
 
-/** Persistence for the Refresh log (ADR-0008), one entry per user + Plan week. */
+/** Persistence for the Refresh log (ADR-0009), one entry per user + Plan week. */
 export function createPlanRefreshLogRepo(database: Database) {
 	const selectColumns = `
 		id, week_key AS weekKey, week_start AS weekStart, summary,
