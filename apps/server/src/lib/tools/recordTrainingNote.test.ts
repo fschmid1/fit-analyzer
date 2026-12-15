@@ -58,6 +58,39 @@ describe("record_training_note", () => {
 		expect(narratives[0].weekKey).toBe("2026-W51");
 	});
 
+	it("rejects untilDate on narrative notes without creating or updating one", async () => {
+		const { repo, handler } = setup();
+		const rejected = await handler(
+			{
+				type: "narrative",
+				text: "Week started easy.",
+				untilDate: "2026-12-31",
+			},
+			{ userId: USER },
+		);
+		expect(rejected.content).toBe("Not saved");
+		expect(repo.list(USER)).toHaveLength(0);
+
+		repo.create(USER, {
+			type: "narrative",
+			text: "Week started easy.",
+			author: "coach",
+			weekKey: "2026-W51",
+		});
+		const update = await handler(
+			{
+				type: "narrative",
+				text: "Week ended with a strong ride.",
+				untilDate: "2026-12-31",
+			},
+			{ userId: USER },
+		);
+		expect(update.content).toBe("Not saved");
+		const narratives = repo.list(USER).filter((n) => n.type === "narrative");
+		expect(narratives).toHaveLength(1);
+		expect(narratives[0].text).toBe("Week started easy.");
+	});
+
 	it("reports not saved for invalid args or an athlete-owned narrative", async () => {
 		const { repo, handler } = setup();
 		const invalid = await handler(
