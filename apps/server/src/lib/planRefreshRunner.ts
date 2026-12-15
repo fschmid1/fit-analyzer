@@ -13,6 +13,7 @@ import { buildCoachSystemPrompt } from "./coachSystemPrompt.js";
 import { planWeekFor } from "@fit-analyzer/shared";
 import { planRefreshLogRepo } from "./planRefreshLogRepo.js";
 import { trainingNotesRepo } from "./trainingNotesRepo.js";
+import { todayInTrainingTimezone } from "./trainingToday.js";
 
 /**
  * The unattended Plan refresh run (ADR-0003, amended by ADR-0008): drive the
@@ -189,7 +190,7 @@ export async function runPlanRefresh(
 			userId,
 			weekKey,
 			summary,
-			new Date().toISOString().slice(0, 10),
+			todayInTrainingTimezone(userId),
 		);
 
 		return {
