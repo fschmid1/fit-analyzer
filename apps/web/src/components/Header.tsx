@@ -28,7 +28,7 @@ export function Header({ onUploadNew, user }: HeaderProps) {
 					<button
 						type="button"
 						onClick={onUploadNew}
-						className="flex items-center justify-center w-9 h-9 rounded-lg text-[#a5a499] hover:text-[#f1f0ea] hover:bg-white/[0.06] transition-colors cursor-pointer"
+						className="flex items-center justify-center w-9 h-9 rounded-lg text-[#a5a499] hover:text-[#f1f0ea] hover:bg-white/[0.06] transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#c5e86c]/50"
 						title="Load New File"
 					>
 						<Upload className="w-[18px] h-[18px]" />
@@ -36,7 +36,7 @@ export function Header({ onUploadNew, user }: HeaderProps) {
 				)}
 				<Link
 					to="/settings"
-					className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+					className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#c5e86c]/50 ${
 						isSettings
 							? "text-[#d9f0a3] bg-[#c5e86c]/20"
 							: "text-[#a5a499] hover:text-[#f1f0ea] hover:bg-white/[0.06]"

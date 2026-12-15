@@ -32,7 +32,7 @@ export function ThinkingBlock({
 				</span>
 			</button>
 			{open && content && (
-				<div className="mt-1 text-xs text-[#6b5e8a] font-mono leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto">
+				<div className="mt-1 text-xs text-[#8f8e83] font-mono leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto">
 					{content}
 				</div>
 			)}

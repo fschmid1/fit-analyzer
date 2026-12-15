@@ -16,6 +16,11 @@
 	box-sizing: border-box;
 }
 
+:focus-visible {
+	outline: 2px solid rgba(197, 232, 108, 0.5);
+	outline-offset: 2px;
+}
+
 body {
 	margin: 0;
 	font-family: "Inter", system-ui, -apple-system, sans-serif;

@@ -115,7 +115,7 @@ export function InstallPrompt() {
 			style={{ touchAction: "pan-x", ...springStyle }}
 			className="fixed inset-x-3 bottom-3 z-[60] sm:hidden"
 		>
-			<div className="rounded-2xl border border-[#c5e86c]/25 bg-[#17122b]/95 p-4 shadow-2xl shadow-black/40 backdrop-blur">
+			<div className="rounded-2xl border border-[#c5e86c]/25 bg-[#1c1d19]/95 p-4 shadow-2xl shadow-black/40 backdrop-blur">
 				<div className="flex items-start gap-3">
 					<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#c5e86c]/20 text-[#d9f0a3]">
 						<Share className="h-5 w-5" />

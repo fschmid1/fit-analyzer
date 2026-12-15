@@ -58,7 +58,7 @@ export function Sidebar({ onUploadNew, user }: SidebarProps) {
 							to={item.to}
 							end={item.end}
 							className={({ isActive }) =>
-								`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 cursor-pointer ${
+								`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#c5e86c]/50 ${
 									isActive
 										? "bg-[#c5e86c]/15 text-[#f1f0ea]"
 										: "text-[#a5a499] hover:bg-white/[0.04] hover:text-[#f1f0ea]"
@@ -88,7 +88,7 @@ export function Sidebar({ onUploadNew, user }: SidebarProps) {
 					<button
 						type="button"
 						onClick={onUploadNew}
-						className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#a5a499] hover:bg-white/[0.04] hover:text-[#f1f0ea] transition-colors duration-150 cursor-pointer"
+						className="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#a5a499] hover:bg-white/[0.04] hover:text-[#f1f0ea] transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#c5e86c]/50"
 					>
 						<Upload className="w-[18px] h-[18px] shrink-0 text-[#77766c] group-hover:text-[#a5a499]" />
 						Load New File
@@ -100,7 +100,7 @@ export function Sidebar({ onUploadNew, user }: SidebarProps) {
 				<NavLink
 					to="/settings"
 					className={({ isActive }) =>
-						`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 cursor-pointer ${
+						`group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors duration-150 cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#c5e86c]/50 ${
 							isActive
 								? "bg-[#c5e86c]/15 text-[#f1f0ea]"
 								: "text-[#a5a499] hover:bg-white/[0.04] hover:text-[#f1f0ea]"
@@ -155,7 +155,7 @@ export function MobileTabBar() {
 						to={item.to}
 						end={item.end}
 						className={({ isActive }) =>
-							`flex flex-1 flex-col items-center justify-center gap-0.5 pt-2 pb-1.5 text-[10px] font-medium transition-colors cursor-pointer ${
+							`flex flex-1 flex-col items-center justify-center gap-0.5 pt-2 pb-1.5 text-[10px] font-medium transition-colors cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[#c5e86c]/50 ${
 								isActive
 									? "text-[#d9f0a3]"
 									: "text-[#77766c] active:text-[#a5a499]"

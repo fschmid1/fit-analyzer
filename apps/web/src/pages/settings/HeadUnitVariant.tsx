@@ -21,7 +21,7 @@ function Led({ state }: { state: LedState }) {
 			? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]"
 			: state === "attention"
 				? "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]"
-				: "bg-[#322b52]";
+				: "bg-[#272823]";
 	return (
 		<span
 			aria-hidden="true"

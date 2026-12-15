@@ -158,7 +158,7 @@ function ModelRow({
 				className={`shrink-0 p-0.5 rounded transition-colors cursor-pointer ${
 					favorites.includes(model.id)
 						? "text-[#eab308] hover:text-[#fbbf24]"
-						: "text-[#475569] hover:text-[#eab308]"
+						: "text-[#77766c] hover:text-[#eab308]"
 				}`}
 				title={
 					favorites.includes(model.id)

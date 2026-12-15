@@ -33,7 +33,7 @@ export const mdComponents: ComponentProps<typeof ReactMarkdown>["components"] =
 		strong: ({ children }) => (
 			<strong className="font-semibold text-[#e9e7dc]">{children}</strong>
 		),
-		em: ({ children }) => <em className="italic text-[#d4b8fd]">{children}</em>,
+		em: ({ children }) => <em className="italic text-[#d9f0a3]">{children}</em>,
 		code: ({ children, className }) => {
 			const isBlock = className?.includes("language-");
 			return isBlock ? (

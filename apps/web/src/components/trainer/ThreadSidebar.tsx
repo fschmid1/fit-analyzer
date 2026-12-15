@@ -269,7 +269,7 @@ export function ThreadSidebar({
 		<div
 			ref={sidebarRef}
 			style={{ touchAction: "pan-y" }}
-			className={`fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[82vw] shrink-0 flex-col overflow-hidden border-r border-[rgba(255,255,255,0.08)] bg-[#080612] shadow-2xl shadow-black/40 transition-transform duration-200 md:static md:z-auto md:w-52 md:max-w-none md:translate-x-0 md:shadow-none ${
+			className={`fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[82vw] shrink-0 flex-col overflow-hidden border-r border-[rgba(255,255,255,0.08)] bg-[#141512] shadow-2xl shadow-black/40 transition-transform duration-200 md:static md:z-auto md:w-52 md:max-w-none md:translate-x-0 md:shadow-none ${
 				open ? "translate-x-0" : "-translate-x-full"
 			}`}
 		>
