@@ -116,7 +116,11 @@ export type TrainingStateExtractor = (userId: string) => Promise<void>;
  * the earliest row so the result is deterministic; athlete notes are untouched.
  * Narrative notes are already unique per user+week by index and upsert.
  */
-function dedupeExtractedCoachNotes(database: Database): void {
+function dedupeExtractedCoachNotes(
+	database: Database,
+	userIds: string[],
+): void {
+	if (userIds.length === 0) return;
 	const rows = database
 		.prepare(
 			`SELECT rowid AS rowId, user_id AS userId, type, text, week_key AS weekKey
@@ -133,9 +137,11 @@ function dedupeExtractedCoachNotes(database: Database): void {
 	}>;
 	if (rows.length === 0) return;
 
+	const targetUsers = new Set(userIds);
 	const seen = new Set<string>();
 	const duplicateRowIds: number[] = [];
 	for (const row of rows) {
+		if (!targetUsers.has(row.userId)) continue;
 		const key = JSON.stringify([
 			row.userId,
 			row.type,
@@ -184,7 +190,7 @@ export async function runCompareRemovalMigration(
 		}
 	}
 
-	dedupeExtractedCoachNotes(database);
+	dedupeExtractedCoachNotes(database, userIds);
 
 	const threads = createThreadRepo(database);
 	try {

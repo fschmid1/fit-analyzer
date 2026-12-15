@@ -39,9 +39,6 @@ mock.module("./planRefreshLogRepo.js", () => ({
 		},
 	},
 }));
-mock.module("./trainingToday.js", () => ({
-	todayInTrainingTimezone: () => "2026-12-16",
-}));
 mock.module("./trainingNotesRepo.js", () => ({
 	trainingNotesRepo: {
 		upsertCoachNarrative: (
@@ -96,6 +93,7 @@ mock.module("./trainerToolLoop.js", () => ({
 }));
 
 const { runPlanRefresh } = await import("./planRefreshRunner.js");
+const { todayInTrainingTimezone } = await import("./trainingToday.js");
 
 afterAll(() => {
 	mock.restore();
@@ -139,7 +137,7 @@ describe("runPlanRefresh", () => {
 			userId: "user-a",
 			weekKey: "2026-W50",
 			text: "Week ahead: two rides.",
-			writtenDate: "2026-12-16",
+			writtenDate: todayInTrainingTimezone("user-a"),
 		});
 	});
 });
