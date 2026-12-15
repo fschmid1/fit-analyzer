@@ -761,4 +761,23 @@ db.exec(`
     WHERE type = 'narrative' AND week_key IS NOT NULL
 `);
 
+// Refresh log (ADR-0008): one entry per Plan week holding the Plan refresh's
+// summary and Plan sync tool card. The refresh writes no chat thread.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS plan_refresh_log (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    week_key   TEXT NOT NULL,
+    week_start TEXT,
+    summary    TEXT NOT NULL,
+    tool_calls TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, week_key)
+  )
+`);
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_plan_refresh_log_user_week ON plan_refresh_log(user_id, week_key DESC)",
+);
+
 export { db };

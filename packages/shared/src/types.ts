@@ -278,6 +278,25 @@ export interface UpdateTrainingNoteBody {
 	untilDate?: string | null;
 }
 
+/** One entry in the Refresh log: the summary and tool card(s) of a Plan refresh for a Plan week. */
+export interface PlanRefreshLogEntry {
+	id: string;
+	/** ISO week key of the Plan week, e.g. "2026-W50". */
+	weekKey: string;
+	/** Monday (YYYY-MM-DD) of the Plan week. */
+	weekStart: string | null;
+	summary: string;
+	/** The tool calls the refresh made (the Plan sync card). */
+	toolCalls: UIToolCall[];
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** Response body for GET /api/training-state/refresh-log. */
+export interface PlanRefreshLogResponse {
+	entries: PlanRefreshLogEntry[];
+}
+
 // --- Health & stats types ---
 
 export interface SleepStages {

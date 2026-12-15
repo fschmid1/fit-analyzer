@@ -37,6 +37,8 @@ export type {
 	TrainingNotesResponse,
 	CreateTrainingNoteBody,
 	UpdateTrainingNoteBody,
+	PlanRefreshLogEntry,
+	PlanRefreshLogResponse,
 	HealthData,
 	HealthContext,
 	HealthMetric,

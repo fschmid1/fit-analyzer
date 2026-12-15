@@ -1,75 +1,39 @@
 import type { ModelMessage } from "@tanstack/ai";
-import type {
-	PlanSyncResult,
-	TrainerMessage,
-	UIToolCall,
-} from "@fit-analyzer/shared";
-import { GENERAL_ACTIVITY_ID, GENERAL_THREAD_NAME } from "@fit-analyzer/shared";
-import { getProviderConfig, resolveThreadModel } from "./providerConfig.js";
+import type { PlanSyncResult, UIToolCall } from "@fit-analyzer/shared";
+import { getCoachModelSettings } from "./coachSettings.js";
+import { getProviderConfig } from "./providerConfig.js";
 import { getToolDefinitions } from "./tools/registry.js";
 import { createTrainerToolLoop } from "./trainerToolLoop.js";
 import {
 	accumulateChunk,
 	createLoopAccumulator,
 } from "./trainerLoopAccumulator.js";
-import { messageRepo } from "./messageRepo.js";
-import { threadRepo } from "./threadRepo.js";
 import { hasPlanTarget } from "./planGuidance.js";
 import { buildCoachSystemPrompt } from "./coachSystemPrompt.js";
 import { planWeekFor } from "@fit-analyzer/shared";
+import { planRefreshLogRepo } from "./planRefreshLogRepo.js";
+import { trainingNotesRepo } from "./trainingNotesRepo.js";
 
 /**
- * The unattended Plan refresh run (ADR-0003): drive the trainer tool loop
- * directly — no SSE, no client — to regenerate the forward plan and Plan-sync
- * it to the calendar, then append the coach's narrative to the athlete's
- * newest general trainer thread.
- *
- * The model is resolved exactly as interactive chat resolves it (the thread's
- * own override wins, else the user's global coach-model setting).
+ * The unattended Plan refresh run (ADR-0003, amended by ADR-0008): drive the
+ * trainer tool loop directly — no SSE, no client — to regenerate the forward
+ * plan and Plan-sync it. It reads Training state, never a chat thread, uses the
+ * athlete's global coach model (no thread override), and writes its summary
+ * and Plan sync tool card to the Refresh log, plus the closing narrative for
+ * the Plan week.
  */
 
 const REFRESH_INSTRUCTION_HEADER = "Weekly plan refresh (scheduled).";
 const SYNC_PLAN_TOOL = "sync_training_plan";
 
-/** How many assistant messages of the general thread to replay as context. */
-const CONTEXT_MESSAGE_LIMIT = 12;
-
 export interface PlanRefreshRunResult {
 	ok: boolean;
 	weekKey: string;
-	/** Assistant message id persisted on success. */
-	messageId: string | null;
+	/** Refresh log entry id persisted on success. */
+	logId: string | null;
 	/** Workouts created or updated by the sync (0 means the plan was unchanged). */
 	scheduledCount: number;
 	error: string | null;
-}
-
-function findOrCreateGeneralThread(userId: string): string {
-	const threads = threadRepo.listByActivity(userId, GENERAL_ACTIVITY_ID);
-	if (threads.length > 0) {
-		const newest = threads.reduce((latest, t) =>
-			new Date(t.updatedAt) > new Date(latest.updatedAt) ? t : latest,
-		);
-		return newest.id;
-	}
-	return threadRepo.create(
-		userId,
-		GENERAL_ACTIVITY_ID,
-		GENERAL_THREAD_NAME,
-		null,
-	).id;
-}
-
-/** Replay prior thread messages as text context for the coach. */
-function historyToModelMessages(messages: TrainerMessage[]): ModelMessage[] {
-	const recent = messages.slice(-CONTEXT_MESSAGE_LIMIT);
-	const modelMessages: ModelMessage[] = [];
-	for (const m of recent) {
-		const content = m.content.trim();
-		if (!content) continue;
-		modelMessages.push({ role: m.role, content });
-	}
-	return modelMessages;
 }
 
 function syncDisplay(tc: UIToolCall): PlanSyncResult | null {
@@ -151,15 +115,15 @@ export async function runPlanRefresh(
 	const fail = (error: string): PlanRefreshRunResult => ({
 		ok: false,
 		weekKey,
-		messageId: null,
+		logId: null,
 		scheduledCount: 0,
 		error,
 	});
 
 	try {
-		const threadId = findOrCreateGeneralThread(userId);
-		const thread = threadRepo.getById(userId, threadId);
-		const model = await resolveThreadModel(thread, userId);
+		// ADR-0008: the refresh always uses the athlete's global coach model —
+		// there is no thread to carry an override.
+		const model = (await getCoachModelSettings(userId)).coachModel;
 		const providerConfig = await getProviderConfig(model);
 
 		if (!providerConfig.apiKey) {
@@ -174,15 +138,13 @@ export async function runPlanRefresh(
 
 		const week = planWeekFor(weekStart);
 
-		const existing = messageRepo.getAll(threadId);
 		const messages: ModelMessage[] = [
-			...historyToModelMessages(existing),
 			{
 				role: "user",
 				content: [
 					REFRESH_INSTRUCTION_HEADER,
 					`It is time for the weekly plan refresh. Make the upcoming Plan week (${week.start} to ${week.end}) fully populated in the athlete's plan.`,
-					"Review the athlete's recent activities, health, and the conversation above; revise workouts only where warranted, and keep the rest of the forward plan as it is.",
+					"Review the athlete's Training state, recent activities, and health; revise workouts only where warranted, and keep the rest of the forward plan as it is.",
 					"Then ALWAYS call sync_training_plan with the COMPLETE forward plan — an unchanged plan is a valid, idempotent outcome.",
 					"Finish with a summary message for the athlete in your reply shape: what the week ahead holds and anything they should know.",
 				].join(" "),
@@ -199,7 +161,6 @@ export async function runPlanRefresh(
 			messages,
 			provider: providerConfig.provider,
 			includeReasoning: false,
-			threadId,
 			userId,
 			tools: getToolDefinitions(),
 		});
@@ -216,24 +177,25 @@ export async function runPlanRefresh(
 		const outcome = evaluateRefreshOutcome(toolCalls, fullText);
 		if (!outcome.ok) return fail(outcome.error);
 
-		const messageId = crypto.randomUUID();
-		messageRepo.insertMany(threadId, [
-			{
-				id: messageId,
-				role: "assistant",
-				content: fullText.trim(),
-				createdAt: new Date().toISOString(),
-				...(toolCalls.length > 0 ? { toolCalls } : {}),
-			},
-		]);
-		// insertMany deliberately skips the parent-thread touch (it is built for
-		// forks/imports); bump it here so the refreshed thread surfaces as newest.
-		threadRepo.touch(threadId);
+		const summary = fullText.trim();
+		const entry = planRefreshLogRepo.upsert(userId, {
+			weekKey,
+			weekStart,
+			summary,
+			toolCalls,
+		});
+		// The refresh writes the closing narrative for the Plan week.
+		trainingNotesRepo.upsertCoachNarrative(
+			userId,
+			weekKey,
+			summary,
+			new Date().toISOString().slice(0, 10),
+		);
 
 		return {
 			ok: true,
 			weekKey,
-			messageId,
+			logId: entry.id,
 			scheduledCount: outcome.scheduledCount,
 			error: null,
 		};

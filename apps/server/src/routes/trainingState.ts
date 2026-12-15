@@ -5,6 +5,7 @@ import type {
 } from "@fit-analyzer/shared";
 import { getUserId } from "../lib/getUserId.js";
 import { trainingNotesRepo } from "../lib/trainingNotesRepo.js";
+import { planRefreshLogRepo } from "../lib/planRefreshLogRepo.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -143,6 +144,17 @@ trainingState.delete("/notes/:id", (c) => {
 	const deleted = trainingNotesRepo.delete(userId, id);
 	if (!deleted) return c.json({ error: "Training note not found" }, 404);
 	return c.json({ ok: true });
+});
+
+// GET /api/training-state/refresh-log — past Plan refreshes, one per Plan week.
+trainingState.get("/refresh-log", (c) => {
+	let userId: string;
+	try {
+		userId = getUserId(c);
+	} catch {
+		return c.json({ error: "Unauthorized" }, 401);
+	}
+	return c.json({ entries: planRefreshLogRepo.list(userId) });
 });
 
 export { trainingState };

@@ -102,6 +102,19 @@ export function createTestDb(): Database {
 		CREATE UNIQUE INDEX idx_training_notes_narrative_week
 			ON training_notes(user_id, week_key)
 			WHERE type = 'narrative' AND week_key IS NOT NULL;
+		CREATE TABLE plan_refresh_log (
+			id         TEXT PRIMARY KEY,
+			user_id    TEXT NOT NULL,
+			week_key   TEXT NOT NULL,
+			week_start TEXT,
+			summary    TEXT NOT NULL,
+			tool_calls TEXT NOT NULL DEFAULT '[]',
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			UNIQUE(user_id, week_key)
+		);
+		CREATE INDEX idx_plan_refresh_log_user_week
+			ON plan_refresh_log(user_id, week_key DESC);
 	`);
 	return database;
 }
