@@ -22,8 +22,12 @@ import {
 	startPlanRefreshScheduler,
 } from "./lib/planRefreshScheduler.js";
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
+import { runCompareRemovalMigration } from "./lib/compareRemovalMigration.js";
 
 initTools();
+
+// One-time Compare-mode removal and Training-state extraction (ADR-0008).
+await runCompareRemovalMigration();
 
 // Weekly Plan refresh (ADR-0003): register the hourly tick and run one catch-up
 // pass on startup so a missed week is refreshed after downtime.

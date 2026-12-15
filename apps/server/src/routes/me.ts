@@ -22,11 +22,6 @@ import {
 	updateCoachVerbositySettings,
 } from "../lib/coachSettings.js";
 import {
-	getCompareSettings,
-	updateCompareEnabled,
-	updateCompareThreadIds,
-} from "../lib/compareSettings.js";
-import {
 	getFavoriteModels,
 	updateFavoriteModels,
 } from "../lib/favoriteModels.js";
@@ -267,7 +262,6 @@ me.get("/settings", async (c) => {
 		coachInstructions: getCoachInstructionsSettings(userId),
 		favoriteModels: getFavoriteModels(userId),
 		openwearables: { owUserId: getOwUserId(userId) },
-		compare: getCompareSettings(userId),
 		planRefresh: getPlanRefreshSettings(userId),
 		healthAutoExport: {
 			apiKey: haeConfigured ? "••••••••" : null,
@@ -299,8 +293,6 @@ me.patch("/settings", async (c) => {
 				coachInstructions?: string;
 				favoriteModels?: string[];
 				owUserId?: string;
-				compareThreadIds?: string[];
-				compareEnabled?: boolean;
 				healthSource?: string;
 				ntfyTopic?: string;
 				planRefreshEnabled?: boolean;
@@ -347,14 +339,6 @@ me.patch("/settings", async (c) => {
 
 	if (Array.isArray(body.favoriteModels)) {
 		updateFavoriteModels(userId, body.favoriteModels);
-	}
-
-	if (Array.isArray(body.compareThreadIds)) {
-		updateCompareThreadIds(userId, body.compareThreadIds);
-	}
-
-	if (typeof body.compareEnabled === "boolean") {
-		updateCompareEnabled(userId, body.compareEnabled);
 	}
 
 	const hasProfileUpdate =
@@ -493,7 +477,6 @@ me.patch("/settings", async (c) => {
 		coachInstructions: getCoachInstructionsSettings(userId),
 		favoriteModels: getFavoriteModels(userId),
 		openwearables: { owUserId: getOwUserId(userId) },
-		compare: getCompareSettings(userId),
 		planRefresh: getPlanRefreshSettings(userId),
 		healthAutoExport: {
 			apiKey: haeConfigured ? "••••••••" : null,

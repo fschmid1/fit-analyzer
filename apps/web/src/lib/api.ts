@@ -5,7 +5,6 @@ import {
 	type AthleteProfile,
 	type CoachModelSettings,
 	type CoachVerbosity,
-	type CompareSettings,
 	type ConnectIntervalsIcuBody,
 	type CrossTrainingSession,
 	type GoogleCalendarStatus,
@@ -58,7 +57,6 @@ export interface UserSettingsResponse {
 	coachInstructions: string;
 	favoriteModels: string[];
 	openwearables: OpenwearablesSettings;
-	compare: CompareSettings;
 	planRefresh: PlanRefreshSettings;
 	healthAutoExport: HealthAutoExportSettings;
 	athleteProfile: AthleteProfile;
@@ -293,26 +291,6 @@ export async function updateOpenwearablesSettings(input: {
 		);
 	}
 	return (data as UserSettingsResponse).openwearables;
-}
-
-export async function updateCompareSettings(input: {
-	compareThreadIds?: string[];
-	compareEnabled?: boolean;
-}): Promise<CompareSettings> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update compare settings" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update compare settings",
-		);
-	}
-	return (data as UserSettingsResponse).compare;
 }
 
 export async function fetchActivities(): Promise<ActivityListItem[]> {

@@ -226,16 +226,6 @@ export interface HealthAutoExportSettings {
 	lastSyncAt: string | null;
 }
 
-export interface CompareSettings {
-	compareThreadIds: string[];
-	compareEnabled: boolean;
-}
-
-export interface UpdateCompareSettingsBody {
-	compareThreadIds?: string[];
-	compareEnabled?: boolean;
-}
-
 // --- Training state (ADR-0008) ---
 
 /** The three kinds of Training note. */
@@ -406,8 +396,8 @@ export const APPROX_CHARS_PER_TOKEN = 4;
 
 /**
  * The activity id every general (non-activity) trainer thread is filed under.
- * The web opens `TrainerView` with this id and the server uses it to find the
- * user's general thread for unattended Plan refresh writes.
+ * The web opens `TrainerView` with this id. Threads are throwaway chats: the
+ * Plan refresh reads Training state, never a general thread (ADR-0008).
  */
 export const GENERAL_ACTIVITY_ID = "general";
 

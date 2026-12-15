@@ -29,8 +29,6 @@ export type {
 	UpdateOpenwearablesSettingsBody,
 	HealthAutoExportSettings,
 	HealthSource,
-	CompareSettings,
-	UpdateCompareSettingsBody,
 	TrainingNote,
 	TrainingNoteType,
 	TrainingNoteAuthor,

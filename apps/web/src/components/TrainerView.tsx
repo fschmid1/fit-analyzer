@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import type { UIMessage } from "@tanstack/ai-react";
 import type { TrainerThread, UIToolCall } from "@fit-analyzer/shared";
@@ -20,7 +20,6 @@ import {
 	getCompactionStatus,
 	importTrainerChat,
 	renameThread,
-	updateCompareSettings,
 	updateFavoriteModels,
 	updateThreadModel,
 } from "../lib/api";
@@ -32,7 +31,6 @@ import {
 import { ThreadSidebar } from "./trainer/ThreadSidebar";
 import { TrainerChat } from "./trainer/TrainerChat";
 import { CoachOnboarding } from "./trainer/CoachOnboarding";
-import { TrainerCompareView, MAX_COMPARE_THREADS } from "./TrainerCompareView";
 import { toUIMessage, reconstructToolCalls } from "./trainer/trainerHelpers";
 
 interface TrainerViewProps {
@@ -70,13 +68,10 @@ export function TrainerView({
 	const [favorites, setFavorites] = useState<string[]>([]);
 	const [autoSend, setAutoSend] = useState(false);
 	const [showOnboarding, setShowOnboarding] = useState(false);
-	const [compareMode, setCompareMode] = useState(false);
-	const [pinnedThreadIds, setPinnedThreadIds] = useState<string[]>([]);
 	const [compactingThreadId, setCompactingThreadId] = useState<string | null>(
 		null,
 	);
 	const compactionAbortRef = useRef<AbortController | null>(null);
-	const settingsHydrated = useRef(false);
 	const initialized = useRef(false);
 	const threadCache = useRef<
 		Record<
@@ -109,22 +104,6 @@ export function TrainerView({
 					navigate(`/trainer/${latest.id}`, { replace: true });
 				}
 			}
-			setPinnedThreadIds((prev) => {
-				const validIds = list.map((t) => t.id);
-				const next = prev.filter((id) => validIds.includes(id));
-				if (
-					next.length === prev.length &&
-					next.every((id, i) => id === prev[i])
-				) {
-					return prev;
-				}
-				if (settingsHydrated.current) {
-					updateCompareSettings({ compareThreadIds: next }).catch(
-						console.error,
-					);
-				}
-				return next;
-			});
 		} catch {
 			setThreads([]);
 		} finally {
@@ -144,13 +123,6 @@ export function TrainerView({
 				if (Array.isArray(data.favoriteModels)) {
 					setFavorites(data.favoriteModels);
 				}
-				if (data.compare) {
-					setCompareMode(!!data.compare.compareEnabled);
-					if (Array.isArray(data.compare.compareThreadIds)) {
-						setPinnedThreadIds(data.compare.compareThreadIds);
-					}
-				}
-				settingsHydrated.current = true;
 			})
 			.catch(() => {
 				/* ignore */
@@ -283,39 +255,9 @@ export function TrainerView({
 				}
 				return next;
 			});
-			setPinnedThreadIds((prev) => {
-				if (!prev.includes(threadId)) return prev;
-				const nextPinned = prev.filter((id) => id !== threadId);
-				updateCompareSettings({ compareThreadIds: nextPinned }).catch(
-					console.error,
-				);
-				return nextPinned;
-			});
 		},
 		[activeThreadId, navigate],
 	);
-
-	const handleTogglePin = useCallback((threadId: string) => {
-		setPinnedThreadIds((prev) => {
-			if (prev.includes(threadId)) {
-				const next = prev.filter((id) => id !== threadId);
-				updateCompareSettings({ compareThreadIds: next }).catch(console.error);
-				return next;
-			}
-			if (prev.length >= MAX_COMPARE_THREADS) return prev;
-			const next = [...prev, threadId];
-			updateCompareSettings({ compareThreadIds: next }).catch(console.error);
-			return next;
-		});
-	}, []);
-
-	const handleToggleCompare = useCallback(() => {
-		setCompareMode((prev) => {
-			const next = !prev;
-			updateCompareSettings({ compareEnabled: next }).catch(console.error);
-			return next;
-		});
-	}, []);
 
 	const handleForkThread = useCallback(
 		async (threadId: string) => {
@@ -455,14 +397,6 @@ export function TrainerView({
 
 	// ── render ──────────────────────────────────────────────────────────────────
 
-	const pinnedThreads = useMemo(
-		() =>
-			pinnedThreadIds
-				.map((id) => threads.find((t) => t.id === id))
-				.filter((t): t is TrainerThread => !!t),
-		[pinnedThreadIds, threads],
-	);
-
 	const chatArea = (() => {
 		if (threadsLoading) {
 			return (
@@ -473,20 +407,6 @@ export function TrainerView({
 						<span className="w-2 h-2 rounded-full bg-[#8b5cf6] animate-bounce [animation-delay:300ms]" />
 					</span>
 				</div>
-			);
-		}
-
-		if (compareMode && pinnedThreads.length > 0) {
-			return (
-				<TrainerCompareView
-					pinnedThreads={pinnedThreads}
-					defaultModel={defaultModel}
-					availableModels={availableModels}
-					favorites={favorites}
-					onModelChange={handleModelChange}
-					onToggleFavorite={handleToggleFavorite}
-					onUnpin={handleTogglePin}
-				/>
 			);
 		}
 
@@ -570,11 +490,6 @@ export function TrainerView({
 				onExport={handleExportThread}
 				open={threadsOpen}
 				onClose={() => setThreadsOpen(false)}
-				compareMode={compareMode}
-				pinnedThreadIds={pinnedThreadIds}
-				maxPinned={MAX_COMPARE_THREADS}
-				onTogglePin={handleTogglePin}
-				onToggleCompare={threads.length >= 2 ? handleToggleCompare : undefined}
 			/>
 			{threadsOpen && (
 				<button

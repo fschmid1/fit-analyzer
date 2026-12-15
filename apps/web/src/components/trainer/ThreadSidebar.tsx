@@ -4,14 +4,12 @@ import { useDrag } from "@use-gesture/react";
 import {
 	ChevronDown,
 	ChevronRight,
-	Columns,
 	Download,
 	GitFork,
 	Loader2,
 	Minimize2,
 	MoreVertical,
 	Pencil,
-	Pin,
 	Plus,
 	Trash2,
 	X,
@@ -31,11 +29,6 @@ interface ThreadSidebarProps {
 	onExport: (id: string) => void;
 	open: boolean;
 	onClose: () => void;
-	compareMode?: boolean;
-	pinnedThreadIds?: string[];
-	maxPinned?: number;
-	onTogglePin?: (id: string) => void;
-	onToggleCompare?: () => void;
 }
 
 interface ContextMenu {
@@ -85,11 +78,6 @@ export function ThreadSidebar({
 	onExport,
 	open,
 	onClose,
-	compareMode = false,
-	pinnedThreadIds = [],
-	maxPinned = 4,
-	onTogglePin,
-	onToggleCompare,
 }: ThreadSidebarProps) {
 	const [editingId, setEditingId] = useState<string | null>(null);
 	const [editingName, setEditingName] = useState("");
@@ -290,25 +278,6 @@ export function ThreadSidebar({
 					Threads
 				</span>
 				<div className="flex items-center gap-1">
-					{onToggleCompare && (
-						<button
-							type="button"
-							onClick={onToggleCompare}
-							title={compareMode ? "Exit compare mode" : "Compare threads"}
-							aria-label={compareMode ? "Exit compare mode" : "Compare threads"}
-							aria-pressed={compareMode}
-							className={`flex h-8 w-8 items-center justify-center rounded-lg border transition-colors cursor-pointer ${
-								compareMode
-									? "bg-[#8b5cf6]/20 border-[#8b5cf6]/40 text-[#c4b5fd]"
-									: "border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 text-[#94a3b8] hover:text-[#c4b5fd]"
-							}`}
-						>
-							<Columns
-								className="h-3.5 w-3.5"
-								fill={compareMode ? "currentColor" : "none"}
-							/>
-						</button>
-					)}
 					<button
 						type="button"
 						onClick={onClose}
@@ -322,13 +291,11 @@ export function ThreadSidebar({
 
 			<div className="flex-1 overflow-y-auto py-1">
 				{threads.map((thread) => {
-					const isPinned = pinnedThreadIds.includes(thread.id);
-					const canPin = isPinned || pinnedThreadIds.length < maxPinned;
 					const isEditing = editingId === thread.id;
 					return (
 						<div
 							key={thread.id}
-							// biome-ignore lint/a11y/useSemanticElements: row contains nested interactive children (pin, kebab, rename input) so it cannot be a <button>
+							// biome-ignore lint/a11y/useSemanticElements: row contains nested interactive children (kebab, rename input) so it cannot be a <button>
 							role="button"
 							tabIndex={isEditing ? -1 : 0}
 							aria-label={`Open thread ${thread.name}`}
@@ -350,45 +317,9 @@ export function ThreadSidebar({
 							className={`group flex items-center gap-1.5 px-2 py-2 mx-1 my-0.5 rounded-lg cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#8b5cf6]/40 ${
 								thread.id === activeThreadId
 									? "bg-[#8b5cf6]/15 text-[#e2d9f3]"
-									: isPinned
-										? "bg-[#8b5cf6]/8 text-[#c4b5fd]"
-										: "text-[#7c6fa0] hover:bg-[#1a1533]/50 hover:text-[#c4b5fd]"
+									: "text-[#7c6fa0] hover:bg-[#1a1533]/50 hover:text-[#c4b5fd]"
 							}`}
 						>
-							{compareMode && onTogglePin && (
-								<button
-									type="button"
-									onClick={(e) => {
-										e.stopPropagation();
-										if (canPin) onTogglePin(thread.id);
-									}}
-									disabled={!canPin}
-									title={
-										isPinned
-											? `Unpin ${thread.name}`
-											: canPin
-												? `Pin ${thread.name} for compare`
-												: `Max ${maxPinned} threads pinned`
-									}
-									aria-label={
-										isPinned
-											? `Unpin ${thread.name}`
-											: `Pin ${thread.name} for compare`
-									}
-									aria-pressed={isPinned}
-									className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors cursor-pointer disabled:cursor-not-allowed ${
-										isPinned
-											? "text-[#8b5cf6] bg-[#8b5cf6]/15 hover:bg-[#8b5cf6]/25"
-											: "text-[#4a4468] hover:text-[#c4b5fd] hover:bg-[#241e3d] disabled:opacity-30"
-									}`}
-								>
-									<Pin
-										className="h-3.5 w-3.5"
-										fill={isPinned ? "currentColor" : "none"}
-									/>
-								</button>
-							)}
-
 							{isEditing ? (
 								<input
 									ref={editInputRef}
