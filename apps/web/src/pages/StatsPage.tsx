@@ -3,8 +3,8 @@ import {
 	Activity,
 	AlertCircle,
 	BarChart3,
-	Bed,
-	Brain,
+	Bike,
+	ChevronDown,
 	Clock,
 	Droplets,
 	Flame,
@@ -12,7 +12,6 @@ import {
 	Heart,
 	Loader2,
 	Moon,
-	RefreshCw,
 	Route,
 	Smartphone,
 	Thermometer,
@@ -21,10 +20,16 @@ import {
 	Wind,
 	Zap,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+	type ReactNode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { AnimatedButton } from "../components/AnimatedButton";
-import { HealthMonitorCard } from "../components/HealthMonitorCard";
 import { HealthHistoryCharts } from "../components/HealthHistoryCharts";
+import { HealthMonitorCard } from "../components/HealthMonitorCard";
 import { HeatmapMap } from "../components/HeatmapMap";
 import { MetricCard } from "../components/MetricCard";
 import { ZonesCard } from "../components/ZonesCard";
@@ -52,6 +57,25 @@ function utcToLocaleString(dateStr: string): string {
 	return d.toLocaleString();
 }
 
+function formatShortDate(dateStr: string): string {
+	const [y, m, d] = dateStr.split("-").map(Number);
+	if (!y || !m || !d) return dateStr;
+	return new Date(y, m - 1, d).toLocaleDateString("en-US", {
+		month: "short",
+		day: "numeric",
+	});
+}
+
+function rangeLabel(startDate: string, endDate: string): string {
+	if (!startDate || !endDate) return "";
+	const endYear = endDate.slice(0, 4);
+	const start =
+		startDate.slice(0, 4) === endYear
+			? formatShortDate(startDate)
+			: `${formatShortDate(startDate)}, ${startDate.slice(0, 4)}`;
+	return `${start} – ${formatShortDate(endDate)}, ${endYear}`;
+}
+
 function presetRange(preset: Preset): { startDate: string; endDate: string } {
 	switch (preset) {
 		case "7d":
@@ -67,6 +91,51 @@ function presetRange(preset: Preset): { startDate: string; endDate: string } {
 	}
 }
 
+function Section({
+	label,
+	meta,
+	children,
+}: {
+	label: string;
+	meta?: ReactNode;
+	children: ReactNode;
+}) {
+	return (
+		<section className="flex flex-col gap-3">
+			<div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
+				<h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">
+					{label}
+				</h3>
+				{meta ? (
+					<div className="flex flex-wrap items-center gap-2">{meta}</div>
+				) : null}
+			</div>
+			{children}
+		</section>
+	);
+}
+
+function MetricGroup({
+	label,
+	children,
+}: {
+	label?: string;
+	children: ReactNode;
+}) {
+	return (
+		<div className="flex flex-col gap-2">
+			{label ? (
+				<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">
+					{label}
+				</h4>
+			) : null}
+			<div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
+				{children}
+			</div>
+		</div>
+	);
+}
+
 export function StatsPage() {
 	const [preset, setPreset] = useState<Preset>("30d");
 	const [startDate, setStartDate] = useState(() => dateFromDaysBack(30));
@@ -77,46 +146,54 @@ export function StatsPage() {
 	const [heatmapError, setHeatmapError] = useState<string | null>(null);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
+	const [showMap, setShowMap] = useState(true);
+
+	// Ignore responses from superseded requests when the range changes quickly.
+	const statsRequest = useRef(0);
+	const heatmapRequest = useRef(0);
 
 	const load = useCallback(async (sd: string, ed: string) => {
+		const statsId = ++statsRequest.current;
+		const heatmapId = ++heatmapRequest.current;
+
 		setLoading(true);
 		setError(null);
 		setHeatmapLoading(true);
 		setHeatmapError(null);
-		try {
-			const statsResult = await fetchStats(sd, ed);
-			setData(statsResult);
-			setError(null);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to load stats");
-			setData(null);
-		} finally {
-			setLoading(false);
+
+		const [statsResult, heatmapResult] = await Promise.allSettled([
+			fetchStats(sd, ed),
+			fetchHeatmap(sd, ed),
+		]);
+
+		if (statsRequest.current !== statsId) return;
+		if (statsResult.status === "fulfilled") {
+			setData(statsResult.value);
+		} else {
+			setError(
+				statsResult.reason instanceof Error
+					? statsResult.reason.message
+					: "Failed to load stats",
+			);
 		}
-		try {
-			const hdata = await fetchHeatmap(sd, ed);
-			setHeatmapData(hdata);
-			setHeatmapError(null);
-		} catch {
+		setLoading(false);
+
+		if (heatmapRequest.current !== heatmapId) return;
+		if (heatmapResult.status === "fulfilled") {
+			setHeatmapData(heatmapResult.value);
+		} else {
 			setHeatmapError("Failed to load heatmap data");
-			setHeatmapData(null);
-		} finally {
-			setHeatmapLoading(false);
 		}
+		setHeatmapLoading(false);
 	}, []);
 
 	useEffect(() => {
-		if (preset !== "custom") {
-			const r = presetRange(preset);
-			setStartDate(r.startDate);
-			setEndDate(r.endDate);
-			load(r.startDate, r.endDate);
-		}
+		if (preset === "custom") return;
+		const range = presetRange(preset);
+		setStartDate(range.startDate);
+		setEndDate(range.endDate);
+		load(range.startDate, range.endDate);
 	}, [preset, load]);
-
-	const handlePreset = (p: Preset) => {
-		setPreset(p);
-	};
 
 	const handleCustomApply = () => {
 		if (startDate && endDate) {
@@ -128,375 +205,411 @@ export function StatsPage() {
 		{ key: "7d", label: "7 days" },
 		{ key: "30d", label: "30 days" },
 		{ key: "90d", label: "90 days" },
-		{ key: "year", label: "This Year" },
+		{ key: "year", label: "This year" },
 		{ key: "custom", label: "Custom" },
 	];
 
-	return (
-		<div className="flex-1 overflow-y-auto p-6 animate-[fadeIn_0.4s_ease-out]">
-			<div className="max-w-7xl xl:max-w-none">
-				<h2 className="text-2xl font-bold text-[#f1f5f9] mb-1">Stats</h2>
-				<p className="text-sm text-[#94a3b8] mb-6">
-					Health data and activity statistics
-				</p>
+	const activityStats = data?.activityStats;
+	const hasActivities = (activityStats?.count ?? 0) > 0;
+	const hasHealth = data?.health != null;
 
-				{loading && (
-					<div className="flex items-center gap-3 text-[#94a3b8] py-12">
-						<Loader2 className="w-5 h-5 animate-spin" />
-						<span>Loading stats...</span>
+	const heatmapPoints = heatmapData?.points ?? [];
+	const hasHeatmap = heatmapPoints.length > 0;
+	const initialLoading = loading && !data;
+	const showHeatmapSection =
+		!initialLoading && (heatmapLoading || heatmapError || hasHeatmap);
+
+	return (
+		<div className="flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8 animate-[fadeIn_0.4s_ease-out]">
+			<div className="mx-auto flex max-w-[1600px] flex-col gap-6">
+				<header className="flex flex-col gap-4">
+					<div className="flex flex-wrap items-start justify-between gap-4">
+						<div className="min-w-0">
+							<h2 className="text-2xl font-bold text-[#f1f5f9]">Stats</h2>
+							<p className="mt-1 max-w-2xl text-sm text-[#94a3b8]">
+								Training volume, power and recovery for the selected period.
+							</p>
+						</div>
 					</div>
-				)}
+
+					{/* Date range — always visible, independent of the data below. */}
+					<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 p-2">
+						<div className="flex flex-wrap gap-1">
+							{presets.map((p) => (
+								<AnimatedButton
+									key={p.key}
+									onClick={() => setPreset(p.key)}
+									className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200 cursor-pointer ${
+										preset === p.key
+											? "bg-[#8b5cf6]/20 text-[#c4b5fd]"
+											: "text-[#94a3b8] hover:bg-[#241e3d] hover:text-[#f1f5f9]"
+									}`}
+								>
+									{p.label}
+								</AnimatedButton>
+							))}
+						</div>
+
+						{preset === "custom" ? (
+							<div className="flex flex-wrap items-end gap-2 px-1">
+								<label className="flex flex-col gap-1">
+									<span className="text-[10px] font-medium uppercase tracking-wider text-[#94a3b8]">
+										From
+									</span>
+									<input
+										type="date"
+										value={startDate}
+										onChange={(e) => setStartDate(e.target.value)}
+										className="rounded-lg border border-[rgba(139,92,246,0.15)] bg-[#0f0b1a] px-2.5 py-1.5 text-xs text-[#f1f5f9] focus:border-[#8b5cf6]/50 focus:outline-none"
+									/>
+								</label>
+								<label className="flex flex-col gap-1">
+									<span className="text-[10px] font-medium uppercase tracking-wider text-[#94a3b8]">
+										To
+									</span>
+									<input
+										type="date"
+										value={endDate}
+										onChange={(e) => setEndDate(e.target.value)}
+										className="rounded-lg border border-[rgba(139,92,246,0.15)] bg-[#0f0b1a] px-2.5 py-1.5 text-xs text-[#f1f5f9] focus:border-[#8b5cf6]/50 focus:outline-none"
+									/>
+								</label>
+								<AnimatedButton
+									onClick={handleCustomApply}
+									disabled={!startDate || !endDate}
+									className="rounded-lg border border-[#8b5cf6]/30 bg-[#8b5cf6]/20 px-3 py-1.5 text-xs font-medium text-[#c4b5fd] transition-colors duration-200 hover:bg-[#8b5cf6]/30 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+								>
+									Apply
+								</AnimatedButton>
+							</div>
+						) : (
+							<div className="flex items-center gap-2 px-2 text-xs text-[#64748b]">
+								{loading && data ? (
+									<>
+										<Loader2 className="h-3.5 w-3.5 animate-spin text-[#8b5cf6]" />
+										Updating…
+									</>
+								) : (
+									rangeLabel(startDate, endDate)
+								)}
+							</div>
+						)}
+					</div>
+				</header>
 
 				{error && (
-					<div className="flex items-center gap-3 p-4 bg-[#ef4444]/10 border border-[#ef4444]/20 rounded-2xl text-[#fca5a5]">
-						<AlertCircle className="w-5 h-5 shrink-0" />
-						<div>
-							<p className="text-sm font-medium">{error}</p>
-							<AnimatedButton
-								onClick={() => load(startDate, endDate)}
-								className="text-xs text-[#94a3b8] hover:text-[#f1f5f9] mt-1 cursor-pointer"
-							>
-								Retry
-							</AnimatedButton>
-						</div>
+					<div className="flex items-center gap-3 rounded-2xl border border-[#ef4444]/20 bg-[#ef4444]/10 px-4 py-3 text-[#fca5a5]">
+						<AlertCircle className="h-4 w-4 shrink-0" />
+						<p className="flex-1 text-sm font-medium">{error}</p>
+						<AnimatedButton
+							onClick={() => load(startDate, endDate)}
+							className="cursor-pointer text-xs font-medium text-[#94a3b8] hover:text-[#f1f5f9]"
+						>
+							Retry
+						</AnimatedButton>
 					</div>
 				)}
 
-				{!loading && !error && data && (
-					<>
-						{/* Date Range Picker */}
-						<section className="mb-6">
-							<div className="flex flex-wrap items-center gap-2 mb-2">
-								{presets.map((p) => (
-									<AnimatedButton
-										key={p.key}
-										onClick={() => handlePreset(p.key)}
-										className={`px-3 py-1.5 text-sm font-medium rounded-lg transition-colors duration-200 cursor-pointer ${
-											preset === p.key
-												? "bg-[#8b5cf6]/20 text-[#c4b5fd] border border-[#8b5cf6]/30"
-												: "bg-[#1a1533]/70 text-[#94a3b8] border border-[rgba(139,92,246,0.1)] hover:text-[#f1f5f9] hover:border-[rgba(139,92,246,0.25)]"
-										}`}
-									>
-										{p.label}
-									</AnimatedButton>
-								))}
-							</div>
+				{loading && !data && (
+					<div className="flex items-center gap-3 py-16 text-[#94a3b8]">
+						<Loader2 className="h-5 w-5 animate-spin" />
+						<span className="text-sm">Loading stats…</span>
+					</div>
+				)}
 
-							{preset === "custom" && (
-								<div className="flex flex-wrap items-end gap-3 mt-2 p-4 bg-[#1a1533]/70 border border-[rgba(139,92,246,0.1)] rounded-2xl">
-									<label className="flex flex-col gap-1.5">
-										<span className="text-xs font-medium text-[#94a3b8] uppercase tracking-wider">
-											Start
+				{!loading && !error && data && !hasActivities && !hasHealth && (
+					<div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[rgba(139,92,246,0.15)] bg-[#160f2b]/50 py-16 text-[#94a3b8]">
+						<BarChart3 className="h-12 w-12 opacity-30" />
+						<p className="text-sm">No data for this period.</p>
+					</div>
+				)}
+
+				{activityStats && hasActivities && (
+					<Section
+						label="Activities"
+						meta={
+							<span className="text-xs text-[#64748b]">
+								{activityStats.count} ride
+								{activityStats.count !== 1 ? "s" : ""}
+							</span>
+						}
+					>
+						<div className="flex flex-col gap-4">
+							<MetricGroup>
+								<MetricCard
+									icon={Bike}
+									label="Rides"
+									value={activityStats.count}
+									unit={activityStats.count !== 1 ? "rides" : "ride"}
+									color="#8b5cf6"
+								/>
+								<MetricCard
+									icon={Clock}
+									label="Total Duration"
+									value={activityStats.totalDurationFormatted}
+									unit=""
+									color="#a78bfa"
+								/>
+								<MetricCard
+									icon={Route}
+									label="Total Distance"
+									value={activityStats.totalDistanceKm ?? "N/A"}
+									unit={activityStats.totalDistanceKm != null ? "km" : ""}
+									color="#22c55e"
+								/>
+								<MetricCard
+									icon={Flame}
+									label="Total Work"
+									value={
+										activityStats.totalWork != null
+											? Math.round(activityStats.totalWork / 1000)
+											: "N/A"
+									}
+									unit={activityStats.totalWork != null ? "kJ" : ""}
+									color="#ec4899"
+								/>
+							</MetricGroup>
+
+							<MetricGroup label="Power">
+								<MetricCard
+									icon={Zap}
+									label="Avg Power"
+									value={activityStats.avgPower ?? "N/A"}
+									unit={activityStats.avgPower != null ? "W" : ""}
+									subValue={
+										activityStats.maxPower != null
+											? `Max: ${activityStats.maxPower} W`
+											: undefined
+									}
+									color="#8b5cf6"
+								/>
+								<MetricCard
+									icon={Zap}
+									label="Normalized Power"
+									value={activityStats.normalizedPower ?? "N/A"}
+									unit={activityStats.normalizedPower != null ? "W" : ""}
+									color="#a855f7"
+								/>
+								<MetricCard
+									icon={TrendingUp}
+									label="Peak 1 min"
+									value={activityStats.peak1minPower ?? "N/A"}
+									unit={activityStats.peak1minPower != null ? "W" : ""}
+									color="#f59e0b"
+								/>
+								<MetricCard
+									icon={TrendingUp}
+									label="Peak 5 min"
+									value={activityStats.peak5minPower ?? "N/A"}
+									unit={activityStats.peak5minPower != null ? "W" : ""}
+									color="#f97316"
+								/>
+								<MetricCard
+									icon={TrendingUp}
+									label="Peak 20 min"
+									value={activityStats.peak20minPower ?? "N/A"}
+									unit={activityStats.peak20minPower != null ? "W" : ""}
+									color="#fb7185"
+								/>
+							</MetricGroup>
+
+							<MetricGroup label="Heart rate & cadence">
+								<MetricCard
+									icon={Heart}
+									label="Avg Heart Rate"
+									value={activityStats.avgHeartRate ?? "N/A"}
+									unit={activityStats.avgHeartRate != null ? "bpm" : ""}
+									subValue={
+										activityStats.maxHeartRate != null
+											? `Max: ${activityStats.maxHeartRate} bpm`
+											: undefined
+									}
+									color="#ef4444"
+								/>
+								<MetricCard
+									icon={Gauge}
+									label="Avg Cadence"
+									value={activityStats.avgCadence ?? "N/A"}
+									unit={activityStats.avgCadence != null ? "rpm" : ""}
+									color="#06b6d4"
+								/>
+								<MetricCard
+									icon={Gauge}
+									label="Normalized Cadence"
+									value={activityStats.normalizedCadence ?? "N/A"}
+									unit={activityStats.normalizedCadence != null ? "rpm" : ""}
+									color="#06b6d4"
+								/>
+							</MetricGroup>
+
+							<MetricGroup label="Fitness estimates">
+								<MetricCard
+									icon={Zap}
+									label="Est. FTP"
+									value={data.estimatedFtp ?? "N/A"}
+									unit={data.estimatedFtp != null ? "W" : ""}
+									color="#eab308"
+								/>
+								<MetricCard
+									icon={Wind}
+									label="Est. VO₂max"
+									value={data.estimatedVo2max ?? "N/A"}
+									unit={data.estimatedVo2max != null ? "ml/kg/min" : ""}
+									color="#14b8a6"
+								/>
+							</MetricGroup>
+						</div>
+					</Section>
+				)}
+
+				{activityStats && hasActivities && (
+					<Section label="Zones">
+						<ZonesCard />
+					</Section>
+				)}
+
+				{data?.health && (
+					<Section
+						label="Health"
+						meta={
+							data.sourceUsed && (
+								<div className="flex items-center gap-1.5 rounded-md border border-[rgba(139,92,246,0.15)] bg-[#0f0b1a] px-2 py-1 text-[#94a3b8]">
+									{data.sourceUsed === "health_auto_export" ? (
+										<>
+											<Smartphone className="h-3 w-3 text-emerald-400" />
+											<span className="text-[10px] font-medium text-emerald-400">
+												HAE
+											</span>
+										</>
+									) : (
+										<>
+											<Watch className="h-3 w-3 text-[#8b5cf6]" />
+											<span className="text-[10px] font-medium text-[#8b5cf6]">
+												OW
+											</span>
+										</>
+									)}
+									{data.lastSyncAt && (
+										<span className="text-[10px] text-[#64748b]">
+											· {utcToLocaleString(data.lastSyncAt)}
 										</span>
-										<input
-											type="date"
-											value={startDate}
-											onChange={(e) => setStartDate(e.target.value)}
-											className="px-3 py-1.5 text-sm bg-[#0f0b1a] border border-[rgba(139,92,246,0.15)] rounded-lg text-[#f1f5f9] focus:outline-none focus:border-[#8b5cf6]/50"
-										/>
-									</label>
-									<label className="flex flex-col gap-1.5">
-										<span className="text-xs font-medium text-[#94a3b8] uppercase tracking-wider">
-											End
-										</span>
-										<input
-											type="date"
-											value={endDate}
-											onChange={(e) => setEndDate(e.target.value)}
-											className="px-3 py-1.5 text-sm bg-[#0f0b1a] border border-[rgba(139,92,246,0.15)] rounded-lg text-[#f1f5f9] focus:outline-none focus:border-[#8b5cf6]/50"
-										/>
-									</label>
-									<AnimatedButton
-										onClick={handleCustomApply}
-										disabled={!startDate || !endDate}
-										className="px-4 py-1.5 text-sm font-medium bg-[#8b5cf6]/20 text-[#c4b5fd] border border-[#8b5cf6]/30 rounded-lg hover:bg-[#8b5cf6]/30 transition-colors duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-									>
-										Apply
-									</AnimatedButton>
-								</div>
-							)}
-						</section>
-
-						{data.activityStats.count === 0 && !data.health && (
-							<div className="flex flex-col items-center gap-3 py-16 text-[#94a3b8]">
-								<BarChart3 className="w-12 h-12 opacity-30" />
-								<p className="text-sm">No data for this period.</p>
-							</div>
-						)}
-
-						{/* Health Monitor */}
-						{data.health && (
-							<section className="mb-8">
-								<div className="flex items-center gap-3 mb-4">
-									<h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">
-										Health Monitor
-									</h3>
-									{data.sourceUsed && (
-										<div className="flex items-center gap-1.5 px-2 py-1 rounded-md bg-[#0f0b1a] border border-[rgba(139,92,246,0.15)] text-[#94a3b8]">
-											{data.sourceUsed === "health_auto_export" ? (
-												<>
-													<Smartphone className="w-3 h-3 text-emerald-400" />
-													<span className="text-[10px] font-medium text-emerald-400">
-														HAE
-													</span>
-												</>
-											) : (
-												<>
-													<Watch className="w-3 h-3 text-[#8b5cf6]" />
-													<span className="text-[10px] font-medium text-[#8b5cf6]">
-														OW
-													</span>
-												</>
-											)}
-											{data.lastSyncAt && (
-												<span className="text-[10px] text-[#64748b]">
-													· {utcToLocaleString(data.lastSyncAt)}
-												</span>
-											)}
-										</div>
 									)}
 								</div>
-								<div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-									<HealthMonitorCard
-										icon={Wind}
-										label="RR"
-										value={data.health.respiratoryRate?.current ?? "—"}
-										unit={
-											data.health.respiratoryRate?.current != null ? "rpm" : ""
-										}
-										status={data.health.respiratoryRate?.status ?? "normal"}
-										gaugeType="respiratoryRate"
-										gaugeValue={data.health.respiratoryRate?.current ?? null}
-									/>
-									<HealthMonitorCard
-										icon={Heart}
-										label="RHR"
-										value={data.health.rhr?.current ?? "—"}
-										unit={data.health.rhr?.current != null ? "bpm" : ""}
-										status={data.health.rhr?.status ?? "normal"}
-									/>
-									<HealthMonitorCard
-										icon={Activity}
-										label="HRV"
-										value={data.health.hrv?.current ?? "—"}
-										unit={data.health.hrv?.current != null ? "ms" : ""}
-										status={data.health.hrv?.status ?? "normal"}
-									/>
-									<HealthMonitorCard
-										icon={Droplets}
-										label="SpO2"
-										value={data.health.spo2?.current ?? "—"}
-										unit={data.health.spo2?.current != null ? "%" : ""}
-										status={data.health.spo2?.status ?? "normal"}
-										gaugeType="spo2"
-										gaugeValue={data.health.spo2?.current ?? null}
-									/>
-									<HealthMonitorCard
-										icon={Thermometer}
-										label="Temp"
-										value={data.health.temperature?.current ?? "—"}
-										unit={data.health.temperature?.current != null ? "°C" : ""}
-										status={data.health.temperature?.status ?? "normal"}
-										gaugeType="temperature"
-										gaugeValue={data.health.temperature?.current ?? null}
-									/>
-									<HealthMonitorCard
-										icon={Moon}
-										label="Sleep"
-										value={
-											data.health.sleep?.recentNights[0]?.durationFormatted ??
-											"—"
-										}
-										unit=""
-										status="normal"
-									/>
-								</div>
-							</section>
-						)}
-
-						{/* Health History Charts */}
-						{data.history && data.history.length > 0 && (
-							<section className="mb-8">
-								<h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8] mb-4">
-									History
-								</h3>
-								<HealthHistoryCharts history={data.history} />
-							</section>
-						)}
-
-						{/* Activity Stats */}
-						{data.activityStats.count > 0 && (
-							<section className="mb-8">
-								<h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8] mb-1">
-									Activities
-								</h3>
-
-								<p className="text-xs text-[#64748b] mb-4">
-									{data.activityStats.count} ride
-									{data.activityStats.count !== 1 ? "s" : ""}
-								</p>
-
-								<div className="mb-3">
-									<ZonesCard />
-								</div>
-
-								<div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3">
-									<MetricCard
-										icon={Clock}
-										label="Total Duration"
-										value={data.activityStats.totalDurationFormatted}
-										unit=""
-										color="#a78bfa"
-									/>
-									<MetricCard
-										icon={Route}
-										label="Total Distance"
-										value={
-											data.activityStats.totalDistanceKm != null
-												? data.activityStats.totalDistanceKm
-												: "N/A"
-										}
-										unit={
-											data.activityStats.totalDistanceKm != null ? "km" : ""
-										}
-										color="#22c55e"
-									/>
-									<MetricCard
-										icon={Zap}
-										label="Avg Power"
-										value={data.activityStats.avgPower ?? "N/A"}
-										unit={data.activityStats.avgPower != null ? "W" : ""}
-										subValue={
-											data.activityStats.maxPower != null
-												? `Max: ${data.activityStats.maxPower} W`
-												: undefined
-										}
-										color="#8b5cf6"
-									/>
-									<MetricCard
-										icon={Zap}
-										label="Normalized Power"
-										value={data.activityStats.normalizedPower ?? "N/A"}
-										unit={data.activityStats.normalizedPower != null ? "W" : ""}
-										color="#a855f7"
-									/>
-									<MetricCard
-										icon={Heart}
-										label="Avg Heart Rate"
-										value={data.activityStats.avgHeartRate ?? "N/A"}
-										unit={data.activityStats.avgHeartRate != null ? "bpm" : ""}
-										subValue={
-											data.activityStats.maxHeartRate != null
-												? `Max: ${data.activityStats.maxHeartRate} bpm`
-												: undefined
-										}
-										color="#ef4444"
-									/>
-									<MetricCard
-										icon={Gauge}
-										label="Avg Cadence"
-										value={data.activityStats.avgCadence ?? "N/A"}
-										unit={data.activityStats.avgCadence != null ? "rpm" : ""}
-										color="#06b6d4"
-									/>
-									<MetricCard
-										icon={Gauge}
-										label="Normalized Cadence"
-										value={data.activityStats.normalizedCadence ?? "N/A"}
-										unit={
-											data.activityStats.normalizedCadence != null ? "rpm" : ""
-										}
-										color="#06b6d4"
-									/>
-									<MetricCard
-										icon={TrendingUp}
-										label="Peak 1min Power"
-										value={
-											data.activityStats.peak1minPower != null
-												? data.activityStats.peak1minPower
-												: "N/A"
-										}
-										unit={data.activityStats.peak1minPower != null ? "W" : ""}
-										color="#f59e0b"
-									/>
-									<MetricCard
-										icon={TrendingUp}
-										label="Peak 5min Power"
-										value={
-											data.activityStats.peak5minPower != null
-												? data.activityStats.peak5minPower
-												: "N/A"
-										}
-										unit={data.activityStats.peak5minPower != null ? "W" : ""}
-										color="#f97316"
-									/>
-									<MetricCard
-										icon={Flame}
-										label="Total Work"
-										value={
-											data.activityStats.totalWork != null
-												? Math.round(data.activityStats.totalWork / 1000)
-												: "N/A"
-										}
-										unit={data.activityStats.totalWork != null ? "kJ" : ""}
-										color="#ec4899"
-									/>
-									<MetricCard
-										icon={TrendingUp}
-										label="Est. FTP"
-										value={
-											data.estimatedFtp != null ? data.estimatedFtp : "N/A"
-										}
-										unit={data.estimatedFtp != null ? "W" : ""}
-										color="#eab308"
-									/>
-									<MetricCard
-										icon={Wind}
-										label="Est. VO₂max"
-										value={
-											data.estimatedVo2max != null
-												? data.estimatedVo2max
-												: "N/A"
-										}
-										unit={data.estimatedVo2max != null ? "ml/kg/min" : ""}
-										color="#14b8a6"
-									/>
-								</div>
-							</section>
-						)}
-
-						{heatmapLoading && (
-							<div className="flex items-center gap-3 text-[#94a3b8] py-4">
-								<Loader2 className="w-4 h-4 animate-spin" />
-								<span className="text-sm">Loading heatmap...</span>
+							)
+						}
+					>
+						<div className="flex flex-col gap-4">
+							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+								<HealthMonitorCard
+									icon={Heart}
+									label="RHR"
+									value={data.health.rhr?.current ?? "—"}
+									unit={data.health.rhr?.current != null ? "bpm" : ""}
+									status={data.health.rhr?.status ?? "normal"}
+								/>
+								<HealthMonitorCard
+									icon={Activity}
+									label="HRV"
+									value={data.health.hrv?.current ?? "—"}
+									unit={data.health.hrv?.current != null ? "ms" : ""}
+									status={data.health.hrv?.status ?? "normal"}
+								/>
+								<HealthMonitorCard
+									icon={Wind}
+									label="RR"
+									value={data.health.respiratoryRate?.current ?? "—"}
+									unit={
+										data.health.respiratoryRate?.current != null ? "rpm" : ""
+									}
+									status={data.health.respiratoryRate?.status ?? "normal"}
+									gaugeType="respiratoryRate"
+									gaugeValue={data.health.respiratoryRate?.current ?? null}
+								/>
+								<HealthMonitorCard
+									icon={Droplets}
+									label="SpO2"
+									value={data.health.spo2?.current ?? "—"}
+									unit={data.health.spo2?.current != null ? "%" : ""}
+									status={data.health.spo2?.status ?? "normal"}
+									gaugeType="spo2"
+									gaugeValue={data.health.spo2?.current ?? null}
+								/>
+								<HealthMonitorCard
+									icon={Thermometer}
+									label="Temp"
+									value={data.health.temperature?.current ?? "—"}
+									unit={data.health.temperature?.current != null ? "°C" : ""}
+									status={data.health.temperature?.status ?? "normal"}
+									gaugeType="temperature"
+									gaugeValue={data.health.temperature?.current ?? null}
+								/>
+								<HealthMonitorCard
+									icon={Moon}
+									label="Sleep"
+									value={
+										data.health.sleep?.recentNights[0]?.durationFormatted ?? "—"
+									}
+									unit=""
+									status="normal"
+								/>
 							</div>
-						)}
 
-						{heatmapError && (
-							<div className="flex items-center gap-3 p-4 bg-[#f59e0b]/10 border border-[#f59e0b]/20 rounded-2xl text-[#fcd34d] mb-4">
-								<AlertCircle className="w-5 h-5 shrink-0" />
-								<p className="text-sm font-medium">{heatmapError}</p>
+							{data.history.length > 0 && (
+								<div className="flex flex-col gap-2">
+									<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">
+										Trends
+									</h4>
+									<HealthHistoryCharts history={data.history} />
+								</div>
+							)}
+						</div>
+					</Section>
+				)}
+
+				{showHeatmapSection && (
+					<Section
+						label="Heatmap"
+						meta={
+							<>
+								{heatmapLoading && (
+									<Loader2 className="h-3.5 w-3.5 animate-spin text-[#8b5cf6]" />
+								)}
+								{hasHeatmap && (
+									<span className="text-xs text-[#64748b]">
+										{heatmapPoints.length.toLocaleString()} GPS points
+									</span>
+								)}
+								{hasHeatmap && (
+									<button
+										type="button"
+										onClick={() => setShowMap((prev) => !prev)}
+										className="flex cursor-pointer items-center gap-1 rounded-lg border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 px-2 py-1 text-xs text-[#94a3b8] transition-colors hover:border-[rgba(139,92,246,0.25)] hover:text-[#f1f5f9]"
+									>
+										{showMap ? "Hide map" : "Show map"}
+										<ChevronDown
+											className={`h-3.5 w-3.5 transition-transform duration-200 ${showMap ? "rotate-180" : ""}`}
+										/>
+									</button>
+								)}
+							</>
+						}
+					>
+						{heatmapError ? (
+							<div className="flex items-center gap-3 rounded-2xl border border-[#f59e0b]/20 bg-[#f59e0b]/10 px-4 py-3 text-sm font-medium text-[#fcd34d]">
+								<AlertCircle className="h-4 w-4 shrink-0" />
+								{heatmapError}
 							</div>
-						)}
-					</>
+						) : !heatmapData && heatmapLoading ? (
+							<div className="flex h-40 items-center justify-center gap-2 rounded-2xl border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/40 text-sm text-[#94a3b8]">
+								<Loader2 className="h-4 w-4 animate-spin" />
+								Loading heatmap…
+							</div>
+						) : showMap && hasHeatmap ? (
+							<HeatmapMap points={heatmapPoints} />
+						) : null}
+					</Section>
 				)}
 			</div>
-
-			{!loading &&
-				!error &&
-				!heatmapLoading &&
-				!heatmapError &&
-				heatmapData &&
-				heatmapData.points.length > 0 && (
-					<div className="-mx-6 mb-6 mt-4">
-						<div className="px-6 mb-4">
-							<h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">
-								Heatmap
-							</h3>
-						</div>
-						<HeatmapMap points={heatmapData.points} />
-					</div>
-				)}
 		</div>
 	);
 }

@@ -1,8 +1,7 @@
 import type { HeatmapPoint } from "@fit-analyzer/shared";
 import L from "leaflet";
 import "leaflet.heat";
-import { ChevronDown, Map as MapIcon } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { MapContainer, useMap } from "react-leaflet";
 import { BasemapLayer, basemapMapOptions } from "./BasemapLayer";
 
@@ -91,48 +90,21 @@ function FitBounds({ points }: FitBoundsProps) {
 }
 
 export function HeatmapMap({ points }: HeatmapMapProps) {
-	const [expanded, setExpanded] = useState(true);
-
 	if (points.length === 0) return null;
 
-	const toggle = useCallback(() => setExpanded((prev) => !prev), []);
-
 	return (
-		<div className="border-y border-[rgba(139,92,246,0.15)] overflow-hidden shrink-0">
-			<button
-				type="button"
-				onClick={toggle}
-				className="w-full flex items-center justify-between px-6 py-3 bg-[#1a1533] hover:bg-[#241e3d] transition-colors cursor-pointer"
+		<div className="relative isolate h-[420px] w-full overflow-hidden rounded-2xl border border-[rgba(139,92,246,0.15)] bg-[#1a1533]/40 sm:h-[520px]">
+			<MapContainer
+				center={[points[0].lat, points[0].lng]}
+				zoom={13}
+				className="h-full w-full"
+				zoomControl={false}
+				{...basemapMapOptions}
 			>
-				<div className="flex items-center gap-2">
-					<MapIcon size={16} stroke="#8b5cf6" />
-					<span className="text-sm font-medium text-[#f1f5f9]">
-						Training Heatmap
-					</span>
-					<span className="text-xs text-[#94a3b8]">
-						{points.length.toLocaleString()} points
-					</span>
-				</div>
-				<ChevronDown
-					size={18}
-					className={`text-[#94a3b8] transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
-				/>
-			</button>
-			{expanded && (
-				<div className="h-[800px] w-full relative">
-					<MapContainer
-						center={[points[0].lat, points[0].lng]}
-						zoom={13}
-						className="h-full w-full"
-						zoomControl={false}
-						{...basemapMapOptions}
-					>
-						<BasemapLayer />
-						<FitBounds points={points} />
-						<HeatLayerComponent points={points} />
-					</MapContainer>
-				</div>
-			)}
+				<BasemapLayer />
+				<FitBounds points={points} />
+				<HeatLayerComponent points={points} />
+			</MapContainer>
 		</div>
 	);
 }

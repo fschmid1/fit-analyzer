@@ -188,7 +188,7 @@ export function HealthHistoryCharts({ history }: HealthHistoryChartsProps) {
 	const hasData = chartData.some((d) => d[selectedKey] != null);
 
 	return (
-		<div className="mt-8">
+		<div>
 			<div className="flex items-center gap-2 mb-4 flex-wrap">
 				{METRICS.map((metric) => {
 					const Icon = metric.icon;
