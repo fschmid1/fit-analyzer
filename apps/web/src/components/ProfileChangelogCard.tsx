@@ -69,13 +69,13 @@ export function ProfileChangelogCard() {
 
 	return (
 		<SettingsCard
-			icon={<History className="w-5 h-5 text-[#a78bfa]" />}
+			icon={<History className="w-5 h-5 text-[#d5ef95]" />}
 			title="Change history"
 			subtitle="Recent profile and zone updates by you or the trainer."
 			loading={loading}
 		>
 			{!loading && recent.length === 0 && (
-				<p className="text-sm text-[#64748b]">No changes yet.</p>
+				<p className="text-sm text-[#77766c]">No changes yet.</p>
 			)}
 			{recent.length > 0 && (
 				<div className="flex flex-col gap-2 max-h-64 overflow-y-auto">
@@ -84,10 +84,10 @@ export function ProfileChangelogCard() {
 						return (
 							<div
 								key={entry.id}
-								className="flex flex-col gap-1 px-3 py-2 bg-[#0f0b1a]/60 rounded-lg border border-[rgba(139,92,246,0.1)]"
+								className="flex flex-col gap-1 px-3 py-2 bg-[#121311]/60 rounded-lg border border-[rgba(255,255,255,0.08)]"
 							>
-								<div className="flex items-center gap-2 text-[10px] text-[#64748b]">
-									<span className="text-[#94a3b8] font-medium">
+								<div className="flex items-center gap-2 text-[10px] text-[#77766c]">
+									<span className="text-[#a5a499] font-medium">
 										{sourceLabel(entry.source)}
 									</span>
 									<span>·</span>
@@ -107,14 +107,14 @@ export function ProfileChangelogCard() {
 											key={field}
 											className="flex items-center gap-2 text-[11px]"
 										>
-											<span className="text-[#7c6fa0] w-20 shrink-0 truncate">
+											<span className="text-[#8f8e83] w-20 shrink-0 truncate">
 												{formatField(field)}
 											</span>
-											<span className="text-[#94a3b8] tabular-nums">
+											<span className="text-[#a5a499] tabular-nums">
 												{formatValue(change.old)}
 											</span>
-											<span className="text-[#4a4468]">→</span>
-											<span className="text-[#c4b5fd] tabular-nums">
+											<span className="text-[#48483f]">→</span>
+											<span className="text-[#d9f0a3] tabular-nums">
 												{formatValue(change.new)}
 											</span>
 										</div>

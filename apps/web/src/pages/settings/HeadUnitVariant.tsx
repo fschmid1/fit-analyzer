@@ -35,8 +35,8 @@ function LedLabel({ state }: { state: LedState }) {
 		return <span className="text-emerald-400">Connected</span>;
 	if (state === "attention")
 		return <span className="text-amber-400">Action needed</span>;
-	if (state === "off") return <span className="text-[#64748b]">Off</span>;
-	return <span className="text-[#4a4468]">…</span>;
+	if (state === "off") return <span className="text-[#77766c]">Off</span>;
+	return <span className="text-[#48483f]">…</span>;
 }
 
 interface RailItem {
@@ -206,17 +206,17 @@ export function HeadUnitVariant({
 			{/* Rail */}
 			<nav
 				aria-label="Settings sections"
-				className="w-60 shrink-0 sticky top-2 rounded-2xl border border-[rgba(139,92,246,0.15)] bg-[#160f2b]/80 overflow-hidden"
+				className="w-60 shrink-0 sticky top-2 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80 overflow-hidden"
 			>
 				<div className="px-4 pt-4 pb-2 flex items-center gap-2">
-					<Activity className="w-3.5 h-3.5 text-[#8b5cf6]" aria-hidden="true" />
-					<span className="text-[10px] uppercase tracking-[0.18em] text-[#7c6fa0]">
+					<Activity className="w-3.5 h-3.5 text-[#c5e86c]" aria-hidden="true" />
+					<span className="text-[10px] uppercase tracking-[0.18em] text-[#8f8e83]">
 						System status
 					</span>
 				</div>
 				{groups.map((group) => (
 					<div key={group.title} className="pb-1">
-						<p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#4a4468]">
+						<p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#48483f]">
 							{group.title}
 						</p>
 						{group.ids.map((id) => {
@@ -231,8 +231,8 @@ export function HeadUnitVariant({
 									aria-current={selected ? "page" : undefined}
 									className={`w-full flex items-center gap-3 px-4 py-2 text-left transition-colors cursor-pointer ${
 										selected
-											? "bg-[#8b5cf6]/10 text-[#f1f5f9]"
-											: "text-[#94a3b8] hover:bg-[#8b5cf6]/5"
+											? "bg-[#c5e86c]/10 text-[#f1f0ea]"
+											: "text-[#a5a499] hover:bg-[#c5e86c]/5"
 									}`}
 								>
 									<Led state={item.state} />
@@ -240,13 +240,13 @@ export function HeadUnitVariant({
 										<span className="block text-sm font-medium truncate">
 											{item.name}
 										</span>
-										<span className="block text-[10px] font-mono text-[#4a4468] truncate">
+										<span className="block text-[10px] font-mono text-[#48483f] truncate">
 											{item.detail}
 										</span>
 									</span>
 									{selected && (
 										<ChevronRight
-											className="w-3.5 h-3.5 text-[#8b5cf6] shrink-0"
+											className="w-3.5 h-3.5 text-[#c5e86c] shrink-0"
 											aria-hidden="true"
 										/>
 									)}
@@ -259,7 +259,7 @@ export function HeadUnitVariant({
 
 			{/* Pane */}
 			<section
-				className="flex-1 min-w-0 rounded-2xl border border-[rgba(139,92,246,0.15)] bg-[#160f2b]/80 p-5"
+				className="flex-1 min-w-0 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80 p-5"
 				aria-label="Selected settings section"
 			>
 				{flash && (
@@ -278,10 +278,10 @@ export function HeadUnitVariant({
 				{notification && <SettingsBanner notification={notification} />}
 
 				<header className="flex items-center gap-3 mb-4">
-					<span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8b5cf6] border border-[rgba(139,92,246,0.3)] rounded px-1.5 py-0.5">
+					<span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#c5e86c] border border-[rgba(255,255,255,0.16)] rounded px-1.5 py-0.5">
 						{domain?.group ?? "Settings"}
 					</span>
-					<h3 className="text-lg font-semibold text-[#f1f5f9]">
+					<h3 className="text-lg font-semibold text-[#f1f0ea]">
 						{domain?.name}
 					</h3>
 					{domain?.group === "Integrations" && (

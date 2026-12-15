@@ -117,7 +117,7 @@ export function GoogleCalendarConnect() {
 			{!loading &&
 				(!status?.connected ? (
 					<>
-						<p className="text-xs text-[#94a3b8]">
+						<p className="text-xs text-[#a5a499]">
 							Let the coach schedule your planned workouts on a dedicated
 							"Training" calendar in your Google account. Google will show an
 							unverified-app warning — choose "Advanced → Go to fit-analyzer" to
@@ -133,7 +133,7 @@ export function GoogleCalendarConnect() {
 					</>
 				) : (
 					<div className="flex flex-col gap-3">
-						<div className="flex items-center gap-2 text-xs text-[#94a3b8]">
+						<div className="flex items-center gap-2 text-xs text-[#a5a499]">
 							<CalendarDays className="w-3.5 h-3.5 shrink-0" />
 							<span>
 								Planned workouts land on your Training calendar. If
@@ -149,18 +149,18 @@ export function GoogleCalendarConnect() {
 								href={status.calendarUrl}
 								target="_blank"
 								rel="noreferrer"
-								className="flex items-center gap-1.5 text-xs text-[#c4b5fd] hover:text-[#a78bfa] transition-colors duration-200 w-fit"
+								className="flex items-center gap-1.5 text-xs text-[#d9f0a3] hover:text-[#d5ef95] transition-colors duration-200 w-fit"
 							>
 								<ExternalLink className="w-3.5 h-3.5" />
 								Open Training calendar
 							</a>
 						)}
 
-						<div className="pt-1 border-t border-[rgba(139,92,246,0.1)]">
+						<div className="pt-1 border-t border-[rgba(255,255,255,0.08)]">
 							<AnimatedButton
 								onClick={handleDisconnect}
 								disabled={disconnecting}
-								className="flex items-center gap-1.5 text-xs text-[#94a3b8] hover:text-red-400 transition-colors duration-200 cursor-pointer disabled:opacity-50"
+								className="flex items-center gap-1.5 text-xs text-[#a5a499] hover:text-red-400 transition-colors duration-200 cursor-pointer disabled:opacity-50"
 							>
 								{disconnecting ? (
 									<Loader2 className="w-3 h-3 animate-spin" />

@@ -117,15 +117,15 @@ export function AutoDetectIntervals({
 	if (!hasPower) return null;
 
 	const tableHeader = (
-		<div className="grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_2.5rem] gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#94a3b8] font-medium">
+		<div className="grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_2.5rem] gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#a5a499] font-medium">
 			<span>#</span>
 			<span>Start</span>
 			<span>Duration</span>
 			<span className="text-right">
-				<Zap className="w-3 h-3 inline text-[#8b5cf6]" /> Avg W
+				<Zap className="w-3 h-3 inline text-[#c5e86c]" /> Avg W
 			</span>
 			<span className="text-right">
-				<Zap className="w-3 h-3 inline text-[#a855f7]" /> NP W
+				<Zap className="w-3 h-3 inline text-[#b6e34a]" /> NP W
 			</span>
 			<span className="text-right">
 				<Heart className="w-3 h-3 inline text-[#ef4444]" /> bpm
@@ -141,11 +141,11 @@ export function AutoDetectIntervals({
 	);
 
 	const inputClass =
-		"w-24 px-2.5 py-1.5 text-xs font-medium text-[#f1f5f9] bg-[#1a1533]/80 border border-[rgba(139,92,246,0.25)] rounded-lg placeholder-[#94a3b8]/50 focus:outline-none focus:border-[#8b5cf6]/60 focus:ring-1 focus:ring-[#8b5cf6]/30 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
+		"w-24 px-2.5 py-1.5 text-xs font-medium text-[#f1f0ea] bg-[#1c1d19]/80 border border-[rgba(255,255,255,0.14)] rounded-lg placeholder-[#a5a499]/50 focus:outline-none focus:border-[#c5e86c]/60 focus:ring-1 focus:ring-[#c5e86c]/30 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none";
 
 	return (
 		<div className="px-6 pb-4">
-			<div className="bg-[#1a1533]/40 backdrop-blur-md border border-[rgba(139,92,246,0.1)] rounded-2xl p-4">
+			<div className="bg-[#1c1d19]/40 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl p-4">
 				{/* Header with toggle and inputs */}
 				<button
 					type="button"
@@ -153,12 +153,12 @@ export function AutoDetectIntervals({
 					className="flex items-center gap-2 w-full text-left mb-3 cursor-pointer"
 				>
 					{collapsed ? (
-						<ChevronRight className="w-4 h-4 text-[#8b5cf6]" />
+						<ChevronRight className="w-4 h-4 text-[#c5e86c]" />
 					) : (
-						<ChevronDown className="w-4 h-4 text-[#8b5cf6]" />
+						<ChevronDown className="w-4 h-4 text-[#c5e86c]" />
 					)}
-					<Search className="w-4 h-4 text-[#8b5cf6]" />
-					<span className="text-sm font-medium text-[#f1f5f9]">
+					<Search className="w-4 h-4 text-[#c5e86c]" />
+					<span className="text-sm font-medium text-[#f1f0ea]">
 						Auto-detect intervals
 					</span>
 				</button>
@@ -170,7 +170,7 @@ export function AutoDetectIntervals({
 							<div className="flex items-center gap-1.5">
 								<label
 									htmlFor="auto-detect-min-power"
-									className="text-xs text-[#94a3b8]"
+									className="text-xs text-[#a5a499]"
 								>
 									Min power:
 								</label>
@@ -183,12 +183,12 @@ export function AutoDetectIntervals({
 									onChange={(e) => setRawMinPower(e.target.value)}
 									className={inputClass}
 								/>
-								<span className="text-xs text-[#94a3b8]">W</span>
+								<span className="text-xs text-[#a5a499]">W</span>
 							</div>
 							<div className="flex items-center gap-1.5">
 								<label
 									htmlFor="auto-detect-min-seconds"
-									className="text-xs text-[#94a3b8]"
+									className="text-xs text-[#a5a499]"
 								>
 									Min duration:
 								</label>
@@ -201,12 +201,12 @@ export function AutoDetectIntervals({
 									onChange={(e) => setRawMinSeconds(e.target.value)}
 									className={inputClass}
 								/>
-								<span className="text-xs text-[#94a3b8]">s</span>
+								<span className="text-xs text-[#a5a499]">s</span>
 							</div>
 							<div className="flex items-center gap-1.5">
 								<label
 									htmlFor="auto-detect-coasting"
-									className="text-xs text-[#94a3b8]"
+									className="text-xs text-[#a5a499]"
 								>
 									Coasting:
 								</label>
@@ -219,13 +219,13 @@ export function AutoDetectIntervals({
 									onChange={(e) => setRawCoasting(e.target.value)}
 									className={inputClass}
 								/>
-								<span className="text-xs text-[#94a3b8]">s</span>
+								<span className="text-xs text-[#a5a499]">s</span>
 							</div>
 							{detectedIntervals.length > 0 && anyAvailable && (
 								<button
 									type="button"
 									onClick={handleAddAll}
-									className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#f1f5f9] bg-[#8b5cf6]/20 hover:bg-[#8b5cf6]/30 border border-[#8b5cf6]/30 rounded-lg transition-colors cursor-pointer"
+									className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#f1f0ea] bg-[#c5e86c]/20 hover:bg-[#c5e86c]/30 border border-[#c5e86c]/30 rounded-lg transition-colors cursor-pointer"
 								>
 									<Plus className="w-3 h-3" />
 									Add all (
@@ -261,8 +261,8 @@ export function AutoDetectIntervals({
 											}
 											className={`w-full grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_2.5rem] gap-2 px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
 												added
-													? "bg-[#1a1533]/20 border border-transparent text-[#94a3b8]/40 cursor-default"
-													: "bg-[#1a1533]/30 border border-transparent hover:bg-[#8b5cf6]/10 hover:border-[rgba(139,92,246,0.15)] text-[#94a3b8] hover:text-[#f1f5f9]"
+													? "bg-[#1c1d19]/20 border border-transparent text-[#a5a499]/40 cursor-default"
+													: "bg-[#1c1d19]/30 border border-transparent hover:bg-[#c5e86c]/10 hover:border-[rgba(255,255,255,0.10)] text-[#a5a499] hover:text-[#f1f0ea]"
 											}`}
 										>
 											<span className="font-mono font-medium">
@@ -274,10 +274,10 @@ export function AutoDetectIntervals({
 											<span className="font-mono">
 												{formatElapsedTime(interval.duration)}
 											</span>
-											<span className="text-right font-semibold text-[#8b5cf6]">
+											<span className="text-right font-semibold text-[#c5e86c]">
 												{interval.avgPower ?? "\u2014"}
 											</span>
-											<span className="text-right font-semibold text-[#a855f7]">
+											<span className="text-right font-semibold text-[#b6e34a]">
 												{interval.normalizedPower ?? "\u2014"}
 											</span>
 											<span className="text-right font-semibold text-[#ef4444]">
@@ -293,7 +293,7 @@ export function AutoDetectIntervals({
 												{added ? (
 													<Check className="w-3.5 h-3.5 text-[#10b981]/40" />
 												) : (
-													<Plus className="w-3.5 h-3.5 text-[#8b5cf6]" />
+													<Plus className="w-3.5 h-3.5 text-[#c5e86c]" />
 												)}
 											</span>
 										</button>
@@ -303,7 +303,7 @@ export function AutoDetectIntervals({
 						)}
 
 						{detectedIntervals.length === 0 && (
-							<p className="text-xs text-[#94a3b8]/60 text-center py-4">
+							<p className="text-xs text-[#a5a499]/60 text-center py-4">
 								No intervals detected. Adjust min power or min duration.
 							</p>
 						)}

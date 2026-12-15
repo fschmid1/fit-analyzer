@@ -68,8 +68,8 @@ function SwipeableIntervalRow({
 
 	const rowClassName = `w-full grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_1.25rem] gap-2 px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
 		activeKey === rowKey
-			? "bg-[#8b5cf6]/20 border border-[#8b5cf6]/40 text-[#f1f5f9]"
-			: "bg-[#1a1533]/30 border border-transparent hover:bg-[#8b5cf6]/10 hover:border-[rgba(139,92,246,0.15)] text-[#94a3b8] hover:text-[#f1f5f9]"
+			? "bg-[#c5e86c]/20 border border-[#c5e86c]/40 text-[#f1f0ea]"
+			: "bg-[#1c1d19]/30 border border-transparent hover:bg-[#c5e86c]/10 hover:border-[rgba(255,255,255,0.10)] text-[#a5a499] hover:text-[#f1f0ea]"
 	}`;
 
 	return (
@@ -94,10 +94,10 @@ function SwipeableIntervalRow({
 					<span className="font-mono">
 						{formatElapsedTime(interval.duration)}
 					</span>
-					<span className="text-right font-semibold text-[#8b5cf6]">
+					<span className="text-right font-semibold text-[#c5e86c]">
 						{interval.avgPower ?? "\u2014"}
 					</span>
-					<span className="text-right font-semibold text-[#a855f7]">
+					<span className="text-right font-semibold text-[#b6e34a]">
 						{interval.normalizedPower ?? "\u2014"}
 					</span>
 					<span className="text-right font-semibold text-[#ef4444]">
@@ -114,7 +114,7 @@ function SwipeableIntervalRow({
 					) : (
 						<ChevronRight
 							className={`w-3 h-3 transition-colors ${
-								activeKey === rowKey ? "text-[#8b5cf6]" : "text-[#94a3b8]/30"
+								activeKey === rowKey ? "text-[#c5e86c]" : "text-[#a5a499]/30"
 							}`}
 						/>
 					)}
@@ -214,15 +214,15 @@ export function IntervalList({
 	if (!hasContent) return null;
 
 	const tableHeader = (
-		<div className="grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_1.25rem] gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#94a3b8] font-medium">
+		<div className="grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_1.25rem] gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#a5a499] font-medium">
 			<span>#</span>
 			<span>Start</span>
 			<span>Duration</span>
 			<span className="text-right">
-				<Zap className="w-3 h-3 inline text-[#8b5cf6]" /> Avg W
+				<Zap className="w-3 h-3 inline text-[#c5e86c]" /> Avg W
 			</span>
 			<span className="text-right">
-				<Zap className="w-3 h-3 inline text-[#a855f7]" /> NP W
+				<Zap className="w-3 h-3 inline text-[#b6e34a]" /> NP W
 			</span>
 			<span className="text-right">
 				<Heart className="w-3 h-3 inline text-[#ef4444]" /> bpm
@@ -239,16 +239,16 @@ export function IntervalList({
 
 	return (
 		<div className="px-6 pb-4">
-			<div className="bg-[#1a1533]/40 backdrop-blur-md border border-[rgba(139,92,246,0.1)] rounded-2xl p-4">
+			<div className="bg-[#1c1d19]/40 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl p-4">
 				{/* Header with input */}
 				<div className="flex items-center gap-4 mb-4">
 					<div className="flex items-center gap-2">
-						<Timer className="w-4 h-4 text-[#8b5cf6]" />
-						<span className="text-sm font-medium text-[#f1f5f9]">
+						<Timer className="w-4 h-4 text-[#c5e86c]" />
+						<span className="text-sm font-medium text-[#f1f0ea]">
 							Intervals
 						</span>
 						{hasLaps && (
-							<span className="text-xs text-[#94a3b8]">
+							<span className="text-xs text-[#a5a499]">
 								({laps.length - 1} lap{laps.length - 1 !== 1 ? "s" : ""}{" "}
 								detected)
 							</span>
@@ -258,7 +258,7 @@ export function IntervalList({
 						<div className="flex items-center gap-2">
 							<label
 								htmlFor="interval-length"
-								className="text-xs text-[#94a3b8]"
+								className="text-xs text-[#a5a499]"
 							>
 								Length:
 							</label>
@@ -275,9 +275,9 @@ export function IntervalList({
 									onIntervalMinutesChange(e.target.value);
 									setActiveKey(null);
 								}}
-								className="w-20 px-2.5 py-1.5 text-xs font-medium text-[#f1f5f9] bg-[#1a1533]/80 border border-[rgba(139,92,246,0.25)] rounded-lg placeholder-[#94a3b8]/50 focus:outline-none focus:border-[#8b5cf6]/60 focus:ring-1 focus:ring-[#8b5cf6]/30 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+								className="w-20 px-2.5 py-1.5 text-xs font-medium text-[#f1f0ea] bg-[#1c1d19]/80 border border-[rgba(255,255,255,0.14)] rounded-lg placeholder-[#a5a499]/50 focus:outline-none focus:border-[#c5e86c]/60 focus:ring-1 focus:ring-[#c5e86c]/30 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
 							/>
-							<span className="text-xs text-[#94a3b8]">min</span>
+							<span className="text-xs text-[#a5a499]">min</span>
 						</div>
 					)}
 				</div>
@@ -299,13 +299,13 @@ export function IntervalList({
 				)}
 
 				{hasLaps && intervalSeconds > 0 && lapIntervals.length === 0 && (
-					<p className="text-xs text-[#94a3b8]/60 text-center py-4">
+					<p className="text-xs text-[#a5a499]/60 text-center py-4">
 						No intervals found for this length
 					</p>
 				)}
 
 				{hasLaps && intervalSeconds === 0 && customIntervals.length === 0 && (
-					<p className="text-xs text-[#94a3b8]/60 text-center py-4">
+					<p className="text-xs text-[#a5a499]/60 text-center py-4">
 						Set an interval length to split laps into intervals
 					</p>
 				)}
@@ -333,7 +333,7 @@ export function IntervalList({
 												e.stopPropagation();
 												onRemoveCustomInterval(interval.index);
 											}}
-											className="w-3 h-3 text-[#94a3b8]/40 hover:text-[#ef4444] transition-colors cursor-pointer"
+											className="w-3 h-3 text-[#a5a499]/40 hover:text-[#ef4444] transition-colors cursor-pointer"
 										>
 											<X className="w-3 h-3" />
 										</button>

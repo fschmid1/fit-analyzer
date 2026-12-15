@@ -11,16 +11,16 @@ function getInitials(user: UserInfo): string {
 
 function getAvatarColor(username: string): string {
 	const colors = [
-		"#8b5cf6",
-		"#6366f1",
-		"#3b82f6",
-		"#06b6d4",
-		"#14b8a6",
-		"#10b981",
-		"#f59e0b",
-		"#ef4444",
-		"#ec4899",
-		"#f97316",
+		"#c5e86c",
+		"#6fb3a8",
+		"#e0a458",
+		"#d9776b",
+		"#8f9bd4",
+		"#b58cc4",
+		"#7fa86a",
+		"#d4b483",
+		"#c97b9b",
+		"#9a8f7a",
 	];
 	let hash = 0;
 	for (let i = 0; i < username.length; i++) {

@@ -33,7 +33,7 @@ export function renderTrendAnalysis(display: unknown): ReactNode | null {
 	return (
 		<div className="space-y-1.5">
 			<div className="flex items-center gap-2 flex-wrap">
-				<span className="text-[11px] font-medium text-[#c4b5fd]">
+				<span className="text-[11px] font-medium text-[#d9f0a3]">
 					{d.metric}
 				</span>
 				<span className="text-[11px]">
@@ -52,7 +52,7 @@ export function renderTrendAnalysis(display: unknown): ReactNode | null {
 					<path
 						d={sparklinePath(d.values, width, height)}
 						fill="none"
-						stroke="rgba(139,92,246,0.7)"
+						stroke="rgba(197,232,108,0.7)"
 						strokeWidth="1.5"
 					/>
 				)}
@@ -68,7 +68,7 @@ export function renderTrendAnalysis(display: unknown): ReactNode | null {
 						/>
 					)}
 			</svg>
-			<div className="text-[10px] text-[#7c6fa0]">
+			<div className="text-[10px] text-[#8f8e83]">
 				R\u00B2 = {d.trend.r2.toFixed(2)} ·{" "}
 				{d.trend.changePerWeek > 0 ? "+" : ""}
 				{d.trend.changePerWeek.toFixed(1)}/week

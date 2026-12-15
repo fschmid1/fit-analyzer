@@ -24,7 +24,7 @@ const BAR_COLORS = [
 	"rgba(250,204,21,0.8)",
 	"rgba(52,211,153,0.8)",
 	"rgba(96,165,250,0.8)",
-	"rgba(139,92,246,0.8)",
+	"rgba(197,232,108,0.8)",
 	"rgba(248,113,113,0.8)",
 ];
 
@@ -42,7 +42,7 @@ export function renderPowerCurve(display: unknown): ReactNode | null {
 
 	return (
 		<div className="space-y-1.5">
-			<div className="text-[10px] text-[#7c6fa0]">
+			<div className="text-[10px] text-[#8f8e83]">
 				Power curve · {d.activityDate}
 			</div>
 			{d.durations.map((dur, i) => {
@@ -55,16 +55,16 @@ export function renderPowerCurve(display: unknown): ReactNode | null {
 						key={dur.seconds}
 						className="flex items-center gap-2 text-[11px]"
 					>
-						<span className="w-10 text-right text-[#7c6fa0] shrink-0">
+						<span className="w-10 text-right text-[#8f8e83] shrink-0">
 							{formatDuration(dur.seconds)}
 						</span>
-						<div className="flex-1 relative h-3.5 bg-[#1a1533] rounded-sm overflow-hidden">
+						<div className="flex-1 relative h-3.5 bg-[#1c1d19] rounded-sm overflow-hidden">
 							{dur.allTimeBest != null && (
 								<div
-									className="absolute inset-y-0 left-0 rounded-sm border border-[rgba(139,92,246,0.3)]"
+									className="absolute inset-y-0 left-0 rounded-sm border border-[rgba(255,255,255,0.16)]"
 									style={{
 										width: `${bestPct}%`,
-										background: "rgba(139,92,246,0.15)",
+										background: "rgba(197,232,108,0.15)",
 									}}
 								/>
 							)}
@@ -78,10 +78,10 @@ export function renderPowerCurve(display: unknown): ReactNode | null {
 								/>
 							)}
 						</div>
-						<span className="w-16 text-right text-[#c4b5fd] shrink-0">
+						<span className="w-16 text-right text-[#d9f0a3] shrink-0">
 							{dur.current != null ? `${dur.current}W` : "—"}
 							{dur.percentOfBest != null && (
-								<span className="text-[#7c6fa0]"> {dur.percentOfBest}%</span>
+								<span className="text-[#8f8e83]"> {dur.percentOfBest}%</span>
 							)}
 						</span>
 					</div>

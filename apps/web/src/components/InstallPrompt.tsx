@@ -115,17 +115,17 @@ export function InstallPrompt() {
 			style={{ touchAction: "pan-x", ...springStyle }}
 			className="fixed inset-x-3 bottom-3 z-[60] sm:hidden"
 		>
-			<div className="rounded-2xl border border-[#8b5cf6]/25 bg-[#17122b]/95 p-4 shadow-2xl shadow-black/40 backdrop-blur">
+			<div className="rounded-2xl border border-[#c5e86c]/25 bg-[#17122b]/95 p-4 shadow-2xl shadow-black/40 backdrop-blur">
 				<div className="flex items-start gap-3">
-					<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#8b5cf6]/20 text-[#c4b5fd]">
+					<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#c5e86c]/20 text-[#d9f0a3]">
 						<Share className="h-5 w-5" />
 					</div>
 
 					<div className="min-w-0 flex-1">
-						<p className="text-sm font-semibold text-[#f1f5f9]">
+						<p className="text-sm font-semibold text-[#f1f0ea]">
 							Install FIT Analyzer
 						</p>
-						<p className="mt-1 text-xs leading-5 text-[#94a3b8]">
+						<p className="mt-1 text-xs leading-5 text-[#a5a499]">
 							On iPhone, tap Share, then Add to Home Screen. Apple does not show
 							an automatic install prompt.
 						</p>
@@ -134,7 +134,7 @@ export function InstallPrompt() {
 					<button
 						type="button"
 						onClick={handleDismiss}
-						className="rounded-lg p-1.5 text-[#94a3b8] transition-colors hover:bg-white/5 hover:text-[#f1f5f9]"
+						className="rounded-lg p-1.5 text-[#a5a499] transition-colors hover:bg-white/5 hover:text-[#f1f0ea]"
 						aria-label="Dismiss install instructions"
 					>
 						<X className="h-4 w-4" />

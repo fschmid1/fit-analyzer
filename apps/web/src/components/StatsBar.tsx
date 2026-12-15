@@ -36,10 +36,10 @@ function StatItem({
 		>
 			<Icon className="w-4 h-4 shrink-0" style={{ color }} />
 			<div>
-				<p className="text-[10px] text-[#94a3b8] uppercase tracking-wider">
+				<p className="text-[10px] text-[#a5a499] uppercase tracking-wider">
 					{label}
 				</p>
-				<p className="text-sm font-bold text-[#f1f5f9]">{value}</p>
+				<p className="text-sm font-bold text-[#f1f0ea]">{value}</p>
 			</div>
 		</animated.div>
 	);
@@ -55,8 +55,8 @@ export function StatsBar({ records, selectionRange }: StatsBarProps) {
 	if (!stats) return null;
 
 	return (
-		<div className="mx-6 mb-4 p-4 bg-[#1a1533]/80 backdrop-blur-md border border-[#8b5cf6]/20 rounded-2xl shadow-[0_0_30px_rgba(139,92,246,0.1)] animate-[fadeIn_0.3s_ease-out]">
-			<p className="text-xs font-medium text-[#8b5cf6] uppercase tracking-wider mb-3">
+		<div className="mx-6 mb-4 p-4 bg-[#1c1d19]/80 backdrop-blur-md border border-[#c5e86c]/20 rounded-2xl shadow-[0_0_30px_rgba(255,255,255,0.1)] animate-[fadeIn_0.3s_ease-out]">
+			<p className="text-xs font-medium text-[#c5e86c] uppercase tracking-wider mb-3">
 				Selected Range
 			</p>
 			<div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -64,13 +64,13 @@ export function StatsBar({ records, selectionRange }: StatsBarProps) {
 					icon={Clock}
 					label="Duration"
 					value={formatElapsedTime(stats.duration)}
-					color="#a78bfa"
+					color="#d5ef95"
 				/>
 				<StatItem
 					icon={Zap}
 					label="Avg Power"
 					value={stats.avgPower !== null ? `${stats.avgPower} W` : "N/A"}
-					color="#8b5cf6"
+					color="#c5e86c"
 				/>
 				<StatItem
 					icon={Zap}
@@ -80,7 +80,7 @@ export function StatsBar({ records, selectionRange }: StatsBarProps) {
 							? `${stats.normalizedPower} W`
 							: "N/A"
 					}
-					color="#a855f7"
+					color="#b6e34a"
 				/>
 				<StatItem
 					icon={Heart}

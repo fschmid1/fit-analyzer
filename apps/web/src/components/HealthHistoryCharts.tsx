@@ -44,7 +44,7 @@ interface MetricConfig {
 
 const METRICS: MetricConfig[] = [
 	{ key: "rhr", label: "RHR", unit: "bpm", color: "#ef4444", icon: Heart },
-	{ key: "hrv", label: "HRV", unit: "ms", color: "#8b5cf6", icon: Activity },
+	{ key: "hrv", label: "HRV", unit: "ms", color: "#c5e86c", icon: Activity },
 	{
 		key: "respiratoryRate",
 		label: "RR",
@@ -64,14 +64,14 @@ const METRICS: MetricConfig[] = [
 		key: "sleepDurationMinutes",
 		label: "Sleep",
 		unit: "min",
-		color: "#a855f7",
+		color: "#b6e34a",
 		icon: Moon,
 	},
 	{
 		key: "sleepEfficiencyPercent",
 		label: "Sleep Eff.",
 		unit: "%",
-		color: "#a855f7",
+		color: "#b6e34a",
 		icon: Brain,
 	},
 ];
@@ -97,8 +97,8 @@ function TooltipRow({
 	return (
 		<div className="flex items-center gap-2 py-0.5">
 			<Icon className="w-3 h-3 shrink-0" style={{ color }} />
-			<span className="text-[#94a3b8] text-xs">{label}:</span>
-			<span className="text-[#f1f5f9] text-xs font-semibold">
+			<span className="text-[#a5a499] text-xs">{label}:</span>
+			<span className="text-[#f1f0ea] text-xs font-semibold">
 				{value}
 				{unit}
 			</span>
@@ -139,8 +139,8 @@ function CustomTooltipContent({
 	if (valid.length === 0) return null;
 
 	return (
-		<div className="bg-[#1a1f2e] border border-[rgba(139,92,246,0.2)] rounded-xl px-3 py-2 shadow-lg">
-			<p className="text-[#f1f5f9] text-xs font-semibold mb-1">
+		<div className="bg-[#1d1e1a] border border-[rgba(255,255,255,0.12)] rounded-xl px-3 py-2 shadow-lg">
+			<p className="text-[#f1f0ea] text-xs font-semibold mb-1">
 				{formatDateLabel(label ?? "")}
 			</p>
 			{valid.map((v) => {
@@ -200,8 +200,8 @@ export function HealthHistoryCharts({ history }: HealthHistoryChartsProps) {
 							onClick={() => setSelectedKey(metric.key)}
 							className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg border transition-colors cursor-pointer ${
 								active
-									? "bg-[#1a1533]/70 text-[#f1f5f9] border-[rgba(139,92,246,0.3)]"
-									: "bg-[#1a1533]/40 text-[#94a3b8] border-[rgba(139,92,246,0.1)] hover:text-[#f1f5f9]"
+									? "bg-[#1c1d19]/70 text-[#f1f0ea] border-[rgba(255,255,255,0.16)]"
+									: "bg-[#1c1d19]/40 text-[#a5a499] border-[rgba(255,255,255,0.08)] hover:text-[#f1f0ea]"
 							}`}
 						>
 							<Icon
@@ -215,11 +215,11 @@ export function HealthHistoryCharts({ history }: HealthHistoryChartsProps) {
 			</div>
 
 			{!hasData ? (
-				<div className="flex items-center justify-center h-64 text-sm text-[#94a3b8]">
+				<div className="flex items-center justify-center h-64 text-sm text-[#a5a499]">
 					No historical data available for this metric.
 				</div>
 			) : (
-				<div className="bg-[#1a1533]/40 border border-[rgba(139,92,246,0.1)] rounded-2xl p-4">
+				<div className="bg-[#1c1d19]/40 border border-[rgba(255,255,255,0.08)] rounded-2xl p-4">
 					<h4
 						className="text-sm font-semibold mb-4"
 						style={{ color: activeMetric.color }}
@@ -253,22 +253,22 @@ export function HealthHistoryCharts({ history }: HealthHistoryChartsProps) {
 							</defs>
 							<CartesianGrid
 								strokeDasharray="3 3"
-								stroke="rgba(139, 92, 246, 0.06)"
+								stroke="rgba(255,255,255,0.06)"
 								vertical={false}
 							/>
 							<XAxis
 								dataKey="date"
 								tickFormatter={formatDateLabel}
-								stroke="#94a3b8"
-								tick={{ fill: "#94a3b8", fontSize: 11 }}
+								stroke="#a5a499"
+								tick={{ fill: "#a5a499", fontSize: 11 }}
 								axisLine={{ stroke: "rgba(148,163,184,0.2)" }}
 								tickLine={false}
 								interval="preserveStartEnd"
 								minTickGap={40}
 							/>
 							<YAxis
-								stroke="#94a3b8"
-								tick={{ fill: "#94a3b8", fontSize: 11 }}
+								stroke="#a5a499"
+								tick={{ fill: "#a5a499", fontSize: 11 }}
 								axisLine={{ stroke: "rgba(148,163,184,0.2)" }}
 								tickLine={false}
 								width={45}
@@ -286,7 +286,7 @@ export function HealthHistoryCharts({ history }: HealthHistoryChartsProps) {
 								dot={false}
 								activeDot={{
 									r: 4,
-									stroke: "#1a1f2e",
+									stroke: "#1d1e1a",
 									strokeWidth: 2,
 									fill: activeMetric.color,
 								}}

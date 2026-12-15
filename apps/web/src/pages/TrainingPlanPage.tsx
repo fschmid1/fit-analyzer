@@ -123,8 +123,8 @@ export function TrainingPlanPage() {
 	if (loading) {
 		return (
 			<div className="flex-1 flex items-center justify-center">
-				<div className="flex flex-col items-center gap-4 text-[#94a3b8]">
-					<Loader2 className="w-8 h-8 animate-spin text-[#8b5cf6]" />
+				<div className="flex flex-col items-center gap-4 text-[#a5a499]">
+					<Loader2 className="w-8 h-8 animate-spin text-[#c5e86c]" />
 					<p className="text-sm">Loading plan…</p>
 				</div>
 			</div>
@@ -136,8 +136,8 @@ export function TrainingPlanPage() {
 			<div className="mx-auto flex max-w-[1600px] flex-col gap-6">
 				<div className="flex flex-wrap items-start justify-between gap-4">
 					<div className="min-w-0">
-						<h2 className="text-2xl font-bold text-[#f1f5f9]">Training plan</h2>
-						<p className="mt-1 max-w-3xl text-sm text-[#94a3b8]">
+						<h2 className="text-2xl font-bold text-[#f1f0ea]">Training plan</h2>
+						<p className="mt-1 max-w-3xl text-sm text-[#a5a499]">
 							The coach's planned workouts, read from{" "}
 							{plan?.primary
 								? planTargetLabel(plan.primary)
@@ -151,7 +151,7 @@ export function TrainingPlanPage() {
 					<AnimatedButton
 						onClick={handleRefresh}
 						disabled={refreshing || !plan?.connected}
-						className="flex items-center gap-2 rounded-xl border border-[#8b5cf6]/20 bg-[#8b5cf6]/10 px-4 py-2 text-sm font-medium text-[#c4b5fd] transition-colors duration-200 hover:border-[#8b5cf6]/40 hover:bg-[#8b5cf6]/20 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
+						className="flex items-center gap-2 rounded-xl border border-[#c5e86c]/20 bg-[#c5e86c]/10 px-4 py-2 text-sm font-medium text-[#d9f0a3] transition-colors duration-200 hover:border-[#c5e86c]/40 hover:bg-[#c5e86c]/20 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
 					>
 						{refreshing ? (
 							<Loader2 className="w-4 h-4 animate-spin" />
@@ -176,24 +176,24 @@ export function TrainingPlanPage() {
 				)}
 
 				{!plan?.connected ? (
-					<div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[rgba(139,92,246,0.15)] bg-[#160f2b]/50 px-6 py-16 text-center">
-						<CalendarDays className="h-12 w-12 text-[#8b5cf6]/30" />
-						<p className="max-w-sm text-sm text-[#94a3b8]">
+					<div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[rgba(255,255,255,0.10)] bg-[#181915]/50 px-6 py-16 text-center">
+						<CalendarDays className="h-12 w-12 text-[#c5e86c]/30" />
+						<p className="max-w-sm text-sm text-[#a5a499]">
 							Connect intervals.icu or your Training calendar in Settings and
 							the coach's planned workouts will show up here.
 						</p>
 						<Link
 							to="/settings"
-							className="flex items-center gap-1.5 text-xs text-[#c4b5fd] hover:text-[#a78bfa]"
+							className="flex items-center gap-1.5 text-xs text-[#d9f0a3] hover:text-[#d5ef95]"
 						>
 							<Settings2 className="w-3.5 h-3.5" />
 							Open settings
 						</Link>
 					</div>
 				) : weeks.length === 0 ? (
-					<div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[rgba(139,92,246,0.15)] bg-[#160f2b]/50 px-6 py-16 text-center">
-						<CalendarDays className="h-12 w-12 text-[#8b5cf6]/30" />
-						<p className="max-w-sm text-sm text-[#94a3b8]">
+					<div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-[rgba(255,255,255,0.10)] bg-[#181915]/50 px-6 py-16 text-center">
+						<CalendarDays className="h-12 w-12 text-[#c5e86c]/30" />
+						<p className="max-w-sm text-sm text-[#a5a499]">
 							No planned workouts yet. Ask the coach in Trainer chat, or hit
 							Refresh now to generate the week.
 						</p>
@@ -207,7 +207,7 @@ export function TrainingPlanPage() {
 								value={stats.sessions}
 								unit={stats.sessions === 1 ? "session" : "sessions"}
 								subValue={`${weeks.length} ${weeks.length === 1 ? "week" : "weeks"} in the forward plan`}
-								color="#8b5cf6"
+								color="#c5e86c"
 							/>
 							<MetricCard
 								icon={Clock}
@@ -250,7 +250,7 @@ export function TrainingPlanPage() {
 									onClick={() => stepWeek(-1)}
 									disabled={activeWeekIndex <= 0}
 									aria-label="Previous week"
-									className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 text-[#94a3b8] transition-colors hover:border-[rgba(139,92,246,0.25)] hover:text-[#f1f5f9] disabled:cursor-not-allowed disabled:opacity-30"
+									className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 text-[#a5a499] transition-colors hover:border-[rgba(255,255,255,0.14)] hover:text-[#f1f0ea] disabled:cursor-not-allowed disabled:opacity-30"
 								>
 									<ChevronLeft className="h-4 w-4" />
 								</button>
@@ -265,8 +265,8 @@ export function TrainingPlanPage() {
 												onClick={() => setSelectedWeekKey(week.key)}
 												className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors duration-200 ${
 													active
-														? "border-[#8b5cf6]/30 bg-[#8b5cf6]/20 text-[#c4b5fd]"
-														: "border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 text-[#94a3b8] hover:border-[rgba(139,92,246,0.25)] hover:text-[#f1f5f9]"
+														? "border-[#c5e86c]/30 bg-[#c5e86c]/20 text-[#d9f0a3]"
+														: "border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 text-[#a5a499] hover:border-[rgba(255,255,255,0.14)] hover:text-[#f1f0ea]"
 												}`}
 											>
 												{formatDay(week.start, {
@@ -277,7 +277,7 @@ export function TrainingPlanPage() {
 													<>
 														<span
 															className={`h-1.5 w-1.5 rounded-full ${
-																active ? "bg-[#c4b5fd]" : "bg-[#8b5cf6]"
+																active ? "bg-[#d9f0a3]" : "bg-[#c5e86c]"
 															}`}
 															aria-hidden="true"
 														/>
@@ -295,7 +295,7 @@ export function TrainingPlanPage() {
 										activeWeekIndex < 0 || activeWeekIndex >= weeks.length - 1
 									}
 									aria-label="Next week"
-									className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 text-[#94a3b8] transition-colors hover:border-[rgba(139,92,246,0.25)] hover:text-[#f1f5f9] disabled:cursor-not-allowed disabled:opacity-30"
+									className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 text-[#a5a499] transition-colors hover:border-[rgba(255,255,255,0.14)] hover:text-[#f1f0ea] disabled:cursor-not-allowed disabled:opacity-30"
 								>
 									<ChevronRight className="h-4 w-4" />
 								</button>

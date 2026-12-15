@@ -125,15 +125,15 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
           transition-colors duration-300 ease-out
           ${
 						isDragging
-							? "border-[#8b5cf6] bg-[#8b5cf6]/10 shadow-[0_0_60px_rgba(139,92,246,0.2)]"
-							: "border-[rgba(139,92,246,0.2)] bg-[#1a1533]/30 hover:border-[rgba(139,92,246,0.4)] hover:bg-[#1a1533]/50"
+							? "border-[#c5e86c] bg-[#c5e86c]/10 shadow-[0_0_60px_rgba(197,232,108,0.2)]"
+							: "border-[rgba(255,255,255,0.12)] bg-[#1c1d19]/30 hover:border-[rgba(255,255,255,0.20)] hover:bg-[#1c1d19]/50"
 					}
         `}
 			>
 				{isParsing ? (
 					<>
-						<Loader2 className="w-16 h-16 text-[#8b5cf6] animate-spin" />
-						<p className="text-lg font-medium text-[#f1f5f9]">
+						<Loader2 className="w-16 h-16 text-[#c5e86c] animate-spin" />
+						<p className="text-lg font-medium text-[#f1f0ea]">
 							Parsing FIT file...
 						</p>
 					</>
@@ -141,20 +141,20 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 					<>
 						<div
 							className={`flex items-center justify-center w-20 h-20 rounded-2xl transition-colors duration-300 ${
-								isDragging ? "bg-[#8b5cf6]/30" : "bg-[#8b5cf6]/10"
+								isDragging ? "bg-[#c5e86c]/30" : "bg-[#c5e86c]/10"
 							}`}
 						>
 							<Upload
 								className={`w-10 h-10 transition-all duration-300 ${
-									isDragging ? "text-[#8b5cf6] scale-110" : "text-[#8b5cf6]/70"
+									isDragging ? "text-[#c5e86c] scale-110" : "text-[#c5e86c]/70"
 								}`}
 							/>
 						</div>
 						<div className="text-center">
-							<p className="text-lg font-semibold text-[#f1f5f9]">
+							<p className="text-lg font-semibold text-[#f1f0ea]">
 								Drop your .fit file here
 							</p>
-							<p className="mt-1 text-sm text-[#94a3b8]">or click to browse</p>
+							<p className="mt-1 text-sm text-[#a5a499]">or click to browse</p>
 						</div>
 					</>
 				)}

@@ -45,7 +45,7 @@ export function renderTrainingLoad(display: unknown): ReactNode | null {
 					<span className="text-emerald-400 font-semibold">TSB</span>{" "}
 					<span className="text-emerald-300">{d.current.tsb}</span>
 				</span>
-				<span className="text-[11px] text-[#7c6fa0]">({d.current.form})</span>
+				<span className="text-[11px] text-[#8f8e83]">({d.current.form})</span>
 			</div>
 			<svg
 				viewBox={`0 0 ${width} ${height}`}
@@ -79,7 +79,7 @@ export function renderTrainingLoad(display: unknown): ReactNode | null {
 					/>
 				)}
 			</svg>
-			<div className="text-[10px] text-[#7c6fa0]">
+			<div className="text-[10px] text-[#8f8e83]">
 				{d.ftp != null ? `FTP: ${d.ftp}W · ` : ""}
 				{d.days}d lookback · TSS: {d.totalTss}
 				{d.crossTrainingLoad

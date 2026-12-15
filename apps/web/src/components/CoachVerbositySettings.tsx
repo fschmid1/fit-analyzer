@@ -86,7 +86,7 @@ export function CoachVerbositySettings() {
 			)}
 
 			<SettingsCard
-				icon={<MessageSquareText className="w-5 h-5 text-[#a78bfa]" />}
+				icon={<MessageSquareText className="w-5 h-5 text-[#d5ef95]" />}
 				title="Coach verbosity"
 				subtitle="How much detail the coach writes in every reply."
 				loading={loading}
@@ -102,18 +102,18 @@ export function CoachVerbositySettings() {
 								onClick={() => setSelected(verbosity)}
 								className={`text-left px-3 py-2.5 rounded-xl border transition-[color,background-color,border-color] duration-200 cursor-pointer ${
 									active
-										? "bg-[#8b5cf6]/10 border-[#8b5cf6]/40"
-										: "border-[rgba(139,92,246,0.15)] hover:border-[#8b5cf6]/25 hover:bg-[#8b5cf6]/5"
+										? "bg-[#c5e86c]/10 border-[#c5e86c]/40"
+										: "border-[rgba(255,255,255,0.10)] hover:border-[#c5e86c]/25 hover:bg-[#c5e86c]/5"
 								}`}
 							>
 								<span
 									className={`block text-sm font-medium ${
-										active ? "text-[#c4b5fd]" : "text-[#cbd5e1]"
+										active ? "text-[#d9f0a3]" : "text-[#d4d3c8]"
 									}`}
 								>
 									{COACH_VERBOSITY_LABELS[verbosity]}
 								</span>
-								<span className="block text-xs text-[#64748b] mt-0.5">
+								<span className="block text-xs text-[#77766c] mt-0.5">
 									{COACH_VERBOSITY_BLURBS[verbosity]}
 								</span>
 							</button>
@@ -121,11 +121,11 @@ export function CoachVerbositySettings() {
 					})}
 				</div>
 
-				<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(139,92,246,0.1)]">
+				<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(255,255,255,0.08)]">
 					<AnimatedButton
 						onClick={handleSave}
 						disabled={!isDirty || saving}
-						className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#c4b5fd] bg-[#8b5cf6]/10 hover:bg-[#8b5cf6]/20 border border-[#8b5cf6]/20 hover:border-[#8b5cf6]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+						className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 					>
 						{saving ? (
 							<>

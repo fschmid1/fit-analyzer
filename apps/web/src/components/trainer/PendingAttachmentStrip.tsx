@@ -27,7 +27,7 @@ export function PendingAttachmentStrip({
 			{pending.map((p) => (
 				<div
 					key={p.id}
-					className="relative w-16 h-16 rounded-md overflow-hidden border border-[rgba(139,92,246,0.2)] bg-black/30"
+					className="relative w-16 h-16 rounded-md overflow-hidden border border-[rgba(255,255,255,0.12)] bg-black/30"
 				>
 					<img
 						src={p.previewUrl}

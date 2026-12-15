@@ -41,19 +41,19 @@ function HighlightChartInner({ display }: { display: HighlightChartDisplay }) {
 			disabled={!isValid}
 			className="flex items-center gap-2 text-[11px] cursor-pointer hover:opacity-80 transition-opacity text-left disabled:cursor-not-allowed disabled:opacity-50"
 		>
-			<span className="text-[#7c6fa0]">Range:</span>
-			<span className="text-[#c4b5fd] font-medium">
+			<span className="text-[#8f8e83]">Range:</span>
+			<span className="text-[#d9f0a3] font-medium">
 				{formatElapsed(display.startSeconds)} –{" "}
 				{formatElapsed(display.endSeconds)}
 			</span>
-			<span className="text-[#7c6fa0]">
+			<span className="text-[#8f8e83]">
 				({Math.floor(duration / 60)}m {Math.round(duration % 60)}s)
 			</span>
 			{display.label && (
-				<span className="text-[#8b5cf6] font-medium">· {display.label}</span>
+				<span className="text-[#c5e86c] font-medium">· {display.label}</span>
 			)}
 			{isValid && (
-				<span className="text-[#8b5cf6] text-[10px]">→ View on chart</span>
+				<span className="text-[#c5e86c] text-[10px]">→ View on chart</span>
 			)}
 		</button>
 	);

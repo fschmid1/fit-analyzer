@@ -49,7 +49,7 @@ function bearing(a: LatLngTuple, b: LatLngTuple): number {
 
 const startIcon = L.divIcon({
 	className: "route-anim-marker",
-	html: '<div style="width:14px;height:14px;border-radius:50%;background:#22c55e;border:2px solid #0f0b1a;box-shadow:0 0 0 2px rgba(34,197,94,0.4),0 1px 2px rgba(0,0,0,0.6);"></div>',
+	html: '<div style="width:14px;height:14px;border-radius:50%;background:#22c55e;border:2px solid #121311;box-shadow:0 0 0 2px rgba(34,197,94,0.4),0 1px 2px rgba(0,0,0,0.6);"></div>',
 	iconSize: [14, 14],
 	iconAnchor: [7, 7],
 });
@@ -103,7 +103,7 @@ export function FlowingRouteOverlay({ coords }: FlowingRouteOverlayProps) {
 			positions={coords}
 			className="route-flow-line"
 			pathOptions={{
-				color: "#f1f5f9",
+				color: "#f1f0ea",
 				weight: 2,
 				opacity: 0.9,
 				dashArray: "4 10",

@@ -8,8 +8,8 @@
   "display": "standalone",
   "display_override": ["window-controls-overlay", "standalone"],
   "orientation": "portrait-primary",
-  "background_color": "#0f0b1a",
-  "theme_color": "#0f0b1a",
+  "background_color": "#121311",
+  "theme_color": "#121311",
   "categories": ["sports", "health", "productivity"],
   "icons": [
     {

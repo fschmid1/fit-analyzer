@@ -76,8 +76,8 @@ function ZoneRows({
 						className="w-2 h-2 rounded-sm shrink-0"
 						style={{ background: colors[i % colors.length] }}
 					/>
-					<span className="text-[#7c6fa0] w-20 truncate">{z.zone}</span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83] w-20 truncate">{z.zone}</span>
+					<span className="text-[#d9f0a3]">
 						{formatSeconds(z.seconds)} ({z.percent}%)
 					</span>
 				</div>
@@ -95,7 +95,7 @@ export function renderZoneAnalysis(display: unknown): ReactNode | null {
 		<div className="space-y-2.5">
 			{Array.isArray(d.powerZones) && d.powerZones.length > 0 && (
 				<div className="space-y-1">
-					<div className="text-[10px] text-[#7c6fa0]">
+					<div className="text-[10px] text-[#8f8e83]">
 						Power zones (FTP: {d.ftp}W)
 					</div>
 					<StackedBar zones={d.powerZones} colors={POWER_ZONE_COLORS} />
@@ -104,7 +104,7 @@ export function renderZoneAnalysis(display: unknown): ReactNode | null {
 			)}
 			{Array.isArray(d.hrZones) && d.hrZones.length > 0 && (
 				<div className="space-y-1">
-					<div className="text-[10px] text-[#7c6fa0]">
+					<div className="text-[10px] text-[#8f8e83]">
 						HR zones (Max HR: {d.maxHr} bpm)
 					</div>
 					<StackedBar zones={d.hrZones} colors={HR_ZONE_COLORS} />

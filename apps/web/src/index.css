@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
 @theme {
-	--color-bg-primary: #0f0b1a;
-	--color-bg-surface: #1a1533;
-	--color-bg-elevated: #241e3d;
-	--color-accent-power: #8b5cf6;
+	--color-bg-primary: #121311;
+	--color-bg-surface: #1c1d19;
+	--color-bg-elevated: #272823;
+	--color-accent-power: #c5e86c;
 	--color-accent-hr: #ef4444;
 	--color-accent-cadence: #06b6d4;
-	--color-text-primary: #f1f5f9;
-	--color-text-secondary: #94a3b8;
-	--color-border-subtle: rgba(139, 92, 246, 0.1);
+	--color-text-primary: #f1f0ea;
+	--color-text-secondary: #a5a499;
+	--color-border-subtle: rgba(255, 255, 255, 0.1);
 }
 
 * {
@@ -19,8 +19,8 @@
 body {
 	margin: 0;
 	font-family: "Inter", system-ui, -apple-system, sans-serif;
-	background-color: #0f0b1a;
-	color: #f1f5f9;
+	background-color: #121311;
+	color: #f1f0ea;
 	min-height: 100vh;
 	-webkit-font-smoothing: antialiased;
 	-moz-osx-font-smoothing: grayscale;
@@ -32,16 +32,16 @@ body {
 
 /* Recharts overrides for dark theme */
 .recharts-cartesian-grid line {
-	stroke: rgba(139, 92, 246, 0.06);
+	stroke: rgba(255, 255, 255, 0.06);
 }
 
 .recharts-brush-slide {
-	fill: rgba(139, 92, 246, 0.15);
+	fill: rgba(197, 232, 108, 0.15);
 	fill-opacity: 1;
 }
 
 .recharts-brush-traveller rect {
-	fill: #8b5cf6;
+	fill: #c5e86c;
 	rx: 3;
 }
 
@@ -50,7 +50,7 @@ body {
 }
 
 .recharts-tooltip-cursor {
-	stroke: rgba(139, 92, 246, 0.3);
+	stroke: rgba(197, 232, 108, 0.3);
 }
 
 @keyframes fadeIn {

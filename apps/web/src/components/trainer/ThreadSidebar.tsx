@@ -269,19 +269,19 @@ export function ThreadSidebar({
 		<div
 			ref={sidebarRef}
 			style={{ touchAction: "pan-y" }}
-			className={`fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[82vw] shrink-0 flex-col overflow-hidden border-r border-[rgba(139,92,246,0.1)] bg-[#080612] shadow-2xl shadow-black/40 transition-transform duration-200 md:static md:z-auto md:w-52 md:max-w-none md:translate-x-0 md:shadow-none ${
+			className={`fixed inset-y-0 left-0 z-[60] flex w-72 max-w-[82vw] shrink-0 flex-col overflow-hidden border-r border-[rgba(255,255,255,0.08)] bg-[#080612] shadow-2xl shadow-black/40 transition-transform duration-200 md:static md:z-auto md:w-52 md:max-w-none md:translate-x-0 md:shadow-none ${
 				open ? "translate-x-0" : "-translate-x-full"
 			}`}
 		>
-			<div className="flex items-center justify-between gap-2 px-3 pt-3 pb-2 border-b border-[rgba(139,92,246,0.08)]">
-				<span className="text-[10px] font-semibold text-[#4a4468] uppercase tracking-widest">
+			<div className="flex items-center justify-between gap-2 px-3 pt-3 pb-2 border-b border-[rgba(255,255,255,0.06)]">
+				<span className="text-[10px] font-semibold text-[#48483f] uppercase tracking-widest">
 					Threads
 				</span>
 				<div className="flex items-center gap-1">
 					<button
 						type="button"
 						onClick={onClose}
-						className="flex h-8 w-8 items-center justify-center rounded-lg border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 text-[#94a3b8] md:hidden"
+						className="flex h-8 w-8 items-center justify-center rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 text-[#a5a499] md:hidden"
 						title="Close threads"
 					>
 						<X className="h-4 w-4" />
@@ -314,10 +314,10 @@ export function ThreadSidebar({
 								}
 							}}
 							onContextMenu={(e) => handleContextMenu(thread, e)}
-							className={`group flex items-center gap-1.5 px-2 py-2 mx-1 my-0.5 rounded-lg cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#8b5cf6]/40 ${
+							className={`group flex items-center gap-1.5 px-2 py-2 mx-1 my-0.5 rounded-lg cursor-pointer focus:outline-none focus-visible:ring-1 focus-visible:ring-[#c5e86c]/40 ${
 								thread.id === activeThreadId
-									? "bg-[#8b5cf6]/15 text-[#e2d9f3]"
-									: "text-[#7c6fa0] hover:bg-[#1a1533]/50 hover:text-[#c4b5fd]"
+									? "bg-[#c5e86c]/15 text-[#e9e7dc]"
+									: "text-[#8f8e83] hover:bg-[#1c1d19]/50 hover:text-[#d9f0a3]"
 							}`}
 						>
 							{isEditing ? (
@@ -333,7 +333,7 @@ export function ThreadSidebar({
 									onPointerDown={(e) => e.stopPropagation()}
 									onMouseDown={(e) => e.stopPropagation()}
 									onClick={(e) => e.stopPropagation()}
-									className="flex-1 min-w-0 bg-[#1a1533] border border-[#8b5cf6]/40 rounded px-1.5 py-0.5 text-xs text-[#e2d9f3] outline-none"
+									className="flex-1 min-w-0 bg-[#1c1d19] border border-[#c5e86c]/40 rounded px-1.5 py-0.5 text-xs text-[#e9e7dc] outline-none"
 								/>
 							) : (
 								<div className="flex flex-1 min-w-0 items-center text-left gap-1.5">
@@ -348,11 +348,11 @@ export function ThreadSidebar({
 									className="text-[10px] shrink-0 tabular-nums"
 									title={`${formatContextTokens(thread.contextTokens)} tokens · ${thread.messageCount} messages`}
 								>
-									<span className="text-[#7c6fa0]">
+									<span className="text-[#8f8e83]">
 										{formatContextTokens(thread.contextTokens)}
 									</span>
-									<span className="text-[#4a4468] mx-1">·</span>
-									<span className="text-[#4a4468]">{thread.messageCount}</span>
+									<span className="text-[#48483f] mx-1">·</span>
+									<span className="text-[#48483f]">{thread.messageCount}</span>
 								</span>
 							)}
 
@@ -361,10 +361,10 @@ export function ThreadSidebar({
 									type="button"
 									onClick={(e) => handleMenuButtonClick(thread, e)}
 									disabled={compactingThreadId === thread.id}
-									className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors focus:opacity-100 focus:outline-none focus:ring-1 focus:ring-[#8b5cf6]/40 md:opacity-0 md:group-hover:opacity-100 ${
+									className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-colors focus:opacity-100 focus:outline-none focus:ring-1 focus:ring-[#c5e86c]/40 md:opacity-0 md:group-hover:opacity-100 ${
 										compactingThreadId === thread.id
-											? "text-[#8b5cf6] bg-[#8b5cf6]/15 animate-pulse"
-											: "text-[#7c6fa0] opacity-100 hover:bg-[#241e3d] hover:text-[#c4b5fd]"
+											? "text-[#c5e86c] bg-[#c5e86c]/15 animate-pulse"
+											: "text-[#8f8e83] opacity-100 hover:bg-[#272823] hover:text-[#d9f0a3]"
 									}`}
 									title={
 										compactingThreadId === thread.id
@@ -389,14 +389,14 @@ export function ThreadSidebar({
 				})}
 			</div>
 
-			<div className="p-2 border-t border-[rgba(139,92,246,0.08)]">
+			<div className="p-2 border-t border-[rgba(255,255,255,0.06)]">
 				<button
 					type="button"
 					onClick={() => {
 						onCreate();
 						onClose();
 					}}
-					className="w-full flex items-center gap-2 px-2 py-2 text-xs text-[#4a4468] hover:text-[#c4b5fd] hover:bg-[#1a1533]/50 rounded-lg transition-colors cursor-pointer"
+					className="w-full flex items-center gap-2 px-2 py-2 text-xs text-[#48483f] hover:text-[#d9f0a3] hover:bg-[#1c1d19]/50 rounded-lg transition-colors cursor-pointer"
 				>
 					<Plus className="w-3.5 h-3.5" />
 					New Thread
@@ -409,34 +409,34 @@ export function ThreadSidebar({
 						ref={contextMenuRef}
 						onPointerDown={(e) => e.stopPropagation()}
 						style={{ top: contextMenu.y, left: contextMenu.x }}
-						className="fixed z-[80] w-40 py-1 rounded-lg bg-[#1a1533] border border-[rgba(139,92,246,0.2)] shadow-xl shadow-black/40 overflow-hidden"
+						className="fixed z-[80] w-40 py-1 rounded-lg bg-[#1c1d19] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 overflow-hidden"
 						role="menu"
 					>
 						<button
 							type="button"
 							onClick={() => startEdit(contextMenu.threadId)}
-							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#c4b5fd] hover:bg-[#8b5cf6]/15 transition-colors cursor-pointer"
+							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#d9f0a3] hover:bg-[#c5e86c]/15 transition-colors cursor-pointer"
 							role="menuitem"
 						>
 							<Pencil className="w-3.5 h-3.5" />
 							Rename
 						</button>
-						<div className="my-1 border-t border-[rgba(139,92,246,0.1)]" />
+						<div className="my-1 border-t border-[rgba(255,255,255,0.08)]" />
 						<button
 							type="button"
 							onClick={() => handleFork(contextMenu.threadId)}
-							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#c4b5fd] hover:bg-[#8b5cf6]/15 transition-colors cursor-pointer"
+							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#d9f0a3] hover:bg-[#c5e86c]/15 transition-colors cursor-pointer"
 							role="menuitem"
 						>
 							<GitFork className="w-3.5 h-3.5" />
 							Fork
 						</button>
-						<div className="my-1 border-t border-[rgba(139,92,246,0.1)]" />
+						<div className="my-1 border-t border-[rgba(255,255,255,0.08)]" />
 						<button
 							type="button"
 							onClick={() => handleExport(contextMenu.threadId)}
 							disabled={exportingThreadId === contextMenu.threadId}
-							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#c4b5fd] hover:bg-[#8b5cf6]/15 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#d9f0a3] hover:bg-[#c5e86c]/15 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
 							role="menuitem"
 						>
 							{exportingThreadId === contextMenu.threadId ? (
@@ -448,12 +448,12 @@ export function ThreadSidebar({
 								? "Exporting…"
 								: "Export"}
 						</button>
-						<div className="my-1 border-t border-[rgba(139,92,246,0.1)]" />
+						<div className="my-1 border-t border-[rgba(255,255,255,0.08)]" />
 						<button
 							type="button"
 							onClick={() => handleCompact(contextMenu.threadId)}
 							disabled={compactingThreadId === contextMenu.threadId}
-							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#c4b5fd] hover:bg-[#8b5cf6]/15 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
+							className="w-full flex items-center gap-2.5 px-3 py-2 text-xs text-[#d9f0a3] hover:bg-[#c5e86c]/15 transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
 							role="menuitem"
 						>
 							{compactingThreadId === contextMenu.threadId ? (
@@ -465,7 +465,7 @@ export function ThreadSidebar({
 								? "Compacting…"
 								: "Compact"}
 						</button>
-						<div className="my-1 border-t border-[rgba(139,92,246,0.1)]" />
+						<div className="my-1 border-t border-[rgba(255,255,255,0.08)]" />
 						<button
 							type="button"
 							onClick={() => handleDelete(contextMenu.threadId)}
@@ -481,15 +481,15 @@ export function ThreadSidebar({
 			{confirmDeleteId &&
 				createPortal(
 					<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60">
-						<div className="w-72 rounded-lg bg-[#1a1533] border border-[rgba(139,92,246,0.2)] shadow-xl shadow-black/40 p-4">
-							<p className="text-sm text-[#c4b5fd] mb-4">
+						<div className="w-72 rounded-lg bg-[#1c1d19] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
+							<p className="text-sm text-[#d9f0a3] mb-4">
 								Are you sure you want to delete this thread?
 							</p>
 							<div className="flex justify-end gap-2">
 								<button
 									type="button"
 									onClick={() => setConfirmDeleteId(null)}
-									className="px-3 py-1.5 text-xs text-[#94a3b8] hover:text-[#c4b5fd] rounded-lg hover:bg-[#241e3d] transition-colors cursor-pointer"
+									className="px-3 py-1.5 text-xs text-[#a5a499] hover:text-[#d9f0a3] rounded-lg hover:bg-[#272823] transition-colors cursor-pointer"
 								>
 									Cancel
 								</button>

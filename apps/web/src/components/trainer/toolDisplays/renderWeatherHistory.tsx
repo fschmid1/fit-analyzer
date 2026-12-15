@@ -44,52 +44,52 @@ export function renderWeatherHistory(display: unknown): ReactNode | null {
 				<span className="text-lg">
 					{weatherIcon(d.precip, d.windMax, d.tempMax)}
 				</span>
-				<span className="text-[11px] font-medium text-[#c4b5fd]">
+				<span className="text-[11px] font-medium text-[#d9f0a3]">
 					{d.isForecast ? "Forecast" : "Weather"} · {d.date}
 				</span>
 			</div>
 			<div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
 				<div>
-					<span className="text-[#7c6fa0]">High </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">High </span>
+					<span className="text-[#d9f0a3]">
 						{d.tempMax != null ? `${d.tempMax}\u00B0C` : "—"}
 					</span>
 				</div>
 				<div>
-					<span className="text-[#7c6fa0]">Low </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">Low </span>
+					<span className="text-[#d9f0a3]">
 						{d.tempMin != null ? `${d.tempMin}\u00B0C` : "—"}
 					</span>
 				</div>
 				<div>
-					<span className="text-[#7c6fa0]">Feels </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">Feels </span>
+					<span className="text-[#d9f0a3]">
 						{d.feelsLikeMax != null ? `${d.feelsLikeMax}\u00B0C` : "—"}
 					</span>
 				</div>
 				<div>
-					<span className="text-[#7c6fa0]">Dew </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">Dew </span>
+					<span className="text-[#d9f0a3]">
 						{d.dewPoint != null ? `${d.dewPoint}\u00B0C` : "—"}
 					</span>
 				</div>
 				<div>
-					<span className="text-[#7c6fa0]">Humidity </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">Humidity </span>
+					<span className="text-[#d9f0a3]">
 						{d.humidityMax != null
 							? `${d.humidityMin ?? "?"}\u2013${d.humidityMax}%`
 							: "—"}
 					</span>
 				</div>
 				<div>
-					<span className="text-[#7c6fa0]">Precip </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">Precip </span>
+					<span className="text-[#d9f0a3]">
 						{d.precip != null ? `${d.precip} mm` : "—"}
 					</span>
 				</div>
 				<div className="col-span-2">
-					<span className="text-[#7c6fa0]">Wind </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">Wind </span>
+					<span className="text-[#d9f0a3]">
 						{d.windMax != null
 							? `${d.windMax} km/h ${windDirection(d.windDir)}`
 							: "—"}

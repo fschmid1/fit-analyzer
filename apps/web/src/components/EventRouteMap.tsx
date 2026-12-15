@@ -161,13 +161,13 @@ export function EventRouteMap({ coordinates }: EventRouteMapProps) {
 				<DirectionIndicators coords={coords} />
 			</MapContainer>
 			<div className="absolute bottom-2 left-2 z-[1000] flex gap-3">
-				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-black/50 text-[#f1f5f9] backdrop-blur-sm border border-white/10">
+				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-black/50 text-[#f1f0ea] backdrop-blur-sm border border-white/10">
 					{formatDistance(stats.distanceM)}
 				</span>
-				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-black/50 text-[#f1f5f9] backdrop-blur-sm border border-white/10">
+				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-black/50 text-[#f1f0ea] backdrop-blur-sm border border-white/10">
 					{formatElevation(stats.gainM)} D+
 				</span>
-				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-black/50 text-[#f1f5f9] backdrop-blur-sm border border-white/10">
+				<span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium bg-black/50 text-[#f1f0ea] backdrop-blur-sm border border-white/10">
 					{formatElevation(stats.minEle)}–{formatElevation(stats.maxEle)}
 				</span>
 			</div>

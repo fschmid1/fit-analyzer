@@ -47,45 +47,45 @@ export function renderActivityLookup(display: unknown): ReactNode | null {
 
 	return (
 		<div className="space-y-2">
-			<div className="text-[10px] text-[#7c6fa0]">Activity · {d.date}</div>
+			<div className="text-[10px] text-[#8f8e83]">Activity · {d.date}</div>
 			<div className="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[11px]">
 				{s.totalTimerTime > 0 && (
 					<div>
-						<span className="text-[#7c6fa0]">Duration </span>
-						<span className="text-[#c4b5fd]">
+						<span className="text-[#8f8e83]">Duration </span>
+						<span className="text-[#d9f0a3]">
 							{formatDuration(s.totalTimerTime)}
 						</span>
 					</div>
 				)}
 				{s.totalDistanceKm != null && (
 					<div>
-						<span className="text-[#7c6fa0]">Distance </span>
-						<span className="text-[#c4b5fd]">{s.totalDistanceKm} km</span>
+						<span className="text-[#8f8e83]">Distance </span>
+						<span className="text-[#d9f0a3]">{s.totalDistanceKm} km</span>
 					</div>
 				)}
 				{s.avgPower != null && (
 					<div>
-						<span className="text-[#7c6fa0]">Avg Power </span>
-						<span className="text-[#c4b5fd]">{s.avgPower}W</span>
+						<span className="text-[#8f8e83]">Avg Power </span>
+						<span className="text-[#d9f0a3]">{s.avgPower}W</span>
 					</div>
 				)}
 				{s.normalizedPower != null && (
 					<div>
-						<span className="text-[#7c6fa0]">NP </span>
-						<span className="text-[#c4b5fd]">{s.normalizedPower}W</span>
+						<span className="text-[#8f8e83]">NP </span>
+						<span className="text-[#d9f0a3]">{s.normalizedPower}W</span>
 					</div>
 				)}
 				{s.avgHeartRate != null && (
 					<div>
-						<span className="text-[#7c6fa0]">Avg HR </span>
-						<span className="text-[#c4b5fd]">{s.avgHeartRate} bpm</span>
+						<span className="text-[#8f8e83]">Avg HR </span>
+						<span className="text-[#d9f0a3]">{s.avgHeartRate} bpm</span>
 					</div>
 				)}
 			</div>
 			{p && (
 				<div className="text-[11px]">
-					<span className="text-[#7c6fa0]">Peak: </span>
-					<span className="text-[#c4b5fd]">
+					<span className="text-[#8f8e83]">Peak: </span>
+					<span className="text-[#d9f0a3]">
 						{[
 							p.peak5s != null && `5s=${p.peak5s}W`,
 							p.peak1min != null && `1m=${p.peak1min}W`,
@@ -100,11 +100,11 @@ export function renderActivityLookup(display: unknown): ReactNode | null {
 			)}
 			{Array.isArray(d.intervals) && d.intervals.length > 0 && (
 				<div className="text-[11px]">
-					<span className="text-[#7c6fa0]">
+					<span className="text-[#8f8e83]">
 						{d.intervals.length} interval{d.intervals.length !== 1 ? "s" : ""}
 					</span>
 					{d.intervals.length <= 5 && (
-						<span className="text-[#c4b5fd]">
+						<span className="text-[#d9f0a3]">
 							{" "}
 							·{" "}
 							{d.intervals

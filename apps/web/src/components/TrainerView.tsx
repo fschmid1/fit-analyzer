@@ -458,9 +458,9 @@ export function TrainerView({
 			return (
 				<div className="flex-1 flex items-center justify-center">
 					<span className="flex gap-1.5">
-						<span className="w-2 h-2 rounded-full bg-[#8b5cf6] animate-bounce [animation-delay:0ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#8b5cf6] animate-bounce [animation-delay:150ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#8b5cf6] animate-bounce [animation-delay:300ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#c5e86c] animate-bounce [animation-delay:0ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#c5e86c] animate-bounce [animation-delay:150ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#c5e86c] animate-bounce [animation-delay:300ms]" />
 					</span>
 				</div>
 			);
@@ -495,9 +495,9 @@ export function TrainerView({
 			return (
 				<div className="flex-1 flex items-center justify-center">
 					<span className="flex gap-1.5">
-						<span className="w-2 h-2 rounded-full bg-[#8b5cf6] animate-bounce [animation-delay:0ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#8b5cf6] animate-bounce [animation-delay:150ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#8b5cf6] animate-bounce [animation-delay:300ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#c5e86c] animate-bounce [animation-delay:0ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#c5e86c] animate-bounce [animation-delay:150ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#c5e86c] animate-bounce [animation-delay:300ms]" />
 					</span>
 				</div>
 			);

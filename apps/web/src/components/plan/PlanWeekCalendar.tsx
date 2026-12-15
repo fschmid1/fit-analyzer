@@ -35,8 +35,8 @@ const SPORT_META: Record<
 	PlannedSport,
 	{ label: string; icon: LucideIcon; color: string }
 > = {
-	Ride: { label: "Ride", icon: Bike, color: "#a78bfa" },
-	VirtualRide: { label: "Virtual ride", icon: Bike, color: "#a78bfa" },
+	Ride: { label: "Ride", icon: Bike, color: "#d5ef95" },
+	VirtualRide: { label: "Virtual ride", icon: Bike, color: "#d5ef95" },
 	WeightTraining: { label: "Strength", icon: Dumbbell, color: "#f59e0b" },
 	Run: { label: "Run", icon: Footprints, color: "#22c55e" },
 	Swim: { label: "Swim", icon: Waves, color: "#38bdf8" },
@@ -45,7 +45,7 @@ const SPORT_META: Record<
 	Walk: { label: "Walk", icon: Footprints, color: "#22c55e" },
 	Hike: { label: "Hike", icon: Footprints, color: "#22c55e" },
 	Crossfit: { label: "CrossFit", icon: Dumbbell, color: "#f59e0b" },
-	Workout: { label: "Workout", icon: Dumbbell, color: "#a78bfa" },
+	Workout: { label: "Workout", icon: Dumbbell, color: "#d5ef95" },
 };
 
 const STEP_KIND_META: Record<
@@ -53,10 +53,10 @@ const STEP_KIND_META: Record<
 	{ label: string; color: string }
 > = {
 	warmup: { label: "Warm-up", color: "#38bdf8" },
-	interval: { label: "Interval", color: "#a855f7" },
+	interval: { label: "Interval", color: "#b6e34a" },
 	recovery: { label: "Recovery", color: "#22c55e" },
 	cooldown: { label: "Cool-down", color: "#60a5fa" },
-	free: { label: "Free", color: "#64748b" },
+	free: { label: "Free", color: "#77766c" },
 };
 
 interface BarSegment {
@@ -98,7 +98,7 @@ function IntensityBar({ steps }: { steps: WorkoutStepItem[] }) {
 	if (segments.length === 0) return null;
 	return (
 		<div
-			className="flex h-2 w-full overflow-hidden rounded-full bg-[#0f0b1a]"
+			className="flex h-2 w-full overflow-hidden rounded-full bg-[#121311]"
 			aria-hidden="true"
 		>
 			{segments.map((segment) => (
@@ -128,16 +128,16 @@ function StepRow({ step }: { step: WorkoutStep }) {
 			/>
 			<div className="min-w-0 flex-1">
 				<div className="flex flex-wrap items-baseline gap-x-1.5">
-					<span className="font-mono font-medium text-[#e2d9f3]">
+					<span className="font-mono font-medium text-[#e9e7dc]">
 						{step.durationMinutes} min
 					</span>
-					{target && <span className="text-[#c4b5fd]">{target}</span>}
+					{target && <span className="text-[#d9f0a3]">{target}</span>}
 					{step.kind !== "interval" && (
-						<span className="text-[#7c6fa0]">{meta.label}</span>
+						<span className="text-[#8f8e83]">{meta.label}</span>
 					)}
 				</div>
 				{step.note && (
-					<p className="mt-0.5 leading-relaxed text-[#94a3b8]">{step.note}</p>
+					<p className="mt-0.5 leading-relaxed text-[#a5a499]">{step.note}</p>
 				)}
 			</div>
 		</div>
@@ -184,9 +184,9 @@ function StepList({ items }: { items: WorkoutStepItem[] }) {
 					return (
 						<div
 							key={key}
-							className="rounded-lg border border-[rgba(139,92,246,0.1)] bg-[#0f0b1a]/60 p-2"
+							className="rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#121311]/60 p-2"
 						>
-							<div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#c4b5fd]">
+							<div className="mb-1.5 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#d9f0a3]">
 								<Repeat className="h-3 w-3" />
 								{item.repeat} ×
 							</div>
@@ -215,7 +215,7 @@ function WorkoutCard({ workout }: { workout: PlanWorkout }) {
 
 	return (
 		<article
-			className="overflow-hidden rounded-xl border border-[rgba(139,92,246,0.12)] bg-[#1a1533]/80 transition-colors hover:border-[rgba(139,92,246,0.28)]"
+			className="overflow-hidden rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#1c1d19]/80 transition-colors hover:border-[rgba(255,255,255,0.15)]"
 			style={{ borderLeftColor: sport.color, borderLeftWidth: 2 }}
 		>
 			<button
@@ -233,10 +233,10 @@ function WorkoutCard({ workout }: { workout: PlanWorkout }) {
 					>
 						<SportIcon className="h-3 w-3" style={{ color: sport.color }} />
 					</span>
-					<span className="font-mono text-[11px] text-[#c4b5fd]">
+					<span className="font-mono text-[11px] text-[#d9f0a3]">
 						{workout.startTime}
 					</span>
-					<span className="text-[11px] text-[#94a3b8]">
+					<span className="text-[11px] text-[#a5a499]">
 						· {workout.durationMinutes}m
 					</span>
 					<span className="ml-auto flex shrink-0 items-center gap-1.5">
@@ -247,17 +247,17 @@ function WorkoutCard({ workout }: { workout: PlanWorkout }) {
 						)}
 						{hasDetails && (
 							<ChevronDown
-								className={`h-3.5 w-3.5 text-[#7c6fa0] transition-transform duration-200 ${
+								className={`h-3.5 w-3.5 text-[#8f8e83] transition-transform duration-200 ${
 									expanded ? "rotate-180" : ""
 								}`}
 							/>
 						)}
 					</span>
 				</div>
-				<p className="mt-1.5 text-sm font-semibold leading-snug text-[#f1f5f9]">
+				<p className="mt-1.5 text-sm font-semibold leading-snug text-[#f1f0ea]">
 					{workout.focus}
 				</p>
-				<div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-[#94a3b8]">
+				<div className="mt-1 flex flex-wrap items-center gap-x-1.5 text-[11px] text-[#a5a499]">
 					<span style={{ color: sport.color }}>{sport.label}</span>
 					{structureMinutes > 0 && (
 						<span>· {structureMinutes} min structured</span>
@@ -270,9 +270,9 @@ function WorkoutCard({ workout }: { workout: PlanWorkout }) {
 				)}
 			</button>
 			{expanded && (
-				<div className="space-y-2 border-t border-[rgba(139,92,246,0.1)] bg-[#0f0b1a]/40 p-2.5">
+				<div className="space-y-2 border-t border-[rgba(255,255,255,0.08)] bg-[#121311]/40 p-2.5">
 					{workout.description && (
-						<p className="whitespace-pre-line text-[11px] leading-relaxed text-[#94a3b8]">
+						<p className="whitespace-pre-line text-[11px] leading-relaxed text-[#a5a499]">
 							{workout.description}
 						</p>
 					)}
@@ -308,26 +308,26 @@ export function PlanWeekCalendar({
 		today != null && today >= week.start && today <= week.end;
 
 	return (
-		<section className="overflow-hidden rounded-2xl border border-[rgba(139,92,246,0.15)] bg-[#160f2b]/80">
-			<header className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(139,92,246,0.12)] bg-[#1a1533]/50 px-4 py-3 sm:px-5">
+		<section className="overflow-hidden rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80">
+			<header className="flex flex-wrap items-center justify-between gap-2 border-b border-[rgba(255,255,255,0.09)] bg-[#1c1d19]/50 px-4 py-3 sm:px-5">
 				<div className="flex flex-wrap items-center gap-2">
-					<h3 className="text-sm font-semibold text-[#f1f5f9]">
+					<h3 className="text-sm font-semibold text-[#f1f0ea]">
 						{formatDay(week.start, { month: "short", day: "numeric" })} –{" "}
 						{formatDay(week.end, { month: "short", day: "numeric" })}
 					</h3>
 					{isCurrentWeek && (
-						<span className="rounded-full border border-[#8b5cf6]/30 bg-[#8b5cf6]/15 px-2 py-0.5 text-[10px] font-medium text-[#c4b5fd]">
+						<span className="rounded-full border border-[#c5e86c]/30 bg-[#c5e86c]/15 px-2 py-0.5 text-[10px] font-medium text-[#d9f0a3]">
 							This week
 						</span>
 					)}
 				</div>
-				<div className="flex flex-wrap items-center gap-3 text-xs text-[#94a3b8]">
+				<div className="flex flex-wrap items-center gap-3 text-xs text-[#a5a499]">
 					<span>
 						{week.workouts.length}{" "}
 						{week.workouts.length === 1 ? "session" : "sessions"}
 					</span>
 					<span>{formatMinutes(weekMinutes)}</span>
-					<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#7c6fa0]">
+					<span className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8f8e83]">
 						{week.key}
 					</span>
 				</div>
@@ -340,21 +340,21 @@ export function PlanWeekCalendar({
 					return (
 						<div
 							key={day.date}
-							className={`flex flex-col gap-2 border-b border-[rgba(139,92,246,0.08)] p-2.5 lg:min-h-[10.5rem] lg:border-b-0 lg:border-r lg:last:border-r-0 ${
-								isToday ? "bg-[#8b5cf6]/[0.07]" : ""
+							className={`flex flex-col gap-2 border-b border-[rgba(255,255,255,0.06)] p-2.5 lg:min-h-[10.5rem] lg:border-b-0 lg:border-r lg:last:border-r-0 ${
+								isToday ? "bg-[#c5e86c]/[0.07]" : ""
 							} ${hasWorkouts ? "" : "hidden lg:flex"}`}
 						>
 							<header className="flex items-center justify-between gap-1">
 								<span
 									className={`text-[10px] font-semibold uppercase tracking-wider ${
-										isToday ? "text-[#c4b5fd]" : "text-[#7c6fa0]"
+										isToday ? "text-[#d9f0a3]" : "text-[#8f8e83]"
 									}`}
 								>
 									{formatDay(day.date, { weekday: "short" })}
 								</span>
 								<span
 									className={`text-xs font-semibold ${
-										isToday ? "text-[#f1f5f9]" : "text-[#94a3b8]"
+										isToday ? "text-[#f1f0ea]" : "text-[#a5a499]"
 									}`}
 								>
 									{dayNumber === 1
@@ -367,7 +367,7 @@ export function PlanWeekCalendar({
 									<WorkoutCard key={workout.id} workout={workout} />
 								))
 							) : (
-								<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[rgba(139,92,246,0.1)] py-3 text-[10px] uppercase tracking-wider text-[#4a4468]">
+								<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[rgba(255,255,255,0.08)] py-3 text-[10px] uppercase tracking-wider text-[#48483f]">
 									Rest
 								</div>
 							)}

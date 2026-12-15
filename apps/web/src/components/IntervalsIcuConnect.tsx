@@ -41,7 +41,7 @@ function backfillRangeLabel(days: number | null): string {
 }
 
 const INPUT_CLASS =
-	"px-3 py-2 text-xs bg-[#0f0b1a] border border-[rgba(139,92,246,0.2)] text-[#f1f5f9] rounded-xl focus:outline-none focus:border-[rgba(139,92,246,0.5)]";
+	"px-3 py-2 text-xs bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]";
 
 /**
  * IntervalsIcu connection card. v1 uses a personal API key; OAuth is a later,
@@ -231,7 +231,7 @@ export function IntervalsIcuConnect({
 
 			{!loading && !status?.connected && (
 				<>
-					<p className="text-xs text-[#94a3b8]">
+					<p className="text-xs text-[#a5a499]">
 						Connect with a personal API key so the coach can plan workouts on
 						your intervals.icu calendar. Create one under Settings → API on
 						intervals.icu (username <code>API_KEY</code>, the key is the
@@ -242,7 +242,7 @@ export function IntervalsIcuConnect({
 					<div className="flex flex-col gap-1.5">
 						<label
 							htmlFor="intervals-connect-history"
-							className="text-xs font-medium text-[#f1f5f9]"
+							className="text-xs font-medium text-[#f1f0ea]"
 						>
 							Import history
 						</label>
@@ -259,14 +259,14 @@ export function IntervalsIcuConnect({
 								</option>
 							))}
 						</select>
-						<p className="text-[11px] text-[#7c6fa0]">
+						<p className="text-[11px] text-[#8f8e83]">
 							Runs in the background; activities already imported are skipped.
 						</p>
 					</div>
 					<div className="flex flex-col gap-1.5">
 						<label
 							htmlFor="intervals-api-key"
-							className="text-xs font-medium text-[#f1f5f9]"
+							className="text-xs font-medium text-[#f1f0ea]"
 						>
 							Personal API key
 						</label>
@@ -307,7 +307,7 @@ export function IntervalsIcuConnect({
 					)}
 
 					{backfillProgress && backfillProgress.status !== "idle" && (
-						<div className="flex items-start gap-2 text-xs text-[#94a3b8]">
+						<div className="flex items-start gap-2 text-xs text-[#a5a499]">
 							{backfillProgress.status === "running" ? (
 								<Loader2 className="w-3.5 h-3.5 mt-0.5 animate-spin text-[#0ea5e9]" />
 							) : backfillProgress.status === "done" ? (
@@ -331,7 +331,7 @@ export function IntervalsIcuConnect({
 					)}
 
 					{status.lastSyncAt && (
-						<p className="text-[11px] text-[#7c6fa0]">
+						<p className="text-[11px] text-[#8f8e83]">
 							Last activity sync: {new Date(status.lastSyncAt).toLocaleString()}
 						</p>
 					)}
@@ -351,14 +351,14 @@ export function IntervalsIcuConnect({
 							{syncing ? "Syncing…" : "Sync now"}
 						</AnimatedButton>
 						{syncResult && (
-							<span className="text-[11px] text-[#94a3b8]">{syncResult}</span>
+							<span className="text-[11px] text-[#a5a499]">{syncResult}</span>
 						)}
 					</div>
 
 					<div className="flex flex-col gap-1.5">
 						<label
 							htmlFor="intervals-import-history"
-							className="text-xs font-medium text-[#f1f5f9]"
+							className="text-xs font-medium text-[#f1f0ea]"
 						>
 							Import older history
 						</label>
@@ -393,16 +393,16 @@ export function IntervalsIcuConnect({
 										: "Import"}
 							</AnimatedButton>
 						</div>
-						<p className="text-[11px] text-[#7c6fa0]">
+						<p className="text-[11px] text-[#8f8e83]">
 							Runs in the background; activities already imported are skipped.
 						</p>
 					</div>
 
-					<div className="pt-1 border-t border-[rgba(139,92,246,0.1)]">
+					<div className="pt-1 border-t border-[rgba(255,255,255,0.08)]">
 						<AnimatedButton
 							onClick={handleDisconnect}
 							disabled={disconnecting}
-							className="flex items-center gap-1.5 text-xs text-[#94a3b8] hover:text-red-400 transition-colors duration-200 cursor-pointer disabled:opacity-50"
+							className="flex items-center gap-1.5 text-xs text-[#a5a499] hover:text-red-400 transition-colors duration-200 cursor-pointer disabled:opacity-50"
 						>
 							{disconnecting ? (
 								<Loader2 className="w-3 h-3 animate-spin" />

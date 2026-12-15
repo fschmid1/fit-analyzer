@@ -14,7 +14,7 @@ import {
 } from "../pages/settings/settingsShared";
 
 const fieldClass =
-	"w-full px-3 py-2 text-sm bg-[#0f0b1a] border border-[rgba(139,92,246,0.2)] rounded-lg text-[#f1f5f9] placeholder-[#4a4468] outline-none focus:border-[#8b5cf6]/40 transition-colors resize-y";
+	"w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors resize-y";
 
 /** The athlete's own standing instructions, appended to every coach prompt. */
 export function CoachInstructionsSettings() {
@@ -67,7 +67,7 @@ export function CoachInstructionsSettings() {
 			)}
 
 			<SettingsCard
-				icon={<Sparkles className="w-5 h-5 text-[#a78bfa]" />}
+				icon={<Sparkles className="w-5 h-5 text-[#d5ef95]" />}
 				title="Coach instructions"
 				subtitle="Your own standing instructions, appended to the coach's prompt."
 				loading={loading}
@@ -75,7 +75,7 @@ export function CoachInstructionsSettings() {
 				<div className="flex flex-col gap-1.5">
 					<label
 						htmlFor="coach-instructions"
-						className="text-xs font-medium text-[#cbd5e1]"
+						className="text-xs font-medium text-[#d4d3c8]"
 					>
 						How should the coach fine-tune its answers?
 					</label>
@@ -89,21 +89,21 @@ export function CoachInstructionsSettings() {
 						className={fieldClass}
 					/>
 					<div className="flex items-start justify-between gap-3">
-						<p className="text-[11px] text-[#64748b]">
+						<p className="text-[11px] text-[#77766c]">
 							Applies to trainer chat, ride analysis and the weekly plan
 							refresh. Verbosity still sets how long replies are.
 						</p>
-						<span className="shrink-0 text-[11px] font-mono text-[#4a4468]">
+						<span className="shrink-0 text-[11px] font-mono text-[#48483f]">
 							{selected.length}/{MAX_COACH_INSTRUCTIONS_LENGTH}
 						</span>
 					</div>
 				</div>
 
-				<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(139,92,246,0.1)]">
+				<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(255,255,255,0.08)]">
 					<AnimatedButton
 						onClick={handleSave}
 						disabled={!isDirty || saving}
-						className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#c4b5fd] bg-[#8b5cf6]/10 hover:bg-[#8b5cf6]/20 border border-[#8b5cf6]/20 hover:border-[#8b5cf6]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+						className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 					>
 						{saving ? (
 							<>

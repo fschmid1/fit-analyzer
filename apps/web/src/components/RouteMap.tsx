@@ -77,22 +77,22 @@ export function RouteMap({ records, selectionRange }: RouteMapProps) {
 	if (!hasGps) return null;
 
 	return (
-		<div className="mx-6 mb-4 rounded-xl border border-[rgba(139,92,246,0.1)] overflow-hidden shrink-0">
+		<div className="mx-6 mb-4 rounded-xl border border-[rgba(255,255,255,0.08)] overflow-hidden shrink-0">
 			<button
 				type="button"
 				onClick={toggle}
-				className="w-full flex items-center justify-between px-4 py-3 bg-[#1a1533] hover:bg-[#241e3d] transition-colors"
+				className="w-full flex items-center justify-between px-4 py-3 bg-[#1c1d19] hover:bg-[#272823] transition-colors"
 			>
 				<div className="flex items-center gap-2">
-					<MapIcon size={16} stroke="#8b5cf6" />
-					<span className="text-sm font-medium text-[#f1f5f9]">Route</span>
-					<span className="text-xs text-[#94a3b8]">
+					<MapIcon size={16} stroke="#c5e86c" />
+					<span className="text-sm font-medium text-[#f1f0ea]">Route</span>
+					<span className="text-xs text-[#a5a499]">
 						{allPoints.length.toLocaleString()} track points
 					</span>
 				</div>
 				<ChevronDown
 					size={18}
-					className={`text-[#94a3b8] transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+					className={`text-[#a5a499] transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
 				/>
 			</button>
 			{expanded && (

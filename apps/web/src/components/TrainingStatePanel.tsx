@@ -97,21 +97,21 @@ function NoteCard({
 
 	if (editing) {
 		return (
-			<li className="rounded-xl border border-[rgba(139,92,246,0.2)] bg-[#1a1533]/60 p-3">
+			<li className="rounded-xl border border-[rgba(255,255,255,0.12)] bg-[#1c1d19]/60 p-3">
 				<textarea
 					value={text}
 					onChange={(e) => setText(e.target.value)}
 					rows={3}
-					className="w-full resize-y rounded-lg border border-[rgba(139,92,246,0.2)] bg-[#0f0b1a] px-3 py-2 text-sm text-[#f1f5f9] outline-none focus:border-[#8b5cf6]/50"
+					className="w-full resize-y rounded-lg border border-[rgba(255,255,255,0.12)] bg-[#121311] px-3 py-2 text-sm text-[#f1f0ea] outline-none focus:border-[#c5e86c]/50"
 				/>
 				<div className="mt-2 flex flex-wrap items-center gap-2">
-					<label className="flex items-center gap-1.5 text-[11px] text-[#94a3b8]">
+					<label className="flex items-center gap-1.5 text-[11px] text-[#a5a499]">
 						Until (optional)
 						<input
 							type="date"
 							value={untilDate}
 							onChange={(e) => setUntilDate(e.target.value)}
-							className="rounded-md border border-[rgba(139,92,246,0.2)] bg-[#0f0b1a] px-2 py-1 text-xs text-[#e2d9f3] outline-none focus:border-[#8b5cf6]/50"
+							className="rounded-md border border-[rgba(255,255,255,0.12)] bg-[#121311] px-2 py-1 text-xs text-[#e9e7dc] outline-none focus:border-[#c5e86c]/50"
 						/>
 					</label>
 					<div className="ml-auto flex items-center gap-1.5">
@@ -119,7 +119,7 @@ function NoteCard({
 							type="button"
 							onClick={() => setEditing(false)}
 							disabled={saving}
-							className="rounded-lg border border-[rgba(139,92,246,0.15)] px-2.5 py-1.5 text-xs text-[#94a3b8] hover:text-[#e2d9f3] cursor-pointer disabled:opacity-50"
+							className="rounded-lg border border-[rgba(255,255,255,0.10)] px-2.5 py-1.5 text-xs text-[#a5a499] hover:text-[#e9e7dc] cursor-pointer disabled:opacity-50"
 						>
 							Cancel
 						</button>
@@ -127,7 +127,7 @@ function NoteCard({
 							type="button"
 							onClick={() => void save()}
 							disabled={saving}
-							className="flex items-center gap-1.5 rounded-lg border border-[#8b5cf6]/30 bg-[#8b5cf6]/20 px-2.5 py-1.5 text-xs font-medium text-[#c4b5fd] hover:bg-[#8b5cf6]/30 cursor-pointer disabled:opacity-50"
+							className="flex items-center gap-1.5 rounded-lg border border-[#c5e86c]/30 bg-[#c5e86c]/20 px-2.5 py-1.5 text-xs font-medium text-[#d9f0a3] hover:bg-[#c5e86c]/30 cursor-pointer disabled:opacity-50"
 						>
 							{saving && <Loader2 className="h-3 w-3 animate-spin" />}
 							Save
@@ -140,9 +140,9 @@ function NoteCard({
 	}
 
 	return (
-		<li className="rounded-xl border border-[rgba(139,92,246,0.12)] bg-[#1a1533]/40 p-3">
+		<li className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#1c1d19]/40 p-3">
 			<div className="flex items-start gap-2">
-				<p className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-[#e2d9f3]">
+				<p className="min-w-0 flex-1 whitespace-pre-wrap text-sm text-[#e9e7dc]">
 					{note.text}
 				</p>
 				<div className="flex shrink-0 items-center gap-1">
@@ -152,7 +152,7 @@ function NoteCard({
 							onClick={startEdit}
 							title="Edit Training note"
 							aria-label="Edit Training note"
-							className="flex h-7 w-7 items-center justify-center rounded-lg text-[#7c6fa0] hover:bg-[#241e3d] hover:text-[#c4b5fd] cursor-pointer"
+							className="flex h-7 w-7 items-center justify-center rounded-lg text-[#8f8e83] hover:bg-[#272823] hover:text-[#d9f0a3] cursor-pointer"
 						>
 							<Pencil className="h-3.5 w-3.5" />
 						</button>
@@ -162,17 +162,17 @@ function NoteCard({
 						onClick={() => void onDelete(note.id)}
 						title="Delete Training note"
 						aria-label="Delete Training note"
-						className="flex h-7 w-7 items-center justify-center rounded-lg text-[#7c6fa0] hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer"
+						className="flex h-7 w-7 items-center justify-center rounded-lg text-[#8f8e83] hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer"
 					>
 						<Trash2 className="h-3.5 w-3.5" />
 					</button>
 				</div>
 			</div>
-			<div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-[#7c6fa0]">
+			<div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] text-[#8f8e83]">
 				<span>Written {formatDay(note.writtenDate)}</span>
 				{note.untilDate && <span>· until {formatDay(note.untilDate)}</span>}
 				{note.author === "athlete" && (
-					<span className="rounded-full border border-[#8b5cf6]/30 bg-[#8b5cf6]/15 px-2 py-0.5 text-[10px] font-medium text-[#c4b5fd]">
+					<span className="rounded-full border border-[#c5e86c]/30 bg-[#c5e86c]/15 px-2 py-0.5 text-[10px] font-medium text-[#d9f0a3]">
 						You
 					</span>
 				)}
@@ -183,16 +183,16 @@ function NoteCard({
 
 function RefreshLogEntryCard({ entry }: { entry: PlanRefreshLogEntry }) {
 	return (
-		<li className="rounded-xl border border-[rgba(139,92,246,0.12)] bg-[#1a1533]/40 p-3">
+		<li className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#1c1d19]/40 p-3">
 			<header className="mb-2 flex flex-wrap items-baseline justify-between gap-2">
-				<h4 className="text-sm font-semibold text-[#f1f5f9]">
+				<h4 className="text-sm font-semibold text-[#f1f0ea]">
 					Week {entry.weekKey}
 				</h4>
-				<span className="text-[10px] text-[#7c6fa0]">
+				<span className="text-[10px] text-[#8f8e83]">
 					{entry.weekStart ? `Week of ${formatDay(entry.weekStart)}` : ""}
 				</span>
 			</header>
-			<div className="text-sm leading-relaxed text-[#c4b5fd]">
+			<div className="text-sm leading-relaxed text-[#d9f0a3]">
 				<ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
 					{entry.summary}
 				</ReactMarkdown>
@@ -297,9 +297,9 @@ export function TrainingStatePanel() {
 
 	if (loading) {
 		return (
-			<section className="rounded-2xl border border-[rgba(139,92,246,0.15)] bg-[#160f2b]/80 p-4 sm:p-5">
-				<div className="flex items-center gap-2 text-sm text-[#94a3b8]">
-					<Loader2 className="h-4 w-4 animate-spin text-[#8b5cf6]" />
+			<section className="rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80 p-4 sm:p-5">
+				<div className="flex items-center gap-2 text-sm text-[#a5a499]">
+					<Loader2 className="h-4 w-4 animate-spin text-[#c5e86c]" />
 					Loading Training state…
 				</div>
 			</section>
@@ -315,15 +315,15 @@ export function TrainingStatePanel() {
 				</div>
 			)}
 
-			<div className="rounded-2xl border border-[rgba(139,92,246,0.15)] bg-[#160f2b]/80 p-4 sm:p-5">
-				<h3 className="text-lg font-semibold text-[#f1f5f9]">Training state</h3>
-				<p className="mt-0.5 text-sm text-[#94a3b8]">
+			<div className="rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80 p-4 sm:p-5">
+				<h3 className="text-lg font-semibold text-[#f1f0ea]">Training state</h3>
+				<p className="mt-0.5 text-sm text-[#a5a499]">
 					What the coach carries between conversations. Deleting a chat thread
 					does not delete any of this.
 				</p>
 
-				<div className="mt-4 rounded-xl border border-[rgba(139,92,246,0.12)] bg-[#1a1533]/40 p-3">
-					<p className="mb-2 text-xs font-medium text-[#c4b5fd]">
+				<div className="mt-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#1c1d19]/40 p-3">
+					<p className="mb-2 text-xs font-medium text-[#d9f0a3]">
 						Add a constraint or feedback
 					</p>
 					<div className="flex flex-col gap-2">
@@ -332,7 +332,7 @@ export function TrainingStatePanel() {
 							onChange={(e) => setNewText(e.target.value)}
 							rows={2}
 							placeholder="e.g. No hard intervals on Fridays, or: longer warmups work better"
-							className="w-full resize-y rounded-lg border border-[rgba(139,92,246,0.2)] bg-[#0f0b1a] px-3 py-2 text-sm text-[#f1f5f9] placeholder-[#4a4468] outline-none focus:border-[#8b5cf6]/50"
+							className="w-full resize-y rounded-lg border border-[rgba(255,255,255,0.12)] bg-[#121311] px-3 py-2 text-sm text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/50"
 						/>
 						<div className="flex flex-wrap items-center gap-2">
 							<select
@@ -340,24 +340,24 @@ export function TrainingStatePanel() {
 								onChange={(e) =>
 									setNewType(e.target.value as "constraint" | "feedback")
 								}
-								className="rounded-lg border border-[rgba(139,92,246,0.2)] bg-[#0f0b1a] px-2.5 py-1.5 text-xs text-[#e2d9f3] outline-none focus:border-[#8b5cf6]/50"
+								className="rounded-lg border border-[rgba(255,255,255,0.12)] bg-[#121311] px-2.5 py-1.5 text-xs text-[#e9e7dc] outline-none focus:border-[#c5e86c]/50"
 							>
 								<option value="feedback">Feedback</option>
 								<option value="constraint">Constraint</option>
 							</select>
-							<label className="flex items-center gap-1.5 text-[11px] text-[#94a3b8]">
+							<label className="flex items-center gap-1.5 text-[11px] text-[#a5a499]">
 								Until (optional)
 								<input
 									type="date"
 									value={newUntil}
 									onChange={(e) => setNewUntil(e.target.value)}
-									className="rounded-md border border-[rgba(139,92,246,0.2)] bg-[#0f0b1a] px-2 py-1 text-xs text-[#e2d9f3] outline-none focus:border-[#8b5cf6]/50"
+									className="rounded-md border border-[rgba(255,255,255,0.12)] bg-[#121311] px-2 py-1 text-xs text-[#e9e7dc] outline-none focus:border-[#c5e86c]/50"
 								/>
 							</label>
 							<AnimatedButton
 								onClick={() => void handleAdd()}
 								disabled={adding}
-								className="ml-auto flex items-center gap-1.5 rounded-lg border border-[#8b5cf6]/30 bg-[#8b5cf6]/20 px-3 py-1.5 text-xs font-medium text-[#c4b5fd] transition-colors hover:bg-[#8b5cf6]/30 cursor-pointer disabled:opacity-50"
+								className="ml-auto flex items-center gap-1.5 rounded-lg border border-[#c5e86c]/30 bg-[#c5e86c]/20 px-3 py-1.5 text-xs font-medium text-[#d9f0a3] transition-colors hover:bg-[#c5e86c]/30 cursor-pointer disabled:opacity-50"
 							>
 								{adding ? (
 									<Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -382,16 +382,16 @@ export function TrainingStatePanel() {
 								className={type === "narrative" ? "lg:col-span-2" : ""}
 							>
 								<header className="mb-2 flex items-center gap-2">
-									<Icon className="h-4 w-4 text-[#8b5cf6]" />
+									<Icon className="h-4 w-4 text-[#c5e86c]" />
 									<div>
-										<h4 className="text-sm font-semibold text-[#f1f5f9]">
+										<h4 className="text-sm font-semibold text-[#f1f0ea]">
 											{meta.title}
 										</h4>
-										<p className="text-[11px] text-[#7c6fa0]">{meta.blurb}</p>
+										<p className="text-[11px] text-[#8f8e83]">{meta.blurb}</p>
 									</div>
 								</header>
 								{items.length === 0 ? (
-									<p className="rounded-xl border border-dashed border-[rgba(139,92,246,0.15)] px-3 py-4 text-xs text-[#7c6fa0]">
+									<p className="rounded-xl border border-dashed border-[rgba(255,255,255,0.10)] px-3 py-4 text-xs text-[#8f8e83]">
 										No {meta.title.toLowerCase()} yet.
 									</p>
 								) : (
@@ -412,13 +412,13 @@ export function TrainingStatePanel() {
 				</div>
 			</div>
 
-			<div className="rounded-2xl border border-[rgba(139,92,246,0.15)] bg-[#160f2b]/80 p-4 sm:p-5">
-				<h3 className="text-lg font-semibold text-[#f1f5f9]">Refresh log</h3>
-				<p className="mt-0.5 text-sm text-[#94a3b8]">
+			<div className="rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80 p-4 sm:p-5">
+				<h3 className="text-lg font-semibold text-[#f1f0ea]">Refresh log</h3>
+				<p className="mt-0.5 text-sm text-[#a5a499]">
 					Past Plan refreshes, one entry per Plan week.
 				</p>
 				{entries.length === 0 ? (
-					<p className="mt-3 rounded-xl border border-dashed border-[rgba(139,92,246,0.15)] px-3 py-4 text-xs text-[#7c6fa0]">
+					<p className="mt-3 rounded-xl border border-dashed border-[rgba(255,255,255,0.10)] px-3 py-4 text-xs text-[#8f8e83]">
 						No Plan refreshes yet.
 					</p>
 				) : (

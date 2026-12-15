@@ -65,7 +65,7 @@ export function HealthMonitorCard({
 	return (
 		<animated.div
 			{...pressGesture}
-			className="relative flex items-center gap-4 p-4 bg-[#1a1f2e] border border-[rgba(255,255,255,0.06)] rounded-2xl overflow-hidden"
+			className="relative flex items-center gap-4 p-4 bg-[#1d1e1a] border border-[rgba(255,255,255,0.06)] rounded-2xl overflow-hidden"
 		>
 			{/* Gauge bar on the right — only show if has data */}
 			{hasData && (
@@ -84,7 +84,7 @@ export function HealthMonitorCard({
 						}}
 					/>
 					<div
-						className="absolute w-2.5 h-2.5 -ml-[2px] rounded-full border-2 border-[#1a1f2e] shadow-sm transition-all duration-500"
+						className="absolute w-2.5 h-2.5 -ml-[2px] rounded-full border-2 border-[#1d1e1a] shadow-sm transition-all duration-500"
 						style={{
 							bottom: `${Math.min(95, Math.max(5, gaugePos))}%`,
 							backgroundColor: config.color,
@@ -97,26 +97,26 @@ export function HealthMonitorCard({
 				<div className="flex items-center gap-2 mb-1">
 					<div
 						className="flex items-center justify-center w-7 h-7 rounded-lg shrink-0"
-						style={{ backgroundColor: hasData ? config.iconBg : "#64748b20" }}
+						style={{ backgroundColor: hasData ? config.iconBg : "#77766c20" }}
 					>
 						<Icon
 							className="w-3.5 h-3.5"
-							style={{ color: hasData ? config.color : "#64748b" }}
+							style={{ color: hasData ? config.color : "#77766c" }}
 						/>
 					</div>
-					<p className="text-xs font-medium text-[#94a3b8] uppercase tracking-wider">
+					<p className="text-xs font-medium text-[#a5a499] uppercase tracking-wider">
 						{label}
 					</p>
 				</div>
 				<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
 					<p
-						className={`min-w-0 font-bold text-[#f1f5f9] ${
-							hasData ? "text-3xl" : "text-2xl text-[#64748b]"
+						className={`min-w-0 font-bold text-[#f1f0ea] ${
+							hasData ? "text-3xl" : "text-2xl text-[#77766c]"
 						}`}
 					>
 						{value}
 					</p>
-					{hasData && <p className="text-sm text-[#94a3b8]">{unit}</p>}
+					{hasData && <p className="text-sm text-[#a5a499]">{unit}</p>}
 				</div>
 				{hasData && (
 					<div className="flex items-center gap-1.5 mt-1.5">

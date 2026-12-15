@@ -170,20 +170,20 @@ export function ActivityAnalysis({
 
 	return (
 		<div className="mx-6 mb-6">
-			<div className="relative bg-[#0d0919] border border-[rgba(139,92,246,0.15)] rounded-2xl overflow-hidden">
+			<div className="relative bg-[#0e0f0c] border border-[rgba(255,255,255,0.10)] rounded-2xl overflow-hidden">
 				<button
 					type="button"
-					className="flex items-center justify-between px-4 py-3 w-full bg-[#1a1533]/50 border-b border-[rgba(139,92,246,0.1)] cursor-pointer"
+					className="flex items-center justify-between px-4 py-3 w-full bg-[#1c1d19]/50 border-b border-[rgba(255,255,255,0.08)] cursor-pointer"
 					onClick={() => setExpanded((prev) => !prev)}
 				>
 					<div className="flex items-center gap-2">
-						<p className="text-xs font-medium text-[#94a3b8] uppercase tracking-wider">
+						<p className="text-xs font-medium text-[#a5a499] uppercase tracking-wider">
 							Analysis
 						</p>
 						{isBusy && (
 							<span className="relative flex h-2 w-2">
-								<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#8b5cf6] opacity-75" />
-								<span className="relative inline-flex rounded-full h-2 w-2 bg-[#8b5cf6]" />
+								<span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#c5e86c] opacity-75" />
+								<span className="relative inline-flex rounded-full h-2 w-2 bg-[#c5e86c]" />
 							</span>
 						)}
 					</div>
@@ -196,7 +196,7 @@ export function ActivityAnalysis({
 									onSendToTrainer(analysis ?? "", toolCalls);
 								}}
 								disabled={isBusy || isSendingToTrainer || !analysis}
-								className="flex items-center gap-1.5 px-3 py-1.5 mr-1 text-xs font-medium rounded-lg transition-[background-color,border-color,color] duration-200 cursor-pointer bg-[#8b5cf6]/10 text-[#8b5cf6] hover:bg-[#8b5cf6]/20 border border-[#8b5cf6]/20 hover:border-[#8b5cf6]/40 disabled:opacity-50 disabled:cursor-not-allowed"
+								className="flex items-center gap-1.5 px-3 py-1.5 mr-1 text-xs font-medium rounded-lg transition-[background-color,border-color,color] duration-200 cursor-pointer bg-[#c5e86c]/10 text-[#c5e86c] hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 disabled:opacity-50 disabled:cursor-not-allowed"
 								title="Send analysis to trainer"
 								aria-label="Send analysis to trainer"
 							>
@@ -211,7 +211,7 @@ export function ActivityAnalysis({
 								watch(true);
 							}}
 							disabled={isBusy}
-							className="p-2 rounded-lg transition-colors text-[#8b5cf6] hover:bg-[#8b5cf6]/10 disabled:opacity-50 disabled:cursor-not-allowed"
+							className="p-2 rounded-lg transition-colors text-[#c5e86c] hover:bg-[#c5e86c]/10 disabled:opacity-50 disabled:cursor-not-allowed"
 							title="Regenerate analysis"
 							aria-label="Regenerate analysis"
 						>
@@ -225,7 +225,7 @@ export function ActivityAnalysis({
 								e.stopPropagation();
 								setExpanded((prev) => !prev);
 							}}
-							className="p-2 rounded-lg transition-colors text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-[#8b5cf6]/10"
+							className="p-2 rounded-lg transition-colors text-[#a5a499] hover:text-[#f1f0ea] hover:bg-[#c5e86c]/10"
 							aria-label={expanded ? "Collapse analysis" : "Expand analysis"}
 						>
 							{expanded ? (
@@ -240,7 +240,7 @@ export function ActivityAnalysis({
 				{expanded && (
 					<div className="p-4">
 						{isBusy && !streamingText && (
-							<div className="flex items-center gap-2 text-sm text-[#94a3b8]">
+							<div className="flex items-center gap-2 text-sm text-[#a5a499]">
 								<span>Analyzing your ride</span>
 								<DotsLoader />
 							</div>
@@ -275,7 +275,7 @@ export function ActivityAnalysis({
 
 						{displayText && (
 							<div
-								className={`text-sm leading-relaxed text-[#c4b5fd] ${isBusy ? "animate-pulse" : ""}`}
+								className={`text-sm leading-relaxed text-[#d9f0a3] ${isBusy ? "animate-pulse" : ""}`}
 							>
 								<ReactMarkdown
 									remarkPlugins={[remarkGfm]}

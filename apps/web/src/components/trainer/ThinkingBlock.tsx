@@ -12,7 +12,7 @@ export function ThinkingBlock({
 			<button
 				type="button"
 				onClick={() => setOpen((o) => !o)}
-				className="inline-flex items-center gap-1.5 text-[11px] text-[#7c6fa0]/70 hover:text-[#a78bfa]/90 transition-colors cursor-pointer"
+				className="inline-flex items-center gap-1.5 text-[11px] text-[#8f8e83]/70 hover:text-[#d5ef95]/90 transition-colors cursor-pointer"
 			>
 				<Brain className="w-3 h-3 shrink-0" />
 				{isStreaming ? (

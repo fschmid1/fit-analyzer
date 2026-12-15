@@ -103,7 +103,7 @@ function Section({
 	return (
 		<section className="flex flex-col gap-3">
 			<div className="flex min-h-6 flex-wrap items-center justify-between gap-2">
-				<h3 className="text-xs font-semibold uppercase tracking-wider text-[#94a3b8]">
+				<h3 className="text-xs font-semibold uppercase tracking-wider text-[#a5a499]">
 					{label}
 				</h3>
 				{meta ? (
@@ -125,7 +125,7 @@ function MetricGroup({
 	return (
 		<div className="flex flex-col gap-2">
 			{label ? (
-				<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">
+				<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#77766c]">
 					{label}
 				</h4>
 			) : null}
@@ -225,15 +225,15 @@ export function StatsPage() {
 				<header className="flex flex-col gap-4">
 					<div className="flex flex-wrap items-start justify-between gap-4">
 						<div className="min-w-0">
-							<h2 className="text-2xl font-bold text-[#f1f5f9]">Stats</h2>
-							<p className="mt-1 max-w-2xl text-sm text-[#94a3b8]">
+							<h2 className="text-2xl font-bold text-[#f1f0ea]">Stats</h2>
+							<p className="mt-1 max-w-2xl text-sm text-[#a5a499]">
 								Training volume, power and recovery for the selected period.
 							</p>
 						</div>
 					</div>
 
 					{/* Date range — always visible, independent of the data below. */}
-					<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 p-2">
+					<div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 p-2">
 						<div className="flex flex-wrap gap-1">
 							{presets.map((p) => (
 								<AnimatedButton
@@ -241,8 +241,8 @@ export function StatsPage() {
 									onClick={() => setPreset(p.key)}
 									className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors duration-200 cursor-pointer ${
 										preset === p.key
-											? "bg-[#8b5cf6]/20 text-[#c4b5fd]"
-											: "text-[#94a3b8] hover:bg-[#241e3d] hover:text-[#f1f5f9]"
+											? "bg-[#c5e86c]/20 text-[#d9f0a3]"
+											: "text-[#a5a499] hover:bg-[#272823] hover:text-[#f1f0ea]"
 									}`}
 								>
 									{p.label}
@@ -253,40 +253,40 @@ export function StatsPage() {
 						{preset === "custom" ? (
 							<div className="flex flex-wrap items-end gap-2 px-1">
 								<label className="flex flex-col gap-1">
-									<span className="text-[10px] font-medium uppercase tracking-wider text-[#94a3b8]">
+									<span className="text-[10px] font-medium uppercase tracking-wider text-[#a5a499]">
 										From
 									</span>
 									<input
 										type="date"
 										value={startDate}
 										onChange={(e) => setStartDate(e.target.value)}
-										className="rounded-lg border border-[rgba(139,92,246,0.15)] bg-[#0f0b1a] px-2.5 py-1.5 text-xs text-[#f1f5f9] focus:border-[#8b5cf6]/50 focus:outline-none"
+										className="rounded-lg border border-[rgba(255,255,255,0.10)] bg-[#121311] px-2.5 py-1.5 text-xs text-[#f1f0ea] focus:border-[#c5e86c]/50 focus:outline-none"
 									/>
 								</label>
 								<label className="flex flex-col gap-1">
-									<span className="text-[10px] font-medium uppercase tracking-wider text-[#94a3b8]">
+									<span className="text-[10px] font-medium uppercase tracking-wider text-[#a5a499]">
 										To
 									</span>
 									<input
 										type="date"
 										value={endDate}
 										onChange={(e) => setEndDate(e.target.value)}
-										className="rounded-lg border border-[rgba(139,92,246,0.15)] bg-[#0f0b1a] px-2.5 py-1.5 text-xs text-[#f1f5f9] focus:border-[#8b5cf6]/50 focus:outline-none"
+										className="rounded-lg border border-[rgba(255,255,255,0.10)] bg-[#121311] px-2.5 py-1.5 text-xs text-[#f1f0ea] focus:border-[#c5e86c]/50 focus:outline-none"
 									/>
 								</label>
 								<AnimatedButton
 									onClick={handleCustomApply}
 									disabled={!startDate || !endDate}
-									className="rounded-lg border border-[#8b5cf6]/30 bg-[#8b5cf6]/20 px-3 py-1.5 text-xs font-medium text-[#c4b5fd] transition-colors duration-200 hover:bg-[#8b5cf6]/30 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
+									className="rounded-lg border border-[#c5e86c]/30 bg-[#c5e86c]/20 px-3 py-1.5 text-xs font-medium text-[#d9f0a3] transition-colors duration-200 hover:bg-[#c5e86c]/30 cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
 								>
 									Apply
 								</AnimatedButton>
 							</div>
 						) : (
-							<div className="flex items-center gap-2 px-2 text-xs text-[#64748b]">
+							<div className="flex items-center gap-2 px-2 text-xs text-[#77766c]">
 								{loading && data ? (
 									<>
-										<Loader2 className="h-3.5 w-3.5 animate-spin text-[#8b5cf6]" />
+										<Loader2 className="h-3.5 w-3.5 animate-spin text-[#c5e86c]" />
 										Updating…
 									</>
 								) : (
@@ -303,7 +303,7 @@ export function StatsPage() {
 						<p className="flex-1 text-sm font-medium">{error}</p>
 						<AnimatedButton
 							onClick={() => load(startDate, endDate)}
-							className="cursor-pointer text-xs font-medium text-[#94a3b8] hover:text-[#f1f5f9]"
+							className="cursor-pointer text-xs font-medium text-[#a5a499] hover:text-[#f1f0ea]"
 						>
 							Retry
 						</AnimatedButton>
@@ -311,14 +311,14 @@ export function StatsPage() {
 				)}
 
 				{loading && !data && (
-					<div className="flex items-center gap-3 py-16 text-[#94a3b8]">
+					<div className="flex items-center gap-3 py-16 text-[#a5a499]">
 						<Loader2 className="h-5 w-5 animate-spin" />
 						<span className="text-sm">Loading stats…</span>
 					</div>
 				)}
 
 				{!loading && !error && data && !hasActivities && !hasHealth && (
-					<div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[rgba(139,92,246,0.15)] bg-[#160f2b]/50 py-16 text-[#94a3b8]">
+					<div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[rgba(255,255,255,0.10)] bg-[#181915]/50 py-16 text-[#a5a499]">
 						<BarChart3 className="h-12 w-12 opacity-30" />
 						<p className="text-sm">No data for this period.</p>
 					</div>
@@ -328,7 +328,7 @@ export function StatsPage() {
 					<Section
 						label="Activities"
 						meta={
-							<span className="text-xs text-[#64748b]">
+							<span className="text-xs text-[#77766c]">
 								{activityStats.count} ride
 								{activityStats.count !== 1 ? "s" : ""}
 							</span>
@@ -341,14 +341,14 @@ export function StatsPage() {
 									label="Rides"
 									value={activityStats.count}
 									unit={activityStats.count !== 1 ? "rides" : "ride"}
-									color="#8b5cf6"
+									color="#c5e86c"
 								/>
 								<MetricCard
 									icon={Clock}
 									label="Total Duration"
 									value={activityStats.totalDurationFormatted}
 									unit=""
-									color="#a78bfa"
+									color="#d5ef95"
 								/>
 								<MetricCard
 									icon={Route}
@@ -381,14 +381,14 @@ export function StatsPage() {
 											? `Max: ${activityStats.maxPower} W`
 											: undefined
 									}
-									color="#8b5cf6"
+									color="#c5e86c"
 								/>
 								<MetricCard
 									icon={Zap}
 									label="Normalized Power"
 									value={activityStats.normalizedPower ?? "N/A"}
 									unit={activityStats.normalizedPower != null ? "W" : ""}
-									color="#a855f7"
+									color="#b6e34a"
 								/>
 								<MetricCard
 									icon={TrendingUp}
@@ -473,7 +473,7 @@ export function StatsPage() {
 						label="Health"
 						meta={
 							data.sourceUsed && (
-								<div className="flex items-center gap-1.5 rounded-md border border-[rgba(139,92,246,0.15)] bg-[#0f0b1a] px-2 py-1 text-[#94a3b8]">
+								<div className="flex items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[#121311] px-2 py-1 text-[#a5a499]">
 									{data.sourceUsed === "health_auto_export" ? (
 										<>
 											<Smartphone className="h-3 w-3 text-emerald-400" />
@@ -483,14 +483,14 @@ export function StatsPage() {
 										</>
 									) : (
 										<>
-											<Watch className="h-3 w-3 text-[#8b5cf6]" />
-											<span className="text-[10px] font-medium text-[#8b5cf6]">
+											<Watch className="h-3 w-3 text-[#c5e86c]" />
+											<span className="text-[10px] font-medium text-[#c5e86c]">
 												OW
 											</span>
 										</>
 									)}
 									{data.lastSyncAt && (
-										<span className="text-[10px] text-[#64748b]">
+										<span className="text-[10px] text-[#77766c]">
 											· {utcToLocaleString(data.lastSyncAt)}
 										</span>
 									)}
@@ -556,7 +556,7 @@ export function StatsPage() {
 
 							{data.history.length > 0 && (
 								<div className="flex flex-col gap-2">
-									<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#64748b]">
+									<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#77766c]">
 										Trends
 									</h4>
 									<HealthHistoryCharts history={data.history} />
@@ -572,10 +572,10 @@ export function StatsPage() {
 						meta={
 							<>
 								{heatmapLoading && (
-									<Loader2 className="h-3.5 w-3.5 animate-spin text-[#8b5cf6]" />
+									<Loader2 className="h-3.5 w-3.5 animate-spin text-[#c5e86c]" />
 								)}
 								{hasHeatmap && (
-									<span className="text-xs text-[#64748b]">
+									<span className="text-xs text-[#77766c]">
 										{heatmapPoints.length.toLocaleString()} GPS points
 									</span>
 								)}
@@ -583,7 +583,7 @@ export function StatsPage() {
 									<button
 										type="button"
 										onClick={() => setShowMap((prev) => !prev)}
-										className="flex cursor-pointer items-center gap-1 rounded-lg border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/70 px-2 py-1 text-xs text-[#94a3b8] transition-colors hover:border-[rgba(139,92,246,0.25)] hover:text-[#f1f5f9]"
+										className="flex cursor-pointer items-center gap-1 rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 px-2 py-1 text-xs text-[#a5a499] transition-colors hover:border-[rgba(255,255,255,0.14)] hover:text-[#f1f0ea]"
 									>
 										{showMap ? "Hide map" : "Show map"}
 										<ChevronDown
@@ -600,7 +600,7 @@ export function StatsPage() {
 								{heatmapError}
 							</div>
 						) : !heatmapData && heatmapLoading ? (
-							<div className="flex h-40 items-center justify-center gap-2 rounded-2xl border border-[rgba(139,92,246,0.1)] bg-[#1a1533]/40 text-sm text-[#94a3b8]">
+							<div className="flex h-40 items-center justify-center gap-2 rounded-2xl border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/40 text-sm text-[#a5a499]">
 								<Loader2 className="h-4 w-4 animate-spin" />
 								Loading heatmap…
 							</div>

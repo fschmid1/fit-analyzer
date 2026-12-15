@@ -31,7 +31,7 @@ function formatEventDate(dateStr: string): string {
 
 function SportIcon({ sportType }: { sportType: string }) {
 	const lower = (sportType ?? "").toLowerCase();
-	const iconClass = "w-5 h-5 text-[#8b5cf6]";
+	const iconClass = "w-5 h-5 text-[#c5e86c]";
 	if (
 		lower.includes("ride") ||
 		lower.includes("cycling") ||
@@ -104,20 +104,20 @@ function EventCard({ event }: EventCardProps) {
 	}, [routeGpx, event.route]);
 
 	return (
-		<div className="bg-[#1a1533]/70 border border-[rgba(139,92,246,0.1)] rounded-xl p-4 sm:p-5 hover:border-[rgba(139,92,246,0.25)] transition-colors duration-200">
+		<div className="bg-[#1c1d19]/70 border border-[rgba(255,255,255,0.08)] rounded-xl p-4 sm:p-5 hover:border-[rgba(255,255,255,0.14)] transition-colors duration-200">
 			<div className="flex items-start gap-3">
-				<div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#8b5cf6]/15 shrink-0">
+				<div className="flex items-center justify-center w-10 h-10 rounded-lg bg-[#c5e86c]/15 shrink-0">
 					<SportIcon sportType={event.sportType} />
 				</div>
 				<div className="min-w-0 flex-1">
-					<h3 className="text-sm sm:text-base font-semibold text-[#f1f5f9] leading-snug">
+					<h3 className="text-sm sm:text-base font-semibold text-[#f1f0ea] leading-snug">
 						{event.title}
 					</h3>
 					<div className="flex items-center gap-2 mt-1">
-						<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-[#8b5cf6]/15 text-[#c4b5fd] border border-[#8b5cf6]/10">
+						<span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-xs font-medium bg-[#c5e86c]/15 text-[#d9f0a3] border border-[#c5e86c]/10">
 							{event.clubName}
 						</span>
-						<span className="text-xs text-[#94a3b8] capitalize">
+						<span className="text-xs text-[#a5a499] capitalize">
 							{event.sportType}
 						</span>
 					</div>
@@ -126,9 +126,9 @@ function EventCard({ event }: EventCardProps) {
 
 			<div className="mt-4 space-y-2">
 				{primaryDate && (
-					<div className="flex items-center gap-2 text-sm text-[#94a3b8]">
-						<Calendar className="w-4 h-4 text-[#8b5cf6]/60 shrink-0" />
-						<span className="text-[#f1f5f9]">
+					<div className="flex items-center gap-2 text-sm text-[#a5a499]">
+						<Calendar className="w-4 h-4 text-[#c5e86c]/60 shrink-0" />
+						<span className="text-[#f1f0ea]">
 							{formatEventDate(primaryDate)}
 						</span>
 					</div>
@@ -139,12 +139,12 @@ function EventCard({ event }: EventCardProps) {
 						{dates.slice(1, 5).map((d, i) => (
 							<div
 								key={d}
-								className="text-xs text-[#94a3b8] flex items-center gap-2"
+								className="text-xs text-[#a5a499] flex items-center gap-2"
 							>
 								<Clock className="w-3 h-3" />
 								<span>{formatEventDate(d)}</span>
 								{i === 3 && dates.length > 5 && (
-									<span className="text-[#8b5cf6]">
+									<span className="text-[#c5e86c]">
 										+{dates.length - 5} more
 									</span>
 								)}
@@ -153,16 +153,16 @@ function EventCard({ event }: EventCardProps) {
 					</div>
 				)}
 
-				<div className="flex flex-wrap items-center gap-3 text-xs text-[#94a3b8]">
+				<div className="flex flex-wrap items-center gap-3 text-xs text-[#a5a499]">
 					{event.address && (
 						<div className="flex items-center gap-1">
-							<MapPin className="w-3.5 h-3.5 text-[#8b5cf6]/60" />
+							<MapPin className="w-3.5 h-3.5 text-[#c5e86c]/60" />
 							<span>{event.address}</span>
 						</div>
 					)}
 					{event.participantCount != null && (
 						<div className="flex items-center gap-1">
-							<Users className="w-3.5 h-3.5 text-[#8b5cf6]/60" />
+							<Users className="w-3.5 h-3.5 text-[#c5e86c]/60" />
 							<span>
 								{event.participantCount}{" "}
 								{event.participantCount === 1 ? "participant" : "participants"}
@@ -170,12 +170,12 @@ function EventCard({ event }: EventCardProps) {
 						</div>
 					)}
 					{event.organizer && (
-						<div className="text-[#8b5cf6]/60">by {event.organizer.name}</div>
+						<div className="text-[#c5e86c]/60">by {event.organizer.name}</div>
 					)}
 				</div>
 
 				{event.city && (
-					<div className="text-xs text-[#8b5cf6]/50">
+					<div className="text-xs text-[#c5e86c]/50">
 						{event.city}
 						{event.state ? `, ${event.state}` : ""}
 					</div>
@@ -183,30 +183,30 @@ function EventCard({ event }: EventCardProps) {
 
 				{event.route && (
 					<>
-						<div className="mt-3 rounded-lg border border-[rgba(139,92,246,0.1)] overflow-hidden">
+						<div className="mt-3 rounded-lg border border-[rgba(255,255,255,0.08)] overflow-hidden">
 							<button
 								type="button"
 								onClick={toggleRoute}
-								className="w-full flex items-center justify-between px-3 py-2.5 bg-[#1a1533] hover:bg-[#241e3d] transition-colors"
+								className="w-full flex items-center justify-between px-3 py-2.5 bg-[#1c1d19] hover:bg-[#272823] transition-colors"
 							>
 								<div className="flex items-center gap-2 min-w-0">
-									<MapIcon size={14} stroke="#8b5cf6" />
-									<span className="text-xs font-medium text-[#f1f5f9] truncate">
+									<MapIcon size={14} stroke="#c5e86c" />
+									<span className="text-xs font-medium text-[#f1f0ea] truncate">
 										{event.route.name}
 									</span>
 								</div>
 								<ChevronDown
 									size={16}
-									className={`text-[#94a3b8] shrink-0 transition-transform duration-200 ${routeExpanded ? "rotate-180" : ""}`}
+									className={`text-[#a5a499] shrink-0 transition-transform duration-200 ${routeExpanded ? "rotate-180" : ""}`}
 								/>
 							</button>
 							{routeExpanded && routeLoading && (
 								<div className="flex items-center justify-center py-6">
-									<Loader2 className="w-5 h-5 animate-spin text-[#8b5cf6]" />
+									<Loader2 className="w-5 h-5 animate-spin text-[#c5e86c]" />
 								</div>
 							)}
 							{routeExpanded && routeError && (
-								<div className="text-xs text-[#94a3b8] text-center py-4">
+								<div className="text-xs text-[#a5a499] text-center py-4">
 									Failed to load route
 								</div>
 							)}
@@ -217,7 +217,7 @@ function EventCard({ event }: EventCardProps) {
 								!routeLoading &&
 								!routeError &&
 								!routeCoords && (
-									<div className="text-xs text-[#94a3b8] text-center py-4">
+									<div className="text-xs text-[#a5a499] text-center py-4">
 										No route map available
 									</div>
 								)}
@@ -226,7 +226,7 @@ function EventCard({ event }: EventCardProps) {
 							<button
 								type="button"
 								onClick={downloadGpx}
-								className="mt-2 flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg text-xs font-medium text-[#c4b5fd] bg-[#8b5cf6]/10 hover:bg-[#8b5cf6]/20 border border-[rgba(139,92,246,0.1)] transition-colors"
+								className="mt-2 flex items-center justify-center gap-1.5 w-full px-3 py-2 rounded-lg text-xs font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[rgba(255,255,255,0.08)] transition-colors"
 								title="Download GPX"
 							>
 								<Download size={12} />
@@ -301,8 +301,8 @@ export function EventsPage() {
 	if (loading) {
 		return (
 			<div className="flex-1 flex items-center justify-center overflow-hidden">
-				<div className="flex flex-col items-center gap-4 text-[#94a3b8]">
-					<Loader2 className="w-8 h-8 animate-spin text-[#8b5cf6]" />
+				<div className="flex flex-col items-center gap-4 text-[#a5a499]">
+					<Loader2 className="w-8 h-8 animate-spin text-[#c5e86c]" />
 					<p className="text-sm">Loading events...</p>
 				</div>
 			</div>
@@ -314,7 +314,7 @@ export function EventsPage() {
 			<div className="flex-1 flex items-center justify-center overflow-hidden p-4">
 				<div className="flex flex-col items-center gap-3 text-center max-w-md">
 					<AlertCircle className="w-8 h-8 text-red-400" />
-					<p className="text-sm text-[#94a3b8]">{error}</p>
+					<p className="text-sm text-[#a5a499]">{error}</p>
 				</div>
 			</div>
 		);
@@ -324,8 +324,8 @@ export function EventsPage() {
 		return (
 			<div className="flex-1 flex items-center justify-center overflow-hidden p-4">
 				<div className="flex flex-col items-center gap-3 text-center max-w-md">
-					<Calendar className="w-12 h-12 text-[#8b5cf6]/30" />
-					<p className="text-sm text-[#94a3b8]">
+					<Calendar className="w-12 h-12 text-[#c5e86c]/30" />
+					<p className="text-sm text-[#a5a499]">
 						No club events found. Connect Strava and join some clubs to see
 						events here.
 					</p>
@@ -339,7 +339,7 @@ export function EventsPage() {
 			<div className="mx-auto px-4 py-4 sm:px-8 sm:py-6 space-y-8">
 				{upcoming.length > 0 && (
 					<section>
-						<h2 className="text-sm font-semibold text-[#8b5cf6] uppercase tracking-wide mb-4">
+						<h2 className="text-sm font-semibold text-[#c5e86c] uppercase tracking-wide mb-4">
 							<Calendar className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />
 							Upcoming Events ({upcoming.length})
 						</h2>
@@ -353,7 +353,7 @@ export function EventsPage() {
 
 				{past.length > 0 && (
 					<section>
-						<h2 className="text-sm font-semibold text-[#8b5cf6]/60 uppercase tracking-wide mb-4">
+						<h2 className="text-sm font-semibold text-[#c5e86c]/60 uppercase tracking-wide mb-4">
 							<Clock className="w-4 h-4 inline-block mr-1.5 -mt-0.5" />
 							Past Events ({past.length})
 						</h2>
@@ -367,7 +367,7 @@ export function EventsPage() {
 
 				{loadingMore && (
 					<div className="flex justify-center py-6">
-						<Loader2 className="w-5 h-5 animate-spin text-[#8b5cf6]" />
+						<Loader2 className="w-5 h-5 animate-spin text-[#c5e86c]" />
 					</div>
 				)}
 
