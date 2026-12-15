@@ -5,6 +5,7 @@ import {
 } from "./coachSettings.js";
 import { buildCoachInstructionsGuidance } from "./coachInstructionsGuidance.js";
 import { buildReplyShapeGuidance } from "./replyShapeGuidance.js";
+import { buildTrainingStateGuidance } from "./trainingStateGuidance.js";
 import {
 	BASE_SYSTEM_PROMPT,
 	buildCurrentTimeText,
@@ -21,14 +22,17 @@ import {
  * It appends buildReplyShapeGuidance and buildCoachInstructionsGuidance itself.
  */
 export async function buildCoachSystemPrompt(userId: string): Promise<string> {
-	const [planGuidance, verbosity, instructions] = await Promise.all([
-		buildPlanGuidance(userId),
-		getCoachVerbositySettings(userId),
-		getCoachInstructionsSettings(userId),
-	]);
+	const [planGuidance, trainingStateGuidance, verbosity, instructions] =
+		await Promise.all([
+			buildPlanGuidance(userId),
+			Promise.resolve(buildTrainingStateGuidance(userId)),
+			getCoachVerbositySettings(userId),
+			getCoachInstructionsSettings(userId),
+		]);
 
 	return [
 		`${BASE_SYSTEM_PROMPT}${planGuidance}`,
+		trainingStateGuidance,
 		buildReplyShapeGuidance(verbosity),
 		buildCoachInstructionsGuidance(instructions),
 		buildCurrentTimeText(new Date()),

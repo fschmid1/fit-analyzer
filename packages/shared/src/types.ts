@@ -236,6 +236,48 @@ export interface UpdateCompareSettingsBody {
 	compareEnabled?: boolean;
 }
 
+// --- Training state (ADR-0008) ---
+
+/** The three kinds of Training note. */
+export type TrainingNoteType = "constraint" | "feedback" | "narrative";
+
+/** Who wrote a Training note. Athlete-authored notes are never overwritten by the coach. */
+export type TrainingNoteAuthor = "coach" | "athlete";
+
+/** One entry of Training state. */
+export interface TrainingNote {
+	id: string;
+	type: TrainingNoteType;
+	text: string;
+	/** YYYY-MM-DD; the note drops out of the coach prompt after this date. */
+	untilDate: string | null;
+	/** YYYY-MM-DD the note was written. */
+	writtenDate: string;
+	author: TrainingNoteAuthor;
+	/** Plan week key for narrative notes (one narrative per Plan week). */
+	weekKey: string | null;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** Response body for GET /api/training-state/notes. */
+export interface TrainingNotesResponse {
+	notes: TrainingNote[];
+}
+
+/** Body for POST /api/training-state/notes (athlete hand-written note). */
+export interface CreateTrainingNoteBody {
+	type: "constraint" | "feedback";
+	text: string;
+	untilDate?: string | null;
+}
+
+/** Body for PATCH /api/training-state/notes/:id. */
+export interface UpdateTrainingNoteBody {
+	text?: string;
+	untilDate?: string | null;
+}
+
 // --- Health & stats types ---
 
 export interface SleepStages {

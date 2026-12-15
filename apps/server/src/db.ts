@@ -734,4 +734,31 @@ db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_profile_changes_user_created ON profile_changes(user_id, created_at DESC, id)",
 );
 
+// Training state (ADR-0008): per-athlete notes the coach carries between
+// throwaway chat threads — constraints, feedback and one narrative per Plan
+// week. Notes stay in the store after their until-date; only the prompt drops
+// them.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS training_notes (
+    id           TEXT PRIMARY KEY,
+    user_id      TEXT NOT NULL,
+    type         TEXT NOT NULL,
+    text         TEXT NOT NULL,
+    until_date   TEXT,
+    written_date TEXT NOT NULL,
+    author       TEXT NOT NULL,
+    week_key     TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_training_notes_user_type_date ON training_notes(user_id, type, written_date DESC)",
+);
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_training_notes_narrative_week
+    ON training_notes(user_id, week_key)
+    WHERE type = 'narrative' AND week_key IS NOT NULL
+`);
+
 export { db };
