@@ -59,6 +59,16 @@ export function formatCopyBoxText(
 	return lines.join("\n");
 }
 
+/** Format a whole number of minutes as "45m", "2h" or "2h 15m". */
+export function formatMinutes(totalMinutes: number): string {
+	const rounded = Math.max(0, Math.round(totalMinutes));
+	const hours = Math.floor(rounded / 60);
+	const minutes = rounded % 60;
+	if (hours === 0) return `${minutes}m`;
+	if (minutes === 0) return `${hours}h`;
+	return `${hours}h ${minutes}m`;
+}
+
 /** Format a YYYY-MM-DD day in the viewer's locale. */
 export function formatDay(
 	date: string,
