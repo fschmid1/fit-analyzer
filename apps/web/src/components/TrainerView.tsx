@@ -18,7 +18,6 @@ import {
 	fetchUserSettings,
 	forkThread,
 	getCompactionStatus,
-	importTrainerChat,
 	renameThread,
 	updateFavoriteModels,
 	updateThreadModel,
@@ -327,25 +326,6 @@ export function TrainerView({
 		[navigate],
 	);
 
-	const handleImported = useCallback(() => {
-		if (!activeThreadId) return;
-		setInitialMessages(null);
-		fetchTrainerHistory(activeThreadId, undefined, { limit: 20 })
-			.then((h) => {
-				const draft = loadTrainerDraft(activeThreadId);
-				const messages = draft ?? h.messages.map(toUIMessage);
-				threadCache.current[activeThreadId] = {
-					messages,
-					nextCursor: h.nextCursor,
-					hasMore: h.hasMore,
-					total: h.total,
-				};
-				setInitialMessages(messages);
-				setChatKey((k) => k + 1);
-			})
-			.catch(() => setInitialMessages([]));
-	}, [activeThreadId]);
-
 	const pollCompactionStatus = useCallback(
 		async (threadId: string, signal: AbortSignal) => {
 			while (!signal.aborted) {
@@ -437,20 +417,6 @@ export function TrainerView({
 		URL.revokeObjectURL(url);
 	}, []);
 
-	const handleOnboardingImport = useCallback(
-		async (file: File) => {
-			const { threadId: importedThreadId } = await importTrainerChat(file);
-			const list = await fetchThreads(activityId);
-			setThreads(list);
-			setAutoSend(false);
-			setCurrentInitialInput("");
-			setActiveThreadId(importedThreadId);
-			setChatKey((k) => k + 1);
-			navigate(`/trainer/${importedThreadId}`, { replace: true });
-		},
-		[activityId, navigate],
-	);
-
 	// ── render ──────────────────────────────────────────────────────────────────
 
 	const chatArea = (() => {
@@ -482,7 +448,6 @@ export function TrainerView({
 						setChatKey((k) => k + 1);
 						navigate(`/trainer/${thread.id}`, { replace: true });
 					}}
-					onImport={handleOnboardingImport}
 					availableModels={availableModels}
 					defaultModel={defaultModel}
 					favorites={favorites}
@@ -519,7 +484,6 @@ export function TrainerView({
 				autoSend={autoSend}
 				onBack={onBack}
 				onOpenThreads={() => setThreadsOpen(true)}
-				onImported={handleImported}
 				threadModel={activeThread?.coachModel ?? null}
 				defaultModel={defaultModel}
 				availableModels={availableModels}

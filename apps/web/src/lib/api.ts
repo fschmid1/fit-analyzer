@@ -1191,24 +1191,6 @@ export function trainerAttachmentUrl(id: string): string {
 	return `${API_BASE}/trainer/attachments/${id}`;
 }
 
-export async function importTrainerChat(
-	file: File,
-	threadId?: string,
-): Promise<{ imported: number; threadId: string }> {
-	const form = new FormData();
-	form.append("file", file);
-	if (threadId) form.append("threadId", threadId);
-	const res = await fetch(`${API_BASE}/trainer/import`, {
-		method: "POST",
-		body: form,
-	});
-	if (!res.ok) {
-		const err = await res.json().catch(() => ({ error: "Upload failed" }));
-		throw new Error((err as { error?: string }).error ?? "Upload failed");
-	}
-	return res.json();
-}
-
 /** Extract a filename from a `Content-Disposition: attachment; filename="…"` header. */
 function parseContentDispositionFilename(header: string | null): string | null {
 	if (!header) return null;

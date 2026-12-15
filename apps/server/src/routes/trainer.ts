@@ -24,10 +24,7 @@ import {
 import { getUserId } from "../lib/getUserId.js";
 import { messageRepo } from "../lib/messageRepo.js";
 import { getOllamaModels } from "../lib/ollamaModelCache.js";
-import {
-	parseCoachingMarkdown,
-	serializeCoachingMarkdown,
-} from "../lib/parseCoachingMarkdown.js";
+import { serializeCoachingMarkdown } from "../lib/parseCoachingMarkdown.js";
 import {
 	fetchCompactionSummary,
 	getKimiRequestMetadata,
@@ -549,56 +546,6 @@ trainer.post("/fork/:threadId", async (c) => {
 	return c.json({
 		thread: { ...forkThread, messageCount: newMessages.length },
 	});
-});
-
-// ─── Import ───────────────────────────────────────────────────────────────────
-
-trainer.post("/import", async (c) => {
-	const userId = getUserId(c);
-	const body = await c.req.parseBody();
-	const file = body.file;
-	const threadId = body.threadId as string | undefined;
-
-	if (!file || typeof file === "string")
-		return c.json({ error: "No file uploaded" }, 400);
-
-	const raw = await (file as File).text();
-	if (!raw.trim()) return c.json({ error: "File is empty" }, 400);
-
-	const messages = parseCoachingMarkdown(raw);
-	if (messages.length === 0) {
-		return c.json(
-			{
-				error: "No messages found — is this a valid ChatGPT markdown export?",
-			},
-			400,
-		);
-	}
-
-	let targetThreadId = threadId;
-
-	if (targetThreadId) {
-		const thread = threadRepo.getById(userId, targetThreadId);
-		if (!thread) return c.json({ error: "Thread not found" }, 404);
-		messageRepo.replaceAll(targetThreadId, messages);
-	} else {
-		const newThreadId = crypto.randomUUID();
-		// Create the thread and seed its messages atomically — a crash
-		// between the two would leave an empty thread.
-		threadRepo.transaction(() => {
-			threadRepo.insertWithId(
-				newThreadId,
-				userId,
-				"general",
-				"Imported Chat",
-				null,
-			);
-			messageRepo.replaceAll(newThreadId, messages);
-		});
-		targetThreadId = newThreadId;
-	}
-
-	return c.json({ imported: messages.length, threadId: targetThreadId });
 });
 
 // ─── Export ───────────────────────────────────────────────────────────────────

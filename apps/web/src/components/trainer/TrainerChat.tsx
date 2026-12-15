@@ -18,7 +18,6 @@ import {
 	Paperclip,
 	Send,
 	Square,
-	Upload,
 } from "lucide-react";
 import {
 	AVAILABLE_MODELS,
@@ -30,7 +29,6 @@ import {
 import {
 	cancelTrainerStream,
 	fetchTrainerHistory,
-	importTrainerChat,
 	saveTrainerHistory,
 	trainerAttachmentUrl,
 	uploadTrainerAttachment,
@@ -86,7 +84,6 @@ interface TrainerChatProps {
 	autoSend?: boolean;
 	onBack: () => void;
 	onOpenThreads: () => void;
-	onImported: () => void;
 	threadModel: string | null;
 	defaultModel: string | null;
 	availableModels: ModelEntry[];
@@ -107,7 +104,6 @@ export function TrainerChat({
 	autoSend,
 	onBack,
 	onOpenThreads,
-	onImported,
 	threadModel,
 	defaultModel,
 	availableModels,
@@ -191,11 +187,6 @@ export function TrainerChat({
 
 	const inputRef = useRef(initialInput);
 	const [hasInput, setHasInput] = useState(!!initialInput.trim());
-	const [importState, setImportState] = useState<
-		"idle" | "loading" | "done" | "error"
-	>("idle");
-	const [importError, setImportError] = useState<string | null>(null);
-	const fileInputRef = useRef<HTMLInputElement>(null);
 	const imageInputRef = useRef<HTMLInputElement>(null);
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -321,27 +312,6 @@ export function TrainerChat({
 		setHasInput(false);
 		sendMessage(text);
 	}, [autoSend, sendMessage]);
-
-	const handleFileChange = useCallback(
-		async (e: React.ChangeEvent<HTMLInputElement>) => {
-			const file = e.target.files?.[0];
-			if (!file) return;
-			e.target.value = "";
-			setImportState("loading");
-			setImportError(null);
-			try {
-				await importTrainerChat(file, threadId);
-				setImportState("done");
-				setTimeout(() => setImportState("idle"), 3000);
-				onImported();
-			} catch (err) {
-				setImportError(err instanceof Error ? err.message : "Import failed");
-				setImportState("error");
-				setTimeout(() => setImportState("idle"), 5000);
-			}
-		},
-		[threadId, onImported],
-	);
 
 	const scrollRafRef = useRef<number>(0);
 	const updateScrollButtons = useCallback(() => {
@@ -690,13 +660,6 @@ export function TrainerChat({
 			}}
 		>
 			<input
-				ref={fileInputRef}
-				type="file"
-				accept=".md,text/markdown,text/plain"
-				className="hidden"
-				onChange={handleFileChange}
-			/>
-			<input
 				ref={imageInputRef}
 				type="file"
 				accept="image/*"
@@ -732,32 +695,6 @@ export function TrainerChat({
 								? `${coachModelName} via ${getModelProvider(activeModel) === "ollama-cloud" ? "Ollama Cloud" : "OpenRouter"} · ${totalServerMessages} message${totalServerMessages === 1 ? "" : "s"}`
 								: "Coach")}
 					</span>
-				</div>
-
-				<div className="grid w-full grid-cols-2 gap-2 sm:ml-auto sm:w-auto sm:flex sm:items-center">
-					{isGeneralChat && messages.length === 0 && (
-						<button
-							type="button"
-							onClick={() => fileInputRef.current?.click()}
-							disabled={importState === "loading"}
-							title="Import ChatGPT markdown export"
-							className={`flex min-w-0 items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 text-xs font-medium rounded-lg border transition-all duration-200 cursor-pointer disabled:cursor-wait ${
-								importState === "done"
-									? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
-									: importState === "error"
-										? "bg-rose-500/10 border-rose-500/20 text-rose-400"
-										: "bg-[#6aa6ff]/10 border-[#6aa6ff]/20 text-[#b6d2ff] hover:bg-[#6aa6ff]/20 hover:border-[#6aa6ff]/40"
-							}`}
-						>
-							<Upload className="w-3.5 h-3.5" />
-							<span className="truncate">
-								{importState === "loading" && "Importing…"}
-								{importState === "done" && "Imported!"}
-								{importState === "error" && (importError ?? "Error")}
-								{importState === "idle" && "Import .md"}
-							</span>
-						</button>
-					)}
 				</div>
 			</div>
 
