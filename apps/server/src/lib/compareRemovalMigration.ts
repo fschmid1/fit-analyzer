@@ -75,8 +75,8 @@ function generalThreadsTranscript(userId: string): string {
 }
 
 const EXTRACTION_SYSTEM_PROMPT = [
-	"You are migrating an athlete's durable coach memory out of old general chat threads into Training state. The athlete never sees this call.",
-	"Read the transcript and call record_training_note for each durable item worth remembering between conversations: constraints (injury, availability, time limits), feedback (what works, preferences, responses to training), and the current Plan week's narrative if the chats describe how training is going.",
+	"You are migrating an athlete's durable Training state out of old general chat threads into Training state. The athlete never sees this call.",
+	"Read the transcript and call record_training_note for each durable item worth keeping in Training state between conversations: constraints (injury, availability, time limits), feedback (what works, preferences, responses to training), and the current Plan week's narrative if the chats describe how training is going.",
 	"Do not file one-off questions, generic advice, profile values (FTP, zones, goal event), or duplicates of notes already in Training state.",
 	"If there is nothing durable to file, call no tools.",
 	"Reply with at most the word 'done'.",

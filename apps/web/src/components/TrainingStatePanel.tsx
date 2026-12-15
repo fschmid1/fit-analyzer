@@ -94,7 +94,9 @@ function NoteCard({
 			onEdited(updated);
 			setEditing(false);
 		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to save note");
+			setError(
+				err instanceof Error ? err.message : "Failed to save Training note",
+			);
 		} finally {
 			setSaving(false);
 		}
@@ -155,8 +157,8 @@ function NoteCard({
 						<button
 							type="button"
 							onClick={startEdit}
-							title="Edit note"
-							aria-label="Edit note"
+							title="Edit Training note"
+							aria-label="Edit Training note"
 							className="flex h-7 w-7 items-center justify-center rounded-lg text-[#7c6fa0] hover:bg-[#241e3d] hover:text-[#c4b5fd] cursor-pointer"
 						>
 							<Pencil className="h-3.5 w-3.5" />
@@ -165,8 +167,8 @@ function NoteCard({
 					<button
 						type="button"
 						onClick={() => void onDelete(note.id)}
-						title="Delete note"
-						aria-label="Delete note"
+						title="Delete Training note"
+						aria-label="Delete Training note"
 						className="flex h-7 w-7 items-center justify-center rounded-lg text-[#7c6fa0] hover:bg-rose-500/10 hover:text-rose-400 cursor-pointer"
 					>
 						<Trash2 className="h-3.5 w-3.5" />
@@ -263,7 +265,9 @@ export function TrainingStatePanel() {
 			await deleteTrainingNote(id);
 			setNotes((prev) => prev.filter((n) => n.id !== id));
 		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to delete note");
+			setError(
+				err instanceof Error ? err.message : "Failed to delete Training note",
+			);
 		}
 	}, []);
 
@@ -290,7 +294,9 @@ export function TrainingStatePanel() {
 			setNewText("");
 			setNewUntil("");
 		} catch (err) {
-			setFormError(err instanceof Error ? err.message : "Failed to add note");
+			setFormError(
+				err instanceof Error ? err.message : "Failed to add Training note",
+			);
 		} finally {
 			setAdding(false);
 		}
@@ -365,7 +371,7 @@ export function TrainingStatePanel() {
 								) : (
 									<Plus className="h-3.5 w-3.5" />
 								)}
-								Add note
+								Add Training note
 							</AnimatedButton>
 						</div>
 						{formError && <p className="text-xs text-rose-400">{formError}</p>}
