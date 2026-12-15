@@ -11,7 +11,7 @@ import { runHiddenTrainingStateCall } from "./hiddenTrainingStateCall.js";
 
 const FILING_SYSTEM_PROMPT = [
 	"You are filing Training state after a single-activity analysis. The athlete never sees this call.",
-	"Review the analysis report and call record_training_note for each durable item worth remembering after this conversation: feedback about the athlete's training, or a constraint. Use type feedback or constraint, and set untilDate only when the item is time-bound.",
+	"Review the analysis report and call record_training_note for each durable item worth filing after this conversation: feedback about the athlete's training, or a constraint. Use type feedback or constraint, and set untilDate only when the item is time-bound.",
 	"Do not file generic ride metrics, one-off observations, or anything already present in Training state.",
 	"If there is nothing durable to file, call no tools.",
 	"Never overwrite athlete-written notes.",
