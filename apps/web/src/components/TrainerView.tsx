@@ -40,6 +40,15 @@ interface TrainerViewProps {
 	onBack: () => void;
 }
 
+function nextThreadName(threads: TrainerThread[]): string {
+	let highest = threads.length;
+	for (const thread of threads) {
+		const match = /^Thread (\d+)$/.exec(thread.name);
+		if (match) highest = Math.max(highest, Number(match[1]));
+	}
+	return `Thread ${highest + 1}`;
+}
+
 export function TrainerView({
 	initialMessage = "",
 	activityId,
@@ -68,12 +77,11 @@ export function TrainerView({
 	]);
 	const [favorites, setFavorites] = useState<string[]>([]);
 	const [autoSend, setAutoSend] = useState(false);
-	const [showOnboarding, setShowOnboarding] = useState(false);
 	const [compactingThreadId, setCompactingThreadId] = useState<string | null>(
 		null,
 	);
 	const compactionAbortRef = useRef<AbortController | null>(null);
-	const initialized = useRef(false);
+	const threadsLoaded = useRef(false);
 	const threadCache = useRef<
 		Record<
 			string,
@@ -88,23 +96,46 @@ export function TrainerView({
 		>
 	>({});
 
-	// Load threads for this activity
+	// Load threads for this activity and keep the active thread in sync with
+	// the URL. Opening Coach without a thread id starts a fresh chat instead of
+	// reopening the newest old thread.
 	const loadThreads = useCallback(async () => {
-		setThreadsLoading(true);
+		if (!threadsLoaded.current) setThreadsLoading(true);
 		try {
 			const list = await fetchThreads(activityId);
+			threadsLoaded.current = true;
 			setThreads(list);
-			if (!initialized.current && list.length > 0) {
-				initialized.current = true;
-				// Auto-select the most recently updated thread unless URL already has one
-				if (!urlThreadId) {
-					const latest = list.reduce((a, b) =>
-						a.updatedAt > b.updatedAt ? a : b,
-					);
-					setActiveThreadId(latest.id);
-					navigate(`/trainer/${latest.id}`, { replace: true });
-				}
+			if (urlThreadId) {
+				setActiveThreadId(urlThreadId);
+				return;
 			}
+			if (list.length === 0) {
+				setActiveThreadId(null);
+				return;
+			}
+			const emptyThread = [...list]
+				.reverse()
+				.find((thread) => thread.messageCount === 0);
+			if (emptyThread) {
+				setActiveThreadId(emptyThread.id);
+				navigate(`/trainer/${emptyThread.id}`, { replace: true });
+				return;
+			}
+			const thread = await createThread(activityId, nextThreadName(list));
+			threadCache.current[thread.id] = {
+				messages: [],
+				nextCursor: null,
+				hasMore: false,
+				total: 0,
+				toolCalls: [],
+				stale: false,
+			};
+			setThreads((prev) => [...prev, thread]);
+			setInitialMessages([]);
+			setInitialToolCalls([]);
+			setActiveThreadId(thread.id);
+			setChatKey((k) => k + 1);
+			navigate(`/trainer/${thread.id}`, { replace: true });
 		} catch {
 			setThreads([]);
 		} finally {
@@ -202,7 +233,6 @@ export function TrainerView({
 				setInitialToolCalls([]);
 			}
 			setActiveThreadId(id);
-			setShowOnboarding(false);
 			setCurrentInitialInput("");
 			navigate(`/trainer/${id}`, { replace: true });
 		},
@@ -212,8 +242,28 @@ export function TrainerView({
 	const activeThread = threads.find((t) => t.id === activeThreadId);
 
 	const handleCreateThread = useCallback(async () => {
-		setShowOnboarding(true);
-	}, []);
+		if (activeThreadId) {
+			clearActiveTrainerStream(activeThreadId);
+			clearTrainerDraft(activeThreadId);
+		}
+		const thread = await createThread(activityId, nextThreadName(threads));
+		threadCache.current[thread.id] = {
+			messages: [],
+			nextCursor: null,
+			hasMore: false,
+			total: 0,
+			toolCalls: [],
+			stale: false,
+		};
+		setThreads((prev) => [...prev, thread]);
+		setInitialMessages([]);
+		setInitialToolCalls([]);
+		setActiveThreadId(thread.id);
+		setCurrentInitialInput("");
+		setAutoSend(false);
+		setChatKey((k) => k + 1);
+		navigate(`/trainer/${thread.id}`, { replace: true });
+	}, [activeThreadId, activityId, threads, navigate]);
 
 	const handleRenameThread = useCallback(
 		async (threadId: string, name: string) => {
@@ -392,11 +442,9 @@ export function TrainerView({
 			const { threadId: importedThreadId } = await importTrainerChat(file);
 			const list = await fetchThreads(activityId);
 			setThreads(list);
-			initialized.current = true;
 			setAutoSend(false);
 			setCurrentInitialInput("");
 			setActiveThreadId(importedThreadId);
-			setShowOnboarding(false);
 			setChatKey((k) => k + 1);
 			navigate(`/trainer/${importedThreadId}`, { replace: true });
 		},
@@ -418,7 +466,7 @@ export function TrainerView({
 			);
 		}
 
-		if (activeThreadId === null || showOnboarding) {
+		if (activeThreadId === null) {
 			return (
 				<CoachOnboarding
 					onComplete={async (prompt, coachModel) => {
@@ -431,7 +479,6 @@ export function TrainerView({
 						setActiveThreadId(thread.id);
 						setCurrentInitialInput(prompt);
 						setAutoSend(true);
-						setShowOnboarding(false);
 						setChatKey((k) => k + 1);
 						navigate(`/trainer/${thread.id}`, { replace: true });
 					}}
