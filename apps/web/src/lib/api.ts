@@ -19,8 +19,12 @@ import {
 	type ModelEntry,
 	type OpenwearablesSettings,
 	type ParsedActivity,
+	type PlanRefreshLogEntry,
 	type PlanRefreshSettings,
 	type ProfileChangeEntry,
+	type TrainingNote,
+	type CreateTrainingNoteBody,
+	type UpdateTrainingNoteBody,
 	type StravaClubEvent,
 	type StartIntervalsIcuBackfillBody,
 	type StoredRecord,
@@ -947,6 +951,79 @@ export async function refreshTrainingPlan(): Promise<{
 		);
 	}
 	return data as { weekKey: string; plan: TrainingPlanResponse };
+}
+
+// ─── Training state (ADR-0008) ───────────────────────────────────────────────
+
+export async function fetchTrainingNotes(): Promise<TrainingNote[]> {
+	const res = await fetch(`${API_BASE}/training-state/notes`, {
+		cache: "no-store",
+	});
+	if (!res.ok) throw new Error("Failed to load Training state");
+	const data = (await res.json()) as { notes: TrainingNote[] };
+	return data.notes ?? [];
+}
+
+export async function createTrainingNote(
+	input: CreateTrainingNoteBody,
+): Promise<TrainingNote> {
+	const res = await fetch(`${API_BASE}/training-state/notes`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(input),
+	});
+	const data = await res
+		.json()
+		.catch(() => ({ error: "Failed to add Training note" }));
+	if (!res.ok) {
+		throw new Error(
+			(data as { error?: string }).error ?? "Failed to add Training note",
+		);
+	}
+	return (data as { note: TrainingNote }).note;
+}
+
+export async function updateTrainingNote(
+	id: string,
+	input: UpdateTrainingNoteBody,
+): Promise<TrainingNote> {
+	const res = await fetch(`${API_BASE}/training-state/notes/${id}`, {
+		method: "PATCH",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(input),
+	});
+	const data = await res
+		.json()
+		.catch(() => ({ error: "Failed to update Training note" }));
+	if (!res.ok) {
+		throw new Error(
+			(data as { error?: string }).error ?? "Failed to update Training note",
+		);
+	}
+	return (data as { note: TrainingNote }).note;
+}
+
+export async function deleteTrainingNote(id: string): Promise<void> {
+	const res = await fetch(`${API_BASE}/training-state/notes/${id}`, {
+		method: "DELETE",
+	});
+	if (!res.ok && res.status !== 404) {
+		const data = await res
+			.json()
+			.catch(() => ({ error: "Failed to delete Training note" }));
+		throw new Error(
+			(data as { error?: string }).error ?? "Failed to delete Training note",
+		);
+	}
+}
+
+export async function fetchRefreshLog(): Promise<PlanRefreshLogEntry[]> {
+	const res = await fetch(`${API_BASE}/training-state/refresh-log`, {
+		cache: "no-store",
+	});
+	if (!res.ok) throw new Error("Failed to load Refresh log");
+	const data = (await res.json()) as { entries: PlanRefreshLogEntry[] };
+	return data.entries ?? [];
 }
 
 export async function updatePlanRefreshSettings(input: {

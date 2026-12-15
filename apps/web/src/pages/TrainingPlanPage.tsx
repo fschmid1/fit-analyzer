@@ -16,6 +16,7 @@ import {
 } from "@fit-analyzer/shared";
 import { fetchTrainingPlan, refreshTrainingPlan } from "../lib/api";
 import { AnimatedButton } from "../components/AnimatedButton";
+import { TrainingStatePanel } from "../components/TrainingStatePanel";
 import { Link } from "react-router-dom";
 
 /** Group workouts into Mon–Sun Plan weeks, oldest week first. */
@@ -92,6 +93,7 @@ export function TrainingPlanPage() {
 	const [refreshing, setRefreshing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [trainingStateReloadKey, setTrainingStateReloadKey] = useState(0);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -116,6 +118,7 @@ export function TrainingPlanPage() {
 		try {
 			const result = await refreshTrainingPlan();
 			setPlan(result.plan);
+			setTrainingStateReloadKey((k) => k + 1);
 			setNotice(`Plan refreshed for ${result.weekKey}.`);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Failed to refresh plan");
@@ -226,6 +229,8 @@ export function TrainingPlanPage() {
 						</section>
 					))
 				)}
+
+				<TrainingStatePanel key={trainingStateReloadKey} />
 			</div>
 		</div>
 	);
