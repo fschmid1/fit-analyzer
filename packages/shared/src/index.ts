@@ -94,6 +94,8 @@ export {
 	GENERAL_ACTIVITY_ID,
 	GENERAL_THREAD_NAME,
 	PROFILE_CHANGE_SOURCE_LABELS,
+	SILENT_TOOL_NAMES,
+	isSilentToolName,
 } from "./types.js";
 
 export type {

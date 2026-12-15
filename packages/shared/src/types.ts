@@ -523,6 +523,16 @@ export interface HealthHistoryEntry {
 
 // --- Tool system types ---
 
+/**
+ * Tools whose calls are silent: no Tool card is rendered and their result only
+ * says whether the action was saved (ADR-0008).
+ */
+export const SILENT_TOOL_NAMES = ["record_training_note"] as const;
+
+export function isSilentToolName(name: string): boolean {
+	return (SILENT_TOOL_NAMES as readonly string[]).includes(name);
+}
+
 export interface ToolParameter {
 	type: "string" | "number" | "boolean" | "array" | "object";
 	description: string;

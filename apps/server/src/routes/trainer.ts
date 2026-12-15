@@ -58,6 +58,7 @@ import { createTrainerToolLoop } from "../lib/trainerToolLoop.js";
 import { buildCoachSystemPrompt } from "../lib/coachSystemPrompt.js";
 import { buildCoachInstructionsGuidance } from "../lib/coachInstructionsGuidance.js";
 import { buildReplyShapeGuidance } from "../lib/replyShapeGuidance.js";
+import { fileAnalysisTrainingNotes } from "../lib/analysisNoteFiling.js";
 
 type TrainerChatRequestBody = {
 	messages?: Parameters<typeof convertMessagesToModelMessages>[0];
@@ -267,7 +268,11 @@ trainer.post("/analyze/:activityId", async (c) => {
 			includeReasoning: providerConfig.includeReasoning,
 			threadId: undefined,
 			userId,
-			tools: getToolDefinitions(),
+			// Filing happens in the hidden second call after the report, not in
+			// the report's own tool loop (ADR-0008).
+			tools: getToolDefinitions().filter(
+				(t) => t.name !== "record_training_note",
+			),
 			abortSignal: c.req.raw.signal,
 		});
 
@@ -291,13 +296,24 @@ trainer.post("/analyze/:activityId", async (c) => {
 					},
 				};
 			} finally {
-				if (accumulated.text.trim()) {
+				const report = accumulated.text.trim();
+				if (report) {
 					try {
 						updateActivityAnalysisStmt.run(
-							accumulated.text.trim(),
+							report,
 							serializeToolCalls(accumulated.toolCalls),
 							activityId,
 							userId,
+						);
+						// Hidden second call (ADR-0008): file durable notes from the
+						// finished report; never blocks or reaches the client.
+						void fileAnalysisTrainingNotes(userId, activityId, report).catch(
+							(err) => {
+								console.error(
+									`[analyze] Training-state filing failed for activity ${activityId}:`,
+									err,
+								);
+							},
 						);
 					} catch (err) {
 						console.error(

@@ -153,4 +153,12 @@ describe("formatTrainingStateGuidance", () => {
 		expect(text).toContain("Prefer longer warmups");
 		expect(text).toContain("2026-W50: Solid week");
 	});
+
+	it("carries the filing rule and keeps profile confirmation", () => {
+		const text = formatTrainingStateGuidance([]);
+		expect(text).toContain("record_training_note");
+		expect(text).toContain("without asking");
+		expect(text).toContain("update_profile");
+		expect(text).toContain("asking for confirmation");
+	});
 });

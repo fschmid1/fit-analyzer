@@ -9,6 +9,7 @@ import type {
 import {
 	APPROX_TOKENS_PER_IMAGE,
 	estimateContextTokens,
+	isSilentToolName,
 } from "@fit-analyzer/shared";
 import { trainerAttachmentUrl } from "../../lib/api";
 import { randomUUID } from "../../lib/randomUUID";
@@ -53,6 +54,8 @@ export function applyToolChunks(
 	toolCalls: UIToolCall[],
 	chunk: ToolStreamChunk,
 ): UIToolCall[] {
+	// Silent tools never produce a Tool card (ADR-0008).
+	if (isSilentToolName(chunk.toolName)) return toolCalls;
 	// TOOL_CALL_START/ARGS/END are handled inside the @tanstack/ai
 	// stream processor; we just patch in the result here so the UI
 	// card can flip from "executing" to "done"/"error".
@@ -129,6 +132,7 @@ export function getToolCallsFromParts(msg: UIMessage): UIToolCall[] {
 	const toolCalls: UIToolCall[] = [];
 	for (const part of msg.parts) {
 		if (part.type === "tool-call") {
+			if (isSilentToolName(part.name)) continue;
 			toolCalls.push({
 				id: part.id,
 				name: part.name,
@@ -181,6 +185,7 @@ export function toUIMessage(m: TrainerMessage): UIMessage {
 	}
 	if (m.toolCalls && m.toolCalls.length > 0) {
 		for (const tc of m.toolCalls) {
+			if (isSilentToolName(tc.name)) continue;
 			parts.push({
 				type: "tool-call" as const,
 				id: tc.id,
@@ -256,6 +261,7 @@ export function reconstructToolCalls(messages: TrainerMessage[]): UIToolCall[] {
 	for (const msg of messages) {
 		if (msg.role === "assistant" && msg.toolCalls && msg.toolCalls.length > 0) {
 			for (const tc of msg.toolCalls) {
+				if (isSilentToolName(tc.name)) continue;
 				toolCalls.push({
 					id: tc.id,
 					name: tc.name,
