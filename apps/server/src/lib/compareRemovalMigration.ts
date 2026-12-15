@@ -15,12 +15,16 @@ import { threadRepo } from "./threadRepo.js";
  * One-time Compare-mode removal and Training-state extraction (ADR-0008).
  * Runs at server start when the legacy compare columns still exist:
  *
- * 1. Delete the threads listed in each user's compare_thread_ids — only
- *    threads that user owns.
- * 2. Drop the Compare settings columns from user_settings.
- * 3. Extract Training state from each user's remaining general threads using
- *    their global coach model. A failed per-user extraction is logged and
- *    skipped; the threads stay readable.
+ * 1. Extract Training state from each user's general threads using their
+ *    global coach model. A failed per-user extraction is logged and skipped;
+ *    the athlete's threads stay readable. This runs first so a crash or
+ *    failure cannot strand users after the legacy columns are gone.
+ * 2. Dedupe coach constraint/feedback notes so extraction can safely be
+ *    re-run after a crash without creating duplicate Training notes.
+ * 3. In one transaction, delete the threads listed in each user's
+ *    compare_thread_ids (only threads that user owns) and drop both Compare
+ *    settings columns. If the transaction fails, the columns remain in place
+ *    and the next start retries safely.
  */
 
 const GENERAL_ACTIVITY_ID = "general";
@@ -137,6 +141,51 @@ async function extractTrainingStateFromGeneralThreads(userId: string) {
 export type TrainingStateExtractor = (userId: string) => Promise<void>;
 
 /**
+ * Collapse duplicate coach-written constraint/feedback notes left behind by an
+ * interrupted extraction (same user, type, trimmed text, and week key). Keeps
+ * the earliest row so the result is deterministic; athlete notes are untouched.
+ * Narrative notes are already unique per user+week by index and upsert.
+ */
+function dedupeExtractedCoachNotes(database: Database): void {
+	const rows = database
+		.prepare(
+			`SELECT rowid AS rowId, user_id AS userId, type, text, week_key AS weekKey
+			   FROM training_notes
+			  WHERE author = 'coach' AND type IN ('constraint', 'feedback')
+			  ORDER BY rowid ASC`,
+		)
+		.all() as Array<{
+		rowId: number;
+		userId: string;
+		type: string;
+		text: string;
+		weekKey: string | null;
+	}>;
+	if (rows.length === 0) return;
+
+	const seen = new Set<string>();
+	const duplicateRowIds: number[] = [];
+	for (const row of rows) {
+		const key = JSON.stringify([
+			row.userId,
+			row.type,
+			row.text.trim(),
+			row.weekKey ?? null,
+		]);
+		if (seen.has(key)) duplicateRowIds.push(row.rowId);
+		else seen.add(key);
+	}
+	if (duplicateRowIds.length === 0) return;
+
+	const deleteStmt = database.prepare(
+		"DELETE FROM training_notes WHERE rowid = ?",
+	);
+	database.transaction(() => {
+		for (const rowId of duplicateRowIds) deleteStmt.run(rowId);
+	})();
+}
+
+/**
  * Run the one-time Compare removal migration. No-op when the legacy compare
  * columns are already gone, so it is safe to call on every server start.
  */
@@ -150,29 +199,6 @@ export async function runCompareRemovalMigration(
 	if (!hasThreadIds && !hasEnabled) return;
 
 	console.log("[compare-removal] Starting one-time Compare-mode migration");
-	const threads = createThreadRepo(database);
-
-	if (hasThreadIds) {
-		const rows = database
-			.prepare("SELECT user_id, compare_thread_ids FROM user_settings")
-			.all() as Array<{ user_id: string; compare_thread_ids: string | null }>;
-		for (const row of rows) {
-			for (const threadId of parseCompareThreadIds(row.compare_thread_ids)) {
-				// Only threads this user owns may be deleted.
-				if (!threads.getById(row.user_id, threadId)) continue;
-				threads.delete(row.user_id, threadId);
-			}
-		}
-	}
-
-	for (const column of ["compare_thread_ids", "compare_enabled"] as const) {
-		if (!columns.has(column)) continue;
-		try {
-			database.exec(`ALTER TABLE user_settings DROP COLUMN ${column}`);
-		} catch (err) {
-			console.error(`[compare-removal] Failed to drop column ${column}:`, err);
-		}
-	}
 
 	const userIds = generalThreadUsers(database);
 	let extractedCount = 0;
@@ -187,6 +213,43 @@ export async function runCompareRemovalMigration(
 			);
 		}
 	}
+
+	dedupeExtractedCoachNotes(database);
+
+	const threads = createThreadRepo(database);
+	try {
+		database.transaction(() => {
+			if (hasThreadIds) {
+				const rows = database
+					.prepare("SELECT user_id, compare_thread_ids FROM user_settings")
+					.all() as Array<{
+					user_id: string;
+					compare_thread_ids: string | null;
+				}>;
+				for (const row of rows) {
+					for (const threadId of parseCompareThreadIds(
+						row.compare_thread_ids,
+					)) {
+						// Only threads this user owns may be deleted.
+						if (!threads.getById(row.user_id, threadId)) continue;
+						threads.delete(row.user_id, threadId);
+					}
+				}
+			}
+
+			for (const column of ["compare_thread_ids", "compare_enabled"] as const) {
+				if (!columns.has(column)) continue;
+				database.exec(`ALTER TABLE user_settings DROP COLUMN ${column}`);
+			}
+		})();
+	} catch (err) {
+		console.error(
+			"[compare-removal] Failed to remove Compare mode; legacy columns left in place for retry:",
+			err,
+		);
+		return;
+	}
+
 	console.log(
 		`[compare-removal] Compare mode removed; extracted Training state for ${extractedCount}/${userIds.length} user(s)`,
 	);
