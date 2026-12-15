@@ -178,11 +178,14 @@ export async function runPlanRefresh(
 		if (!outcome.ok) return fail(outcome.error);
 
 		const summary = fullText.trim();
+		// ADR-0008: the Refresh log holds the coach's summary and its Plan sync
+		// card only — intermediate lookups (health, activities) are not surfaced.
+		const syncToolCalls = toolCalls.filter((tc) => tc.name === SYNC_PLAN_TOOL);
 		const entry = planRefreshLogRepo.upsert(userId, {
 			weekKey,
 			weekStart,
 			summary,
-			toolCalls,
+			toolCalls: syncToolCalls,
 		});
 		// The refresh writes the closing narrative for the Plan week.
 		trainingNotesRepo.upsertCoachNarrative(

@@ -58,6 +58,14 @@ mock.module("./trainerToolLoop.js", () => ({
 			};
 			yield {
 				type: "TOOL_RESULT",
+				toolCallId: "tc-0",
+				toolName: "get_health",
+				content: "Resting HR 52",
+				display: { days: [] },
+				timestamp: 0,
+			};
+			yield {
+				type: "TOOL_RESULT",
 				toolCallId: "tc-1",
 				toolName: "sync_training_plan",
 				content: "Created 2 planned workout(s)",
@@ -112,6 +120,13 @@ describe("runPlanRefresh", () => {
 			weekStart: "2026-12-07",
 			summary: "Week ahead: two rides.",
 		});
+		const persisted = logUpsertInput as {
+			toolCalls: Array<{ id: string; name: string }>;
+		};
+		expect(persisted.toolCalls.map((tc) => tc.name)).toEqual([
+			"sync_training_plan",
+		]);
+		expect(persisted.toolCalls[0]?.id).toBe("tc-1");
 		expect(narrativeInput).toEqual({
 			userId: "user-a",
 			weekKey: "2026-W50",
