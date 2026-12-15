@@ -9,6 +9,7 @@ import type {
 } from "@fit-analyzer/shared";
 import type { UIToolCall } from "@fit-analyzer/shared";
 import { Header } from "./components/Header";
+import { MobileTabBar, Sidebar } from "./components/Navbar";
 import { FileDropZone } from "./components/FileDropZone";
 import { ActivityHistory } from "./components/ActivityHistory";
 import { AnalysisView } from "./components/AnalysisView";
@@ -331,10 +332,6 @@ function App() {
 		[],
 	);
 
-	const handleOpenTrainer = useCallback(() => {
-		navigate("/trainer");
-	}, [navigate]);
-
 	const handleSendAnalysisToTrainer = useCallback(
 		async (text: string, toolCalls?: UIToolCall[]) => {
 			if (!activityId || !text.trim()) return;
@@ -388,50 +385,56 @@ function App() {
 	) : null;
 
 	return (
-		<div className="h-dvh flex flex-col bg-[#0f0b1a] overflow-hidden">
-			<Header
-				onUploadNew={handleUploadNew}
-				onOpenTrainer={handleOpenTrainer}
-				user={user}
-			/>
+		<div className="h-dvh flex bg-[#0f0b1a] overflow-hidden">
+			<Sidebar onUploadNew={handleUploadNew} user={user} />
 
-			<Routes>
-				<Route
-					path="/"
-					element={
-						<ActivityHistory
-							activities={activities}
-							sessions={sessions}
-							loading={historyLoading}
-							onSelect={handleSelectActivity}
-							onDelete={handleDeleteActivity}
-							onUploadNew={handleUploadNew}
+			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+				<Header onUploadNew={handleUploadNew} user={user} />
+
+				<main className="flex min-h-0 flex-1 flex-col overflow-hidden">
+					<Routes>
+						<Route
+							path="/"
+							element={
+								<ActivityHistory
+									activities={activities}
+									sessions={sessions}
+									loading={historyLoading}
+									onSelect={handleSelectActivity}
+									onDelete={handleDeleteActivity}
+									onUploadNew={handleUploadNew}
+								/>
+							}
 						/>
-					}
-				/>
-				<Route
-					path="/upload"
-					element={<FileDropZone onFileParsed={handleFileParsed} />}
-				/>
-				<Route path="/activity/:id" element={analysisContent} />
-				<Route
-					path="/trainer/:threadId?"
-					element={
-						<TrainerView activityId="general" onBack={() => navigate(-1)} />
-					}
-				/>
-				<Route path="/stats" element={<StatsPage />} />
-				<Route path="/plan" element={<TrainingPlanPage />} />
-				<Route path="/events" element={<EventsPage />} />
-				<Route
-					path="/settings"
-					element={
-						<SettingsPage user={user} onActivitiesChanged={loadActivities} />
-					}
-				/>
-			</Routes>
-			<InstallPrompt />
-			<BuildFooter />
+						<Route
+							path="/upload"
+							element={<FileDropZone onFileParsed={handleFileParsed} />}
+						/>
+						<Route path="/activity/:id" element={analysisContent} />
+						<Route
+							path="/trainer/:threadId?"
+							element={
+								<TrainerView activityId="general" onBack={() => navigate(-1)} />
+							}
+						/>
+						<Route path="/stats" element={<StatsPage />} />
+						<Route path="/plan" element={<TrainingPlanPage />} />
+						<Route path="/events" element={<EventsPage />} />
+						<Route
+							path="/settings"
+							element={
+								<SettingsPage
+									user={user}
+									onActivitiesChanged={loadActivities}
+								/>
+							}
+						/>
+					</Routes>
+				</main>
+				<InstallPrompt />
+				<BuildFooter />
+				<MobileTabBar />
+			</div>
 		</div>
 	);
 }

@@ -46,6 +46,7 @@ export default defineConfig({
 	plugins: [react(), tailwindcss(), silenceProxyEpipe],
 	server: {
 		host: "0.0.0.0",
+		allowedHosts: ["dev.fsc.lab.cirosec.local"],
 		proxy: {
 			"/api": {
 				target: "http://localhost:3001",

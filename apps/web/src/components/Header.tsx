@@ -1,81 +1,53 @@
-import { Activity } from "lucide-react";
+import { Activity, Settings, Upload } from "lucide-react";
+import { Link, useMatch } from "react-router-dom";
 import type { UserInfo } from "../lib/api";
-import { Navbar } from "./Navbar";
+import { UserAvatar } from "./UserAvatar";
 
 interface HeaderProps {
 	onUploadNew: () => void;
-	onOpenTrainer: () => void;
 	user?: UserInfo | null;
 }
 
-function getInitials(user: UserInfo): string {
-	const displayName = user.name || user.username;
-	const parts = displayName.trim().split(/\s+/);
-	if (parts.length >= 2) {
-		return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-	}
-	return displayName.slice(0, 2).toUpperCase();
-}
+export function Header({ onUploadNew, user }: HeaderProps) {
+	const isAnalysis = useMatch("/activity/:id");
+	const isSettings = useMatch("/settings");
 
-function getAvatarColor(username: string): string {
-	const colors = [
-		"#8b5cf6",
-		"#6366f1",
-		"#3b82f6",
-		"#06b6d4",
-		"#14b8a6",
-		"#10b981",
-		"#f59e0b",
-		"#ef4444",
-		"#ec4899",
-		"#f97316",
-	];
-	let hash = 0;
-	for (let i = 0; i < username.length; i++) {
-		hash = username.charCodeAt(i) + ((hash << 5) - hash);
-	}
-	return colors[Math.abs(hash) % colors.length];
-}
-
-export function Header({ onUploadNew, onOpenTrainer, user }: HeaderProps) {
 	return (
-		<header className="sticky top-0 z-50 flex items-center justify-between gap-3 px-3 py-3 sm:px-6 sm:py-4 border-b border-[rgba(139,92,246,0.1)] bg-[#0f0b1a]">
-			<div className="flex items-center gap-2 sm:gap-3 min-w-0">
-				<div className="flex items-center justify-center w-9 h-9 sm:w-10 sm:h-10 rounded-lg bg-[#8b5cf6]/20 shrink-0">
-					<Activity className="w-4 h-4 sm:w-5 sm:h-5 text-[#8b5cf6]" />
+		<header className="md:hidden sticky top-0 z-50 flex items-center justify-between gap-3 px-4 py-3 border-b border-[rgba(139,92,246,0.1)] bg-[#0f0b1a]/95 backdrop-blur">
+			<Link to="/" className="flex items-center gap-2.5 min-w-0">
+				<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-gradient-to-br from-[#8b5cf6] to-[#6d28d9] shrink-0">
+					<Activity className="w-4 h-4 text-white" />
 				</div>
-				<div className="min-w-0">
-					<h1 className="text-base sm:text-lg font-bold text-[#f1f5f9] leading-tight truncate">
-						FIT Analyzer
-					</h1>
-					<p className="hidden sm:block text-xs text-[#94a3b8]">
-						Training Data Visualization
-					</p>
-				</div>
-			</div>
+				<h1 className="text-base font-bold text-[#f1f5f9] leading-tight truncate">
+					FIT Analyzer
+				</h1>
+			</Link>
 
-			<div className="flex items-center gap-2 sm:gap-3 shrink-0">
-				<Navbar onUploadNew={onUploadNew} onOpenTrainer={onOpenTrainer} />
-
+			<div className="flex items-center gap-1.5 shrink-0">
+				{isAnalysis && (
+					<button
+						type="button"
+						onClick={onUploadNew}
+						className="flex items-center justify-center w-9 h-9 rounded-lg text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06] transition-colors cursor-pointer"
+						title="Load New File"
+					>
+						<Upload className="w-[18px] h-[18px]" />
+					</button>
+				)}
+				<Link
+					to="/settings"
+					className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors ${
+						isSettings
+							? "text-[#c4b5fd] bg-[#8b5cf6]/20"
+							: "text-[#94a3b8] hover:text-[#f1f5f9] hover:bg-white/[0.06]"
+					}`}
+					title="Settings"
+				>
+					<Settings className="w-[18px] h-[18px]" />
+				</Link>
 				{user && (
-					<div className="flex items-center gap-2.5 pl-2 sm:pl-3 border-l border-[rgba(139,92,246,0.15)]">
-						<div className="text-right hidden sm:block">
-							<p className="text-sm font-medium text-[#f1f5f9] leading-tight">
-								{user.name || user.username}
-							</p>
-							{user.name && user.username && user.name !== user.username && (
-								<p className="text-xs text-[#94a3b8] leading-tight">
-									{user.username}
-								</p>
-							)}
-						</div>
-						<div
-							className="flex items-center justify-center w-8 h-8 sm:w-9 sm:h-9 rounded-full text-xs sm:text-sm font-bold text-white shrink-0"
-							style={{ backgroundColor: getAvatarColor(user.username) }}
-							title={`${user.name || user.username} (${user.email})`}
-						>
-							{getInitials(user)}
-						</div>
+					<div className="ml-1">
+						<UserAvatar user={user} size="sm" />
 					</div>
 				)}
 			</div>
