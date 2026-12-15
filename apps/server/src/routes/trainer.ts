@@ -277,11 +277,15 @@ trainer.post("/analyze/:activityId", async (c) => {
 		});
 
 		const accumulated = createLoopAccumulator();
+		let completed = false;
 		const wrappedStream = (async function* () {
 			try {
 				for await (const chunk of stream) {
 					accumulateChunk(accumulated, chunk);
 					yield chunk;
+				}
+				if (!c.req.raw.signal.aborted) {
+					completed = true;
 				}
 			} catch (error) {
 				console.error(
@@ -305,16 +309,18 @@ trainer.post("/analyze/:activityId", async (c) => {
 							activityId,
 							userId,
 						);
-						// Hidden second call (ADR-0008): file durable notes from the
-						// finished report; never blocks or reaches the client.
-						void fileAnalysisTrainingNotes(userId, activityId, report).catch(
-							(err) => {
-								console.error(
-									`[analyze] Training-state filing failed for activity ${activityId}:`,
-									err,
-								);
-							},
-						);
+						// Hidden second call (ADR-0008): file durable notes only from a
+						// completed report; never blocks or reaches the client.
+						if (completed) {
+							void fileAnalysisTrainingNotes(userId, activityId, report).catch(
+								(err) => {
+									console.error(
+										`[analyze] Training-state filing failed for activity ${activityId}:`,
+										err,
+									);
+								},
+							);
+						}
 					} catch (err) {
 						console.error(
 							`[analyze] Failed to persist analysis for activity ${activityId}:`,
