@@ -36,6 +36,7 @@ import {
 	sanitizeMessagesForModel,
 } from "../lib/providerConfig.js";
 import { threadRepo } from "../lib/threadRepo.js";
+import { expireCoachThreads } from "../lib/threadExpiry.js";
 import { getToolDefinitions } from "../lib/tools/registry.js";
 import { withSettledResult } from "../lib/trainerLoopAccumulator.js";
 import {
@@ -273,6 +274,8 @@ trainer.get("/models", async (c) => {
 trainer.get("/threads/:activityId", (c) => {
 	const userId = getUserId(c);
 	const { activityId } = c.req.param();
+	// Sweep before listing so an expired Coach thread never flashes back in.
+	expireCoachThreads();
 	const threads = threadRepo.listByActivity(userId, activityId);
 	return c.json({ threads });
 });

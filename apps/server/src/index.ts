@@ -24,11 +24,19 @@ import {
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
 import { runCompareRemovalMigration } from "./lib/compareRemovalMigration.js";
 import { startActivityAnalysisWorker } from "./lib/activityAnalysis.js";
+import {
+	expireCoachThreads,
+	startThreadExpiryScheduler,
+} from "./lib/threadExpiry.js";
 
 initTools();
 
 // One-time Compare-mode removal and Training state extraction (ADR-0009).
 await runCompareRemovalMigration();
+
+// Coach chat threads are throwaway: sweep threads inactive for over 24h.
+expireCoachThreads();
+startThreadExpiryScheduler();
 
 // Activity analysis: rides are queued for the coach as they are imported.
 // A run interrupted by a restart is put back in line, then the queue starts.
