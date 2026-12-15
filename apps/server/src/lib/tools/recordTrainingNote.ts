@@ -4,8 +4,7 @@ import type { ToolHandler } from "./registry.js";
 import { trainingNotesRepo } from "../trainingNotesRepo.js";
 import type { TrainingNotesRepo } from "../trainingNotesRepo.js";
 import { todayInTrainingTimezone } from "../trainingToday.js";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { isTrainingNoteType, parseUntilDate } from "../noteInputValidation.js";
 
 export const recordTrainingNoteDefinition: ToolDefinition = {
 	name: "record_training_note",
@@ -58,7 +57,7 @@ export function createRecordTrainingNoteHandler(
 ): ToolHandler {
 	return async (args, context) => {
 		const type = args.type;
-		if (type !== "constraint" && type !== "feedback" && type !== "narrative") {
+		if (!isTrainingNoteType(type)) {
 			return notSaved();
 		}
 		const text = typeof args.text === "string" ? args.text.trim() : "";
@@ -67,10 +66,12 @@ export function createRecordTrainingNoteHandler(
 		const rawUntil = args.untilDate;
 		let untilDate: string | null = null;
 		if (rawUntil !== undefined && rawUntil !== null && rawUntil !== "") {
-			if (typeof rawUntil !== "string" || !DATE_RE.test(rawUntil.trim())) {
+			const trimmed = typeof rawUntil === "string" ? rawUntil.trim() : rawUntil;
+			const parsed = parseUntilDate(trimmed);
+			if (!parsed.ok || parsed.value === undefined) {
 				return notSaved();
 			}
-			untilDate = rawUntil.trim();
+			untilDate = parsed.value;
 		}
 
 		const today = todayForUser(context.userId);

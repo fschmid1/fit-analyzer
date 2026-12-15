@@ -1,8 +1,5 @@
 import { Hono } from "hono";
-import type {
-	CreateTrainingNoteBody,
-	UpdateTrainingNoteBody,
-} from "@fit-analyzer/shared";
+import type { UpdateTrainingNoteBody } from "@fit-analyzer/shared";
 import { getUserId } from "../lib/getUserId.js";
 import {
 	trainingNotesRepo,
@@ -13,25 +10,10 @@ import {
 	planRefreshLogRepo,
 	type PlanRefreshLogRepo,
 } from "../lib/planRefreshLogRepo.js";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-function isValidDate(value: unknown): value is string {
-	return (
-		typeof value === "string" &&
-		DATE_RE.test(value) &&
-		!Number.isNaN(Date.parse(`${value}T00:00:00Z`))
-	);
-}
-
-function parseUntilDate(
-	raw: unknown,
-): { ok: true; value: string | null | undefined } | { ok: false } {
-	if (raw === undefined) return { ok: true, value: undefined };
-	if (raw === null) return { ok: true, value: null };
-	if (isValidDate(raw)) return { ok: true, value: raw };
-	return { ok: false };
-}
+import {
+	isTrainingNoteType,
+	parseUntilDate,
+} from "../lib/noteInputValidation.js";
 
 export interface TrainingStateRouteDeps {
 	notesRepo?: TrainingNotesRepo;
@@ -65,16 +47,17 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 			return c.json({ error: "Unauthorized" }, 401);
 		}
 
-		let body: CreateTrainingNoteBody | null;
+		let body: Record<string, unknown> | null;
 		try {
-			body = await c.req.json<CreateTrainingNoteBody>();
+			body = await c.req.json<Record<string, unknown>>();
 		} catch {
 			body = null;
 		}
 		if (!body || typeof body !== "object") {
 			return c.json({ error: "Invalid request body" }, 400);
 		}
-		if (body.type !== "constraint" && body.type !== "feedback") {
+		const type = body.type;
+		if (!isTrainingNoteType(type) || type === "narrative") {
 			return c.json(
 				{
 					error:
@@ -92,7 +75,7 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 		}
 
 		const note = notesRepo.create(userId, {
-			type: body.type,
+			type,
 			text: body.text,
 			untilDate: untilDate.value ?? null,
 			author: "athlete",
