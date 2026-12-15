@@ -40,6 +40,20 @@ _Avoid_: ride summary, ride report, AI analysis, review (the summary is the reco
 A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu as a summary and shown in Activity History beside the rides, with its notes and tags. Read-only and never charted; the coach uses it as load and scheduling context. Distinct from an **Activity**, which is a ride.
 _Avoid_: activity, workout, gym log
 
+### Training state
+
+**Training state**:
+The per-athlete store shown on the Plan page: the coach's weekly narrative, the athlete's constraints and feedback, and the Refresh log. A chat thread holds no durable state, so any thread can be deleted without the coach losing anything.
+_Avoid_: memory, context, thread history
+
+**Training note**:
+One entry of Training state. The athlete can delete any note, and can add or edit constraints and feedback by hand; the narrative is written by the coach.
+_Avoid_: memory entry, note (bare "note" is ambiguous with activity notes)
+
+**Refresh log**:
+The list on the Plan page of past Plan refreshes, one entry per Plan week.
+_Avoid_: refresh history, thread
+
 ### Trainer chat
 
 **Attachment**:

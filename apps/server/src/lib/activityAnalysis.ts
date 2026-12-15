@@ -5,8 +5,10 @@ import type {
 	StoredRecord,
 	UIToolCall,
 } from "@fit-analyzer/shared";
+import { isSilentToolName } from "@fit-analyzer/shared";
 import type { ModelMessage } from "@tanstack/ai";
 import { db } from "../db.js";
+import { fileAnalysisTrainingNotes } from "./analysisNoteFiling.js";
 import {
 	getCoachInstructionsSettings,
 	getCoachModelSettings,
@@ -212,7 +214,9 @@ async function prepareRun(
 			provider: providerConfig.provider,
 			includeReasoning: providerConfig.includeReasoning,
 			userId,
-			tools: getToolDefinitions(),
+			// Filing happens in the hidden second call after the report, not in
+			// the report's own tool loop (ADR-0009).
+			tools: getToolDefinitions().filter((t) => !isSilentToolName(t.name)),
 		},
 	};
 }
@@ -267,7 +271,16 @@ function settle(
 	outcome: LoopOutcome,
 ): void {
 	if (outcome.type === "finished" && text.trim()) {
-		repo.markDone(activityId, userId, text.trim(), toolCalls);
+		const report = text.trim();
+		repo.markDone(activityId, userId, report, toolCalls);
+		// Hidden second call (ADR-0009): file durable notes only from a
+		// completed report; never blocks or reaches the client.
+		void fileAnalysisTrainingNotes(userId, activityId, report).catch((err) => {
+			console.error(
+				`[analyze] Training state filing failed for activity ${activityId}:`,
+				err,
+			);
+		});
 		return;
 	}
 	if (outcome.type === "finished") {

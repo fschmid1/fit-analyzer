@@ -237,14 +237,65 @@ export interface HealthAutoExportSettings {
 	lastSyncAt: string | null;
 }
 
-export interface CompareSettings {
-	compareThreadIds: string[];
-	compareEnabled: boolean;
+// --- Training state (ADR-0009) ---
+
+/** The three kinds of Training note. */
+export type TrainingNoteType = "constraint" | "feedback" | "narrative";
+
+/** Who wrote a Training note. Athlete-authored notes are never overwritten by the coach. */
+export type TrainingNoteAuthor = "coach" | "athlete";
+
+/** One entry of Training state. */
+export interface TrainingNote {
+	id: string;
+	type: TrainingNoteType;
+	text: string;
+	/** YYYY-MM-DD; the note drops out of the coach prompt after this date. */
+	untilDate: string | null;
+	/** YYYY-MM-DD the note was written. */
+	writtenDate: string;
+	author: TrainingNoteAuthor;
+	/** Plan week key for narrative notes (one narrative per Plan week). */
+	weekKey: string | null;
+	createdAt: string;
+	updatedAt: string;
 }
 
-export interface UpdateCompareSettingsBody {
-	compareThreadIds?: string[];
-	compareEnabled?: boolean;
+/** Response body for GET /api/training-state/notes. */
+export interface TrainingNotesResponse {
+	notes: TrainingNote[];
+}
+
+/** Body for POST /api/training-state/notes (athlete hand-written note). */
+export interface CreateTrainingNoteBody {
+	type: "constraint" | "feedback";
+	text: string;
+	untilDate?: string | null;
+}
+
+/** Body for PATCH /api/training-state/notes/:id. */
+export interface UpdateTrainingNoteBody {
+	text?: string;
+	untilDate?: string | null;
+}
+
+/** One entry in the Refresh log: the summary and tool card(s) of a Plan refresh for a Plan week. */
+export interface PlanRefreshLogEntry {
+	id: string;
+	/** ISO week key of the Plan week, e.g. "2026-W50". */
+	weekKey: string;
+	/** Monday (YYYY-MM-DD) of the Plan week. */
+	weekStart: string | null;
+	summary: string;
+	/** The tool calls the refresh made (the Plan sync card). */
+	toolCalls: UIToolCall[];
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** Response body for GET /api/training-state/refresh-log. */
+export interface PlanRefreshLogResponse {
+	entries: PlanRefreshLogEntry[];
 }
 
 // --- Health & stats types ---
@@ -356,8 +407,8 @@ export const APPROX_CHARS_PER_TOKEN = 4;
 
 /**
  * The activity id every general (non-activity) trainer thread is filed under.
- * The web opens `TrainerView` with this id and the server uses it to find the
- * user's general thread for unattended Plan refresh writes.
+ * The web opens `TrainerView` with this id. Threads are throwaway chats: the
+ * Plan refresh reads Training state, never a general thread (ADR-0009).
  */
 export const GENERAL_ACTIVITY_ID = "general";
 
@@ -497,6 +548,16 @@ export interface HealthHistoryEntry {
 }
 
 // --- Tool system types ---
+
+/**
+ * Tools whose calls are silent: no Tool card is rendered and their result only
+ * says whether the action was saved (ADR-0009).
+ */
+export const SILENT_TOOL_NAMES = ["record_training_note"] as const;
+
+export function isSilentToolName(name: string): boolean {
+	return (SILENT_TOOL_NAMES as readonly string[]).includes(name);
+}
 
 export interface ToolParameter {
 	type: "string" | "number" | "boolean" | "array" | "object";

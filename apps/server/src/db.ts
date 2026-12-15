@@ -595,22 +595,6 @@ try {
 	/* column already exists */
 }
 
-// Migration: add compare-mode settings to user_settings
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN compare_thread_ids TEXT NOT NULL DEFAULT '[]'",
-	);
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN compare_enabled INTEGER NOT NULL DEFAULT 0",
-	);
-} catch {
-	/* column already exists */
-}
-
 // Migration: add Health Auto Export settings to user_settings
 try {
 	db.exec("ALTER TABLE user_settings ADD COLUMN hae_api_token TEXT");
@@ -747,6 +731,52 @@ db.exec(`
 `);
 db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_profile_changes_user_created ON profile_changes(user_id, created_at DESC, id)",
+);
+
+// Training state (ADR-0009): per-athlete notes the coach carries between
+// throwaway chat threads — constraints, feedback and one narrative per Plan
+// week. Notes stay in the store after their until-date; only the prompt drops
+// them.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS training_notes (
+    id           TEXT PRIMARY KEY,
+    user_id      TEXT NOT NULL,
+    type         TEXT NOT NULL,
+    text         TEXT NOT NULL,
+    until_date   TEXT,
+    written_date TEXT NOT NULL,
+    author       TEXT NOT NULL,
+    week_key     TEXT,
+    created_at   TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at   TEXT NOT NULL DEFAULT (datetime('now'))
+  )
+`);
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_training_notes_user_type_date ON training_notes(user_id, type, written_date DESC)",
+);
+db.exec(`
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_training_notes_narrative_week
+    ON training_notes(user_id, week_key)
+    WHERE type = 'narrative' AND week_key IS NOT NULL
+`);
+
+// Refresh log (ADR-0009): one entry per Plan week holding the Plan refresh's
+// summary and Plan sync tool card. The refresh writes no chat thread.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS plan_refresh_log (
+    id         TEXT PRIMARY KEY,
+    user_id    TEXT NOT NULL,
+    week_key   TEXT NOT NULL,
+    week_start TEXT,
+    summary    TEXT NOT NULL,
+    tool_calls TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, week_key)
+  )
+`);
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_plan_refresh_log_user_week ON plan_refresh_log(user_id, week_key DESC)",
 );
 
 export { db };

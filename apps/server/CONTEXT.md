@@ -44,6 +44,20 @@ _Avoid_: ride summary, ride report, AI analysis, review (the summary is the reco
 A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu as a summary: date, sport, duration, heart rate, training load, kilograms lifted, notes and tags. The coach reads it as load and scheduling context and never analyses it like an **Activity**, which is a recorded ride. Distinct from a **Planned workout**, which is prescribed.
 _Avoid_: activity, workout, gym log, session (bare "session" is ambiguous)
 
+### Training state
+
+**Training state**:
+The per-athlete store of everything the coach needs between conversations: constraints, feedback and the weekly narrative. A chat thread holds no durable state, so any thread can be deleted without the coach losing anything.
+_Avoid_: memory, context (the prompt context of one turn), thread history
+
+**Training note**:
+One entry of Training state: a type (constraint, feedback or narrative), text, an optional until-date, the date written and its author (coach or athlete). Distinct from a profile value such as FTP or zones, which is changed only after the athlete confirms.
+_Avoid_: memory entry, note (bare "note" is ambiguous with activity notes)
+
+**Refresh log**:
+The list on the Plan page of past Plan refreshes, one entry per Plan week, each with the coach's summary and its Plan sync card.
+_Avoid_: refresh history, thread (the refresh writes to no thread)
+
 ### Trainer chat
 
 **Attachment**:
@@ -97,7 +111,7 @@ The Mon–Sun calendar week in the athlete's training timezone; the unit a Plan 
 _Avoid_: rolling week, next 7 days
 
 **Plan refresh**:
-The regeneration and Plan sync of the coach's forward plan that makes the upcoming Plan week current, whether it runs on the weekly schedule or on demand. Always a Plan sync, so an unchanged plan writes nothing new.
+The regeneration and Plan sync of the coach's forward plan that makes the upcoming Plan week current, whether it runs on the weekly schedule or on demand. Always a Plan sync, so an unchanged plan writes nothing new. It reads Training state, never a chat thread, and writes its summary to the Refresh log.
 _Avoid_: replan, reschedule
 
 **Refresh watermark**:

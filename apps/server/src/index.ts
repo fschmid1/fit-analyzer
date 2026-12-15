@@ -10,6 +10,7 @@ import { heatmap } from "./routes/heatmap.js";
 import { me } from "./routes/me.js";
 import { strava } from "./routes/strava.js";
 import { trainer } from "./routes/trainer.js";
+import { trainingState } from "./routes/trainingState.js";
 import { wahoo } from "./routes/wahoo.js";
 import { google } from "./routes/google.js";
 import { intervalsIcu } from "./routes/intervalsIcu.js";
@@ -21,9 +22,13 @@ import {
 	startPlanRefreshScheduler,
 } from "./lib/planRefreshScheduler.js";
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
+import { runCompareRemovalMigration } from "./lib/compareRemovalMigration.js";
 import { startActivityAnalysisWorker } from "./lib/activityAnalysis.js";
 
 initTools();
+
+// One-time Compare-mode removal and Training state extraction (ADR-0009).
+await runCompareRemovalMigration();
 
 // Activity analysis: rides are queued for the coach as they are imported.
 // A run interrupted by a restart is put back in line, then the queue starts.
@@ -58,6 +63,7 @@ app.route("/api/intervals-icu", intervalsIcu);
 app.route("/api/plan", plan);
 app.route("/api/sessions", sessions);
 app.route("/api/trainer", trainer);
+app.route("/api/training-state", trainingState);
 app.route("/api/wahoo", wahoo);
 
 // Serve the built frontend static files (in production, ./public contains the web build)

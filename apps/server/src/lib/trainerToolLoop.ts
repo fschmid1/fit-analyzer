@@ -1,5 +1,6 @@
 import type { ModelMessage, StreamChunk, ToolCall } from "@tanstack/ai";
 import type { ToolDefinition, ToolStreamChunk } from "@fit-analyzer/shared";
+import { isSilentToolName } from "@fit-analyzer/shared";
 import { executeTool, getToolDefinitions } from "./tools/registry.js";
 import type { ToolHandlerContext } from "./tools/registry.js";
 import { createOllamaTrainerStream } from "./ollamaTrainerStream.js";
@@ -130,6 +131,7 @@ export async function* createTrainerToolLoop(
 		let textStarted = false;
 		let textEnded = false;
 		const partialToolCalls = new Map<string, ToolCallObservation>();
+		const silentToolCallIds = new Set<string>();
 
 		for await (const chunk of stream) {
 			if (!isFirstRound && chunk.type === "RUN_STARTED") {
@@ -145,6 +147,14 @@ export async function* createTrainerToolLoop(
 					name: chunk.toolName,
 					arguments: args ?? {},
 				});
+				if (isSilentToolName(chunk.toolName)) {
+					silentToolCallIds.add(chunk.toolCallId);
+					continue;
+				}
+			}
+
+			if (chunk.type === "TOOL_CALL_ARGS") {
+				if (silentToolCallIds.has(chunk.toolCallId)) continue;
 			}
 
 			if (chunk.type === "TOOL_CALL_END") {
@@ -154,6 +164,10 @@ export async function* createTrainerToolLoop(
 					name: chunk.toolName,
 					arguments: args ?? {},
 				});
+				if (isSilentToolName(chunk.toolName)) {
+					silentToolCallIds.add(chunk.toolCallId);
+					continue;
+				}
 			}
 
 			if (chunk.type === "RUN_FINISHED") {
@@ -230,15 +244,17 @@ export async function* createTrainerToolLoop(
 				toolContext,
 			);
 
-			yield {
-				type: "TOOL_RESULT",
-				toolCallId: obs.id,
-				toolName: obs.name,
-				content: toolResult.content,
-				display: toolResult.display,
-				error: toolResult.error,
-				timestamp: Date.now(),
-			} satisfies ToolStreamChunk;
+			if (!isSilentToolName(obs.name)) {
+				yield {
+					type: "TOOL_RESULT",
+					toolCallId: obs.id,
+					toolName: obs.name,
+					content: toolResult.content,
+					display: toolResult.display,
+					error: toolResult.error,
+					timestamp: Date.now(),
+				} satisfies ToolStreamChunk;
+			}
 
 			const content = toolResult.error
 				? `Error: ${toolResult.error}`

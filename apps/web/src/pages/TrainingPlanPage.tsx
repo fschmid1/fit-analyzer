@@ -14,8 +14,10 @@ import {
 	renderWorkoutSteps,
 	totalWorkoutMinutes,
 } from "@fit-analyzer/shared";
+import { formatDay } from "../lib/formatters";
 import { fetchTrainingPlan, refreshTrainingPlan } from "../lib/api";
 import { AnimatedButton } from "../components/AnimatedButton";
+import { TrainingStatePanel } from "../components/TrainingStatePanel";
 import { Link } from "react-router-dom";
 
 /** Group workouts into Mon–Sun Plan weeks, oldest week first. */
@@ -33,14 +35,6 @@ function groupByWeek(
 		weeks.set(week.key, entry);
 	}
 	return [...weeks.values()].sort((a, b) => a.start.localeCompare(b.start));
-}
-
-function formatDay(date: string): string {
-	return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-		weekday: "long",
-		month: "short",
-		day: "numeric",
-	});
 }
 
 function WorkoutRow({ workout }: { workout: PlanWorkout }) {
@@ -92,6 +86,7 @@ export function TrainingPlanPage() {
 	const [refreshing, setRefreshing] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
+	const [trainingStateReloadKey, setTrainingStateReloadKey] = useState(0);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -116,6 +111,7 @@ export function TrainingPlanPage() {
 		try {
 			const result = await refreshTrainingPlan();
 			setPlan(result.plan);
+			setTrainingStateReloadKey((k) => k + 1);
 			setNotice(`Plan refreshed for ${result.weekKey}.`);
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Failed to refresh plan");
@@ -212,7 +208,12 @@ export function TrainingPlanPage() {
 						>
 							<header className="flex items-baseline justify-between gap-3 mb-2">
 								<h3 className="text-sm font-semibold text-[#f1f5f9]">
-									Week of {formatDay(week.start)}
+									Week of{" "}
+									{formatDay(week.start, {
+										weekday: "long",
+										month: "short",
+										day: "numeric",
+									})}
 								</h3>
 								<span className="text-[10px] font-mono uppercase tracking-[0.14em] text-[#7c6fa0]">
 									{week.key}
@@ -226,6 +227,8 @@ export function TrainingPlanPage() {
 						</section>
 					))
 				)}
+
+				<TrainingStatePanel key={trainingStateReloadKey} />
 			</div>
 		</div>
 	);

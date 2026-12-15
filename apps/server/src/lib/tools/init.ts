@@ -61,6 +61,10 @@ import {
 	removePlannedWorkoutsDefinition,
 	removePlannedWorkoutsHandler,
 } from "./planSync.js";
+import {
+	recordTrainingNoteDefinition,
+	recordTrainingNoteHandler,
+} from "./recordTrainingNote.js";
 
 let initialized = false;
 
@@ -88,4 +92,5 @@ export function initTools(): void {
 	registerTool(healthDataDefinition, healthDataHandler);
 	registerTool(syncTrainingPlanDefinition, syncTrainingPlanHandler);
 	registerTool(removePlannedWorkoutsDefinition, removePlannedWorkoutsHandler);
+	registerTool(recordTrainingNoteDefinition, recordTrainingNoteHandler);
 }

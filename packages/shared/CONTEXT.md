@@ -68,6 +68,16 @@ _Avoid_: scheduled ride, appointment, training plan (the plan as a whole)
 The IANA time zone that places planned workouts in the user's day. One athlete-level value, stored in user settings and shared by every plan target; coach scheduling, Plan sync and the weekly refresh all use it. Google captures it once at connect, but it is not owned by a target.
 _Avoid_: locale, server time, UTC offset
 
+### Training state
+
+**Training state**:
+The per-athlete store of what the coach needs between conversations. A chat thread holds no durable state: the plan lives on plan targets, profile values in settings, and everything else here.
+_Avoid_: memory, context, thread history
+
+**Training note**:
+One entry of Training state: a type (constraint, feedback or narrative), text, an optional until-date, the date written and its author (coach or athlete).
+_Avoid_: memory entry, note
+
 ### Integrations
 
 **Plan target**:

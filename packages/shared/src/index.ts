@@ -30,8 +30,14 @@ export type {
 	UpdateOpenwearablesSettingsBody,
 	HealthAutoExportSettings,
 	HealthSource,
-	CompareSettings,
-	UpdateCompareSettingsBody,
+	TrainingNote,
+	TrainingNoteType,
+	TrainingNoteAuthor,
+	TrainingNotesResponse,
+	CreateTrainingNoteBody,
+	UpdateTrainingNoteBody,
+	PlanRefreshLogEntry,
+	PlanRefreshLogResponse,
 	HealthData,
 	HealthContext,
 	HealthMetric,
@@ -89,6 +95,8 @@ export {
 	GENERAL_ACTIVITY_ID,
 	GENERAL_THREAD_NAME,
 	PROFILE_CHANGE_SOURCE_LABELS,
+	SILENT_TOOL_NAMES,
+	isSilentToolName,
 } from "./types.js";
 
 export type {
