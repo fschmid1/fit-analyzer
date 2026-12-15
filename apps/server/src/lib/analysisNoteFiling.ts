@@ -1,9 +1,4 @@
-import type { ModelMessage } from "@tanstack/ai";
-import { getCoachModelSettings } from "./coachSettings.js";
-import { getProviderConfig } from "./providerConfig.js";
-import { createTrainerToolLoop } from "./trainerToolLoop.js";
-import { recordTrainingNoteDefinition } from "./tools/recordTrainingNote.js";
-import { buildTrainingStateGuidance } from "./trainingStateGuidance.js";
+import { runHiddenTrainingStateCall } from "./hiddenTrainingStateCall.js";
 
 /**
  * Hidden Training-state filing after a single-Activity analysis (ADR-0008).
@@ -55,50 +50,21 @@ export async function fileAnalysisTrainingNotes(
 ): Promise<boolean> {
 	if (!hasFilingCandidate(report)) return false;
 
-	// Always the athlete's global coach model — never a thread override.
-	const model = (await getCoachModelSettings(userId)).coachModel;
-	const providerConfig = await getProviderConfig(model);
-	if (!providerConfig.apiKey) {
-		console.warn(
-			`[analyze] Skipping Training-state filing for ${activityId}: ${providerConfig.apiKeyEnvName} is not configured`,
-		);
-		return false;
-	}
-
-	const systemPrompt = [
-		FILING_SYSTEM_PROMPT,
-		buildTrainingStateGuidance(userId),
-	].join("\n\n");
-
-	const messages: ModelMessage[] = [
-		{
-			role: "user",
-			content: [
-				`Activity ID: ${activityId}`,
-				"The analysis report for this ride follows.",
-				"",
-				report.trim(),
-			].join("\n"),
-		},
-	];
-
-	const stream = createTrainerToolLoop({
-		baseUrl: providerConfig.baseUrl,
-		apiKey: providerConfig.apiKey,
-		model,
-		systemPrompt,
-		messages,
-		provider: providerConfig.provider,
-		includeReasoning: false,
+	return runHiddenTrainingStateCall({
 		userId,
-		tools: [recordTrainingNoteDefinition],
+		instructionPrompt: FILING_SYSTEM_PROMPT,
+		userMessage: [
+			`Activity ID: ${activityId}`,
+			"The analysis report for this ride follows.",
+			"",
+			report.trim(),
+		].join("\n"),
 		maxToolRounds: 2,
+		failureMessage: "Training-state filing failed",
+		onMissingApiKey: (apiKeyEnvName) => {
+			console.warn(
+				`[analyze] Skipping Training-state filing for ${activityId}: ${apiKeyEnvName} is not configured`,
+			);
+		},
 	});
-
-	for await (const chunk of stream) {
-		if (chunk.type === "RUN_ERROR") {
-			throw new Error(chunk.error?.message ?? "Training-state filing failed");
-		}
-	}
-	return true;
 }

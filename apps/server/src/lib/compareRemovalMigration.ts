@@ -1,13 +1,8 @@
 import type { Database } from "bun:sqlite";
-import type { ModelMessage } from "@tanstack/ai";
 import { db } from "../db.js";
 import { createThreadRepo } from "./threadRepo.js";
 import { messageRepo } from "./messageRepo.js";
-import { getCoachModelSettings } from "./coachSettings.js";
-import { getProviderConfig } from "./providerConfig.js";
-import { createTrainerToolLoop } from "./trainerToolLoop.js";
-import { recordTrainingNoteDefinition } from "./tools/recordTrainingNote.js";
-import { buildTrainingStateGuidance } from "./trainingStateGuidance.js";
+import { runHiddenTrainingStateCall } from "./hiddenTrainingStateCall.js";
 import { trainingNotesRepo } from "./trainingNotesRepo.js";
 import { threadRepo } from "./threadRepo.js";
 
@@ -93,41 +88,16 @@ async function extractTrainingStateFromGeneralThreads(userId: string) {
 	const existingIds = new Set(trainingNotesRepo.list(userId).map((n) => n.id));
 
 	try {
-		const model = (await getCoachModelSettings(userId)).coachModel;
-		const providerConfig = await getProviderConfig(model);
-		if (!providerConfig.apiKey) {
-			throw new Error(`${providerConfig.apiKeyEnvName} is not configured`);
-		}
-
-		const systemPrompt = [
-			EXTRACTION_SYSTEM_PROMPT,
-			buildTrainingStateGuidance(userId),
-		].join("\n\n");
-		const messages: ModelMessage[] = [
-			{
-				role: "user",
-				content: `Past general chat transcript for ${userId}:\n\n${transcript}`,
-			},
-		];
-
-		const stream = createTrainerToolLoop({
-			baseUrl: providerConfig.baseUrl,
-			apiKey: providerConfig.apiKey,
-			model,
-			systemPrompt,
-			messages,
-			provider: providerConfig.provider,
-			includeReasoning: false,
+		await runHiddenTrainingStateCall({
 			userId,
-			tools: [recordTrainingNoteDefinition],
+			instructionPrompt: EXTRACTION_SYSTEM_PROMPT,
+			userMessage: `Past general chat transcript for ${userId}:\n\n${transcript}`,
 			maxToolRounds: 3,
+			failureMessage: "Extraction failed",
+			onMissingApiKey: (apiKeyEnvName) => {
+				throw new Error(`${apiKeyEnvName} is not configured`);
+			},
 		});
-
-		for await (const chunk of stream) {
-			if (chunk.type === "RUN_ERROR") {
-				throw new Error(chunk.error?.message ?? "Extraction failed");
-			}
-		}
 	} catch (err) {
 		// A failed extraction must leave the athlete starting from their previous
 		// (normally empty) Training state, not half-extracted notes.
