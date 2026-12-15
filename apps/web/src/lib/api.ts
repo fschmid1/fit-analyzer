@@ -19,9 +19,11 @@ import {
 	type OpenwearablesSettings,
 	type ParsedActivity,
 	type PlanRefreshLogEntry,
+	type PlanRefreshLogResponse,
 	type PlanRefreshSettings,
 	type ProfileChangeEntry,
 	type TrainingNote,
+	type TrainingNotesResponse,
 	type CreateTrainingNoteBody,
 	type UpdateTrainingNoteBody,
 	type StravaClubEvent,
@@ -938,7 +940,7 @@ export async function fetchTrainingNotes(): Promise<TrainingNote[]> {
 		cache: "no-store",
 	});
 	if (!res.ok) throw new Error("Failed to load Training state");
-	const data = (await res.json()) as { notes: TrainingNote[] };
+	const data = (await res.json()) as TrainingNotesResponse;
 	return data.notes ?? [];
 }
 
@@ -1000,7 +1002,7 @@ export async function fetchRefreshLog(): Promise<PlanRefreshLogEntry[]> {
 		cache: "no-store",
 	});
 	if (!res.ok) throw new Error("Failed to load Refresh log");
-	const data = (await res.json()) as { entries: PlanRefreshLogEntry[] };
+	const data = (await res.json()) as PlanRefreshLogResponse;
 	return data.entries ?? [];
 }
 

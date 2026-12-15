@@ -1,5 +1,9 @@
 import { Hono } from "hono";
-import type { UpdateTrainingNoteBody } from "@fit-analyzer/shared";
+import type {
+	PlanRefreshLogResponse,
+	TrainingNotesResponse,
+	UpdateTrainingNoteBody,
+} from "@fit-analyzer/shared";
 import { getUserId } from "../lib/getUserId.js";
 import {
 	trainingNotesRepo,
@@ -35,7 +39,10 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 		} catch {
 			return c.json({ error: "Unauthorized" }, 401);
 		}
-		return c.json({ notes: notesRepo.list(userId) });
+		const response: TrainingNotesResponse = {
+			notes: notesRepo.list(userId),
+		};
+		return c.json(response);
 	});
 
 	// POST /api/training-state/notes — athlete hand-written constraint or feedback.
@@ -155,7 +162,10 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 		} catch {
 			return c.json({ error: "Unauthorized" }, 401);
 		}
-		return c.json({ entries: refreshLogRepo.list(userId) });
+		const response: PlanRefreshLogResponse = {
+			entries: refreshLogRepo.list(userId),
+		};
+		return c.json(response);
 	});
 
 	return trainingState;
