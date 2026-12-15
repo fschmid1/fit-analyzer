@@ -1,7 +1,7 @@
 import { runHiddenTrainingStateCall } from "./hiddenTrainingStateCall.js";
 
 /**
- * Hidden Training-state filing after a single-Activity analysis (ADR-0008).
+ * Hidden Training state filing after a single-Activity analysis (ADR-0008).
  * The analysis keeps its fixed section contract; instead of a tool loop around
  * it, a second model call reads the finished report and files durable feedback
  * or constraints through record_training_note. It uses the athlete's global
@@ -60,10 +60,10 @@ export async function fileAnalysisTrainingNotes(
 			report.trim(),
 		].join("\n"),
 		maxToolRounds: 2,
-		failureMessage: "Training-state filing failed",
+		failureMessage: "Training state filing failed",
 		onMissingApiKey: (apiKeyEnvName) => {
 			console.warn(
-				`[analyze] Skipping Training-state filing for ${activityId}: ${apiKeyEnvName} is not configured`,
+				`[analyze] Skipping Training state filing for ${activityId}: ${apiKeyEnvName} is not configured`,
 			);
 		},
 	});

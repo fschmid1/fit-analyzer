@@ -55,6 +55,7 @@ describe("trainingNotesRepo", () => {
 			USER_A,
 			"2026-W50",
 			"Finished the week strong.",
+			"2026-12-15",
 		);
 		expect(second?.id).toBe(first?.id);
 		expect(second?.text).toBe("Finished the week strong.");
@@ -67,12 +68,14 @@ describe("trainingNotesRepo", () => {
 			type: "narrative",
 			text: "My own note",
 			author: "athlete",
+			writtenDate: "2026-12-15",
 			weekKey: "2026-W50",
 		});
 		const result = repo.upsertCoachNarrative(
 			USER_A,
 			"2026-W50",
 			"Coach rewrite",
+			"2026-12-15",
 		);
 		expect(result).toBeNull();
 		expect(repo.getById(USER_A, athlete.id)?.text).toBe("My own note");

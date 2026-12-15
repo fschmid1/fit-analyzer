@@ -26,7 +26,7 @@ import { runCompareRemovalMigration } from "./lib/compareRemovalMigration.js";
 
 initTools();
 
-// One-time Compare-mode removal and Training-state extraction (ADR-0008).
+// One-time Compare-mode removal and Training state extraction (ADR-0008).
 await runCompareRemovalMigration();
 
 // Weekly Plan refresh (ADR-0003): register the hourly tick and run one catch-up

@@ -36,16 +36,13 @@ function rowToNote(row: TrainingNoteRow): TrainingNote {
 	};
 }
 
-function todayDate(): string {
-	return new Date().toISOString().slice(0, 10);
-}
-
 export interface CreateTrainingNoteInput {
 	type: TrainingNoteType;
 	text: string;
 	untilDate?: string | null;
 	author: TrainingNoteAuthor;
-	writtenDate?: string;
+	/** The athlete's "today" in their training timezone; callers own that. */
+	writtenDate: string;
 	weekKey?: string | null;
 }
 
@@ -145,7 +142,7 @@ export function createTrainingNotesRepo(database: Database) {
 			input.type,
 			input.text.trim(),
 			input.untilDate ?? null,
-			input.writtenDate ?? todayDate(),
+			input.writtenDate,
 			input.author,
 			input.weekKey ?? null,
 		);
@@ -195,7 +192,7 @@ export function createTrainingNotesRepo(database: Database) {
 			userId: string,
 			weekKey: string,
 			text: string,
-			writtenDate = todayDate(),
+			writtenDate: string,
 		): TrainingNote | null {
 			return database.transaction(() => {
 				const existing = getNarrativeWeekStmt.get(userId, weekKey) as
@@ -224,7 +221,7 @@ export function createTrainingNotesRepo(database: Database) {
 		 */
 		listForPrompt(
 			userId: string,
-			today = todayDate(),
+			today: string,
 			narrativeWeeks = TRAINING_STATE_NARRATIVE_WEEKS,
 		): TrainingNote[] {
 			const active = (

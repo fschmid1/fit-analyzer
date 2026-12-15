@@ -127,6 +127,18 @@ describe("runCompareRemovalMigration", () => {
 			"INSERT INTO user_settings (user_id, compare_thread_ids, compare_enabled) VALUES (?, ?, ?)",
 		).run("user-c", "[]", 1);
 
+		// Two identical coach notes a skipped athlete already has must not be
+		// touched: dedupe only covers users whose extraction completed.
+		const notes = createTrainingNotesRepo(db);
+		for (let i = 0; i < 2; i++) {
+			notes.create("user-a", {
+				type: "constraint",
+				text: "Only 6 hours a week",
+				author: "coach",
+				writtenDate: "2026-12-15",
+			});
+		}
+
 		const extracted: string[] = [];
 		const restoreError = suppressConsoleError();
 		try {
@@ -139,6 +151,7 @@ describe("runCompareRemovalMigration", () => {
 		}
 
 		expect(extracted).toEqual(["user-c"]);
+		expect(notes.list("user-a")).toHaveLength(2);
 		// Failed extraction leaves the general thread readable.
 		expect(threads.getById("user-a", aGeneral.id)?.id).toBe(aGeneral.id);
 		expect(columns(db)).not.toContain("compare_thread_ids");
@@ -161,6 +174,7 @@ describe("runCompareRemovalMigration", () => {
 				type: "constraint",
 				text: "Only 6 hours a week",
 				author: "coach",
+				writtenDate: "2026-12-15",
 			});
 		};
 
@@ -218,12 +232,14 @@ describe("runCompareRemovalMigration", () => {
 				type: "constraint",
 				text: "Hydrate",
 				author: "coach",
+				writtenDate: "2026-12-15",
 				weekKey: "2026-W50",
 			});
 			notes.create(userId, {
 				type: "constraint",
 				text: "  Hydrate  ",
 				author: "coach",
+				writtenDate: "2026-12-15",
 				weekKey: "2026-W50",
 			});
 			// Different type: kept.
@@ -231,6 +247,7 @@ describe("runCompareRemovalMigration", () => {
 				type: "feedback",
 				text: "Hydrate",
 				author: "coach",
+				writtenDate: "2026-12-15",
 				weekKey: "2026-W50",
 			});
 			// Different week key: kept.
@@ -238,6 +255,7 @@ describe("runCompareRemovalMigration", () => {
 				type: "constraint",
 				text: "Hydrate",
 				author: "coach",
+				writtenDate: "2026-12-15",
 				weekKey: "2026-W51",
 			});
 			// Athlete-authored note: never deduped away.
@@ -245,6 +263,7 @@ describe("runCompareRemovalMigration", () => {
 				type: "constraint",
 				text: "Hydrate",
 				author: "athlete",
+				writtenDate: "2026-12-15",
 				weekKey: "2026-W50",
 			});
 		});
@@ -282,6 +301,7 @@ describe("runCompareRemovalMigration", () => {
 				type: "constraint",
 				text: "Only 6 hours a week",
 				author: "coach",
+				writtenDate: "2026-12-15",
 			});
 		};
 

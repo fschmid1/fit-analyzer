@@ -23,17 +23,10 @@ import {
 	fetchTrainingNotes,
 	updateTrainingNote,
 } from "../lib/api";
+import { formatDay } from "../lib/formatters";
 import { AnimatedButton } from "./AnimatedButton";
 import { ToolCallCard } from "./trainer/ToolCallCard";
 import { mdComponents } from "./trainer/markdownComponents";
-
-function formatDay(date: string): string {
-	return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
-		month: "short",
-		day: "numeric",
-		year: "numeric",
-	});
-}
 
 const SECTION_META: Record<
 	TrainingNoteType,

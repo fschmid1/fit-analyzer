@@ -22,13 +22,12 @@ import {
  * It appends buildReplyShapeGuidance and buildCoachInstructionsGuidance itself.
  */
 export async function buildCoachSystemPrompt(userId: string): Promise<string> {
-	const [planGuidance, trainingStateGuidance, verbosity, instructions] =
-		await Promise.all([
-			buildPlanGuidance(userId),
-			Promise.resolve(buildTrainingStateGuidance(userId)),
-			getCoachVerbositySettings(userId),
-			getCoachInstructionsSettings(userId),
-		]);
+	const trainingStateGuidance = buildTrainingStateGuidance(userId);
+	const [planGuidance, verbosity, instructions] = await Promise.all([
+		buildPlanGuidance(userId),
+		getCoachVerbositySettings(userId),
+		getCoachInstructionsSettings(userId),
+	]);
 
 	return [
 		`${BASE_SYSTEM_PROMPT}${planGuidance}`,

@@ -39,7 +39,7 @@ import {
 	hydrateAttachmentSources,
 	stripImageParts,
 } from "../lib/attachmentPayload.js";
-import { isKnownTextOnlyModel } from "@fit-analyzer/shared";
+import { isKnownTextOnlyModel, isSilentToolName } from "@fit-analyzer/shared";
 import { messageRepo, serializeToolCalls } from "../lib/messageRepo.js";
 import { threadRepo } from "../lib/threadRepo.js";
 import { getToolDefinitions } from "../lib/tools/registry.js";
@@ -270,24 +270,24 @@ trainer.post("/analyze/:activityId", async (c) => {
 			userId,
 			// Filing happens in the hidden second call after the report, not in
 			// the report's own tool loop (ADR-0008).
-			tools: getToolDefinitions().filter(
-				(t) => t.name !== "record_training_note",
-			),
+			tools: getToolDefinitions().filter((t) => !isSilentToolName(t.name)),
 			abortSignal: c.req.raw.signal,
 		});
 
 		const accumulated = createLoopAccumulator();
-		let completed = false;
+		let completed = true;
 		const wrappedStream = (async function* () {
 			try {
 				for await (const chunk of stream) {
+					// The loop yields RUN_ERROR and then ends normally; a report
+					// that errored or was cut short by the round limit is not a
+					// completed analysis and must not be filed.
+					if (chunk.type === "RUN_ERROR") completed = false;
 					accumulateChunk(accumulated, chunk);
 					yield chunk;
 				}
-				if (!c.req.raw.signal.aborted) {
-					completed = true;
-				}
 			} catch (error) {
+				completed = false;
 				console.error(
 					`[analyze] Stream error for activity ${activityId}:`,
 					error,
@@ -311,11 +311,12 @@ trainer.post("/analyze/:activityId", async (c) => {
 						);
 						// Hidden second call (ADR-0008): file durable notes only from a
 						// completed report; never blocks or reaches the client.
-						if (completed) {
+						// An aborted request also ends the loop without RUN_ERROR.
+						if (completed && !c.req.raw.signal.aborted) {
 							void fileAnalysisTrainingNotes(userId, activityId, report).catch(
 								(err) => {
 									console.error(
-										`[analyze] Training-state filing failed for activity ${activityId}:`,
+										`[analyze] Training state filing failed for activity ${activityId}:`,
 										err,
 									);
 								},

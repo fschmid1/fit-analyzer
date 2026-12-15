@@ -34,3 +34,6 @@ apps/server/public/
 .env
 *.sw?
 tsconfig.tsbuildinfo
+
+# Build info
+*.tsbuildinfo

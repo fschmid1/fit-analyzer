@@ -10,7 +10,7 @@ import {
 } from "./trainerLoopAccumulator.js";
 import { hasPlanTarget } from "./planGuidance.js";
 import { buildCoachSystemPrompt } from "./coachSystemPrompt.js";
-import { planWeekFor } from "@fit-analyzer/shared";
+import { mondayOf, planWeekFor } from "@fit-analyzer/shared";
 import { planRefreshLogRepo } from "./planRefreshLogRepo.js";
 import { trainingNotesRepo } from "./trainingNotesRepo.js";
 import { todayInTrainingTimezone } from "./trainingToday.js";
@@ -112,6 +112,7 @@ export async function runPlanRefresh(
 	userId: string,
 	weekKey: string,
 	weekStart: string,
+	now = new Date(),
 ): Promise<PlanRefreshRunResult> {
 	const fail = (error: string): PlanRefreshRunResult => ({
 		ok: false,
@@ -189,12 +190,12 @@ export async function runPlanRefresh(
 			toolCalls: syncToolCalls,
 		});
 		// The refresh writes the opening narrative for the upcoming Plan week.
-		trainingNotesRepo.upsertCoachNarrative(
-			userId,
-			weekKey,
-			summary,
-			todayInTrainingTimezone(userId),
-		);
+		// A mid-week refresh (on demand, or the scheduler catching up on the
+		// current week) must not replace the coach's running narrative.
+		const today = todayInTrainingTimezone(userId, now);
+		if (weekKey > planWeekFor(mondayOf(today)).key) {
+			trainingNotesRepo.upsertCoachNarrative(userId, weekKey, summary, today);
+		}
 
 		return {
 			ok: true,

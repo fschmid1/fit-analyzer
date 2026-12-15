@@ -105,7 +105,14 @@ describe("runPlanRefresh", () => {
 		logUpsertInput = null;
 		narrativeInput = null;
 
-		const result = await runPlanRefresh("user-a", "2026-W50", "2026-12-07");
+		// Sunday 18:30 UTC: 2026-W50 is the upcoming Plan week.
+		const now = new Date("2026-12-06T18:30:00Z");
+		const result = await runPlanRefresh(
+			"user-a",
+			"2026-W50",
+			"2026-12-07",
+			now,
+		);
 		expect(result).toEqual({
 			ok: true,
 			weekKey: "2026-W50",
@@ -137,7 +144,22 @@ describe("runPlanRefresh", () => {
 			userId: "user-a",
 			weekKey: "2026-W50",
 			text: "Week ahead: two rides.",
-			writtenDate: todayInTrainingTimezone("user-a"),
+			writtenDate: todayInTrainingTimezone("user-a", now),
 		});
+	});
+
+	it("leaves the current week's narrative alone on a mid-week refresh", async () => {
+		narrativeInput = null;
+		// Tuesday: the coach's running narrative for 2026-W51 stays as written.
+		const now = new Date("2026-12-15T10:00:00Z");
+		const result = await runPlanRefresh(
+			"user-a",
+			"2026-W51",
+			"2026-12-14",
+			now,
+		);
+
+		expect(result.ok).toBe(true);
+		expect(narrativeInput).toBeNull();
 	});
 });

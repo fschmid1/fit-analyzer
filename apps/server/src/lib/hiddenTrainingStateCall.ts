@@ -6,7 +6,7 @@ import { recordTrainingNoteDefinition } from "./tools/recordTrainingNote.js";
 import { buildTrainingStateGuidance } from "./trainingStateGuidance.js";
 
 /**
- * Shared plumbing for hidden Training-state model calls (ADR-0008): always the
+ * Shared plumbing for hidden Training state model calls (ADR-0008): always the
  * athlete's global coach model, never a thread override, with only the
  * record_training_note tool available and no reasoning or streaming to a client.
  */

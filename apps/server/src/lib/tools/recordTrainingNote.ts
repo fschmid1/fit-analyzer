@@ -33,20 +33,12 @@ export const recordTrainingNoteDefinition: ToolDefinition = {
 	},
 };
 
-function saved(): ToolResult {
+/** The result carries only whether the note was saved; the call is silent. */
+function filingResult(saved: boolean): ToolResult {
 	return {
 		id: "",
 		name: "record_training_note",
-		content: "Saved",
-		display: null,
-	};
-}
-
-function notSaved(): ToolResult {
-	return {
-		id: "",
-		name: "record_training_note",
-		content: "Not saved",
+		content: saved ? "Saved" : "Not saved",
 		display: null,
 	};
 }
@@ -58,10 +50,10 @@ export function createRecordTrainingNoteHandler(
 	return async (args, context) => {
 		const type = args.type;
 		if (!isTrainingNoteType(type)) {
-			return notSaved();
+			return filingResult(false);
 		}
 		const text = typeof args.text === "string" ? args.text.trim() : "";
-		if (!text) return notSaved();
+		if (!text) return filingResult(false);
 
 		const rawUntil = args.untilDate;
 		let untilDate: string | null = null;
@@ -69,7 +61,7 @@ export function createRecordTrainingNoteHandler(
 			const trimmed = typeof rawUntil === "string" ? rawUntil.trim() : rawUntil;
 			const parsed = parseUntilDate(trimmed);
 			if (!parsed.ok || parsed.value === undefined) {
-				return notSaved();
+				return filingResult(false);
 			}
 			untilDate = parsed.value;
 		}
@@ -77,7 +69,7 @@ export function createRecordTrainingNoteHandler(
 		const today = todayForUser(context.userId);
 
 		if (type === "narrative") {
-			if (untilDate !== null) return notSaved();
+			if (untilDate !== null) return filingResult(false);
 			const weekKey = planWeekFor(today).key;
 			const note = repo.upsertCoachNarrative(
 				context.userId,
@@ -85,7 +77,7 @@ export function createRecordTrainingNoteHandler(
 				text,
 				today,
 			);
-			return note ? saved() : notSaved();
+			return note ? filingResult(true) : filingResult(false);
 		}
 
 		repo.create(context.userId, {
@@ -95,7 +87,7 @@ export function createRecordTrainingNoteHandler(
 			author: "coach",
 			writtenDate: today,
 		});
-		return saved();
+		return filingResult(true);
 	};
 }
 

@@ -75,6 +75,7 @@ describe("record_training_note", () => {
 			type: "narrative",
 			text: "Week started easy.",
 			author: "coach",
+			writtenDate: "2026-12-15",
 			weekKey: "2026-W51",
 		});
 		const update = await handler(
@@ -108,6 +109,7 @@ describe("record_training_note", () => {
 			type: "narrative",
 			text: "Mine",
 			author: "athlete",
+			writtenDate: "2026-12-15",
 			weekKey: "2026-W51",
 		});
 		const refused = await handler(

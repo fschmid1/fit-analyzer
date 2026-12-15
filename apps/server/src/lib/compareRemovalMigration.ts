@@ -1,4 +1,6 @@
+import { GENERAL_ACTIVITY_ID } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
+import type { TrainingNotesRepo } from "./trainingNotesRepo.js";
 import { db } from "../db.js";
 import { createThreadRepo } from "./threadRepo.js";
 import { messageRepo } from "./messageRepo.js";
@@ -7,7 +9,7 @@ import { trainingNotesRepo } from "./trainingNotesRepo.js";
 import { threadRepo } from "./threadRepo.js";
 
 /**
- * One-time Compare-mode removal and Training-state extraction (ADR-0008).
+ * One-time Compare-mode removal and Training state extraction (ADR-0008).
  * Runs at server start when the legacy compare columns still exist:
  *
  * 1. Extract Training state from each user's general threads using their
@@ -22,7 +24,6 @@ import { threadRepo } from "./threadRepo.js";
  *    and the next start retries safely.
  */
 
-const GENERAL_ACTIVITY_ID = "general";
 const MAX_TRANSCRIPT_CHARS = 60_000;
 
 export function parseCompareThreadIds(raw: unknown): string[] {
@@ -52,11 +53,21 @@ function generalThreadUsers(database: Database): string[] {
 	return rows.map((row) => row.user_id);
 }
 
-function generalThreadsTranscript(userId: string): string {
-	const threads = threadRepo.listByActivity(userId, GENERAL_ACTIVITY_ID);
+/** The stores a Training state extraction reads from and writes to. */
+export interface TrainingStateExtractionRepos {
+	threads: Pick<typeof threadRepo, "listByActivity">;
+	messages: Pick<typeof messageRepo, "getAll">;
+	notes: Pick<TrainingNotesRepo, "list" | "delete" | "update">;
+}
+
+function generalThreadsTranscript(
+	repos: TrainingStateExtractionRepos,
+	userId: string,
+): string {
+	const threads = repos.threads.listByActivity(userId, GENERAL_ACTIVITY_ID);
 	const lines: string[] = [];
 	for (const thread of threads) {
-		const messages = messageRepo.getAll(thread.id);
+		const messages = repos.messages.getAll(thread.id);
 		const threadLines: string[] = [];
 		for (const message of messages) {
 			const text = message.content.trim();
@@ -81,34 +92,57 @@ const EXTRACTION_SYSTEM_PROMPT = [
 	"Reply with at most the word 'done'.",
 ].join("\n");
 
-async function extractTrainingStateFromGeneralThreads(userId: string) {
-	const transcript = generalThreadsTranscript(userId).trim();
-	if (!transcript) return;
+/**
+ * Build the general-thread extractor over explicit repos, so tests can run
+ * it against a test database.
+ */
+export function createTrainingStateExtractor(
+	repos: TrainingStateExtractionRepos,
+	runCall: typeof runHiddenTrainingStateCall = runHiddenTrainingStateCall,
+): TrainingStateExtractor {
+	return async (userId: string) => {
+		const transcript = generalThreadsTranscript(repos, userId).trim();
+		if (!transcript) return;
 
-	const existingIds = new Set(trainingNotesRepo.list(userId).map((n) => n.id));
+		// Snapshot so a failure can restore the athlete's previous Training
+		// state, including a narrative the extraction rewrote in place.
+		const existingNotes = repos.notes.list(userId);
 
-	try {
-		await runHiddenTrainingStateCall({
-			userId,
-			instructionPrompt: EXTRACTION_SYSTEM_PROMPT,
-			userMessage: `Past general chat transcript for ${userId}:\n\n${transcript}`,
-			maxToolRounds: 3,
-			failureMessage: "Extraction failed",
-			onMissingApiKey: (apiKeyEnvName) => {
-				throw new Error(`${apiKeyEnvName} is not configured`);
-			},
-		});
-	} catch (err) {
-		// A failed extraction must leave the athlete starting from their previous
-		// (normally empty) Training state, not half-extracted notes.
-		for (const note of trainingNotesRepo.list(userId)) {
-			if (!existingIds.has(note.id)) trainingNotesRepo.delete(userId, note.id);
+		try {
+			await runCall({
+				userId,
+				instructionPrompt: EXTRACTION_SYSTEM_PROMPT,
+				userMessage: `Past general chat transcript for ${userId}:\n\n${transcript}`,
+				maxToolRounds: 3,
+				failureMessage: "Extraction failed",
+				onMissingApiKey: (apiKeyEnvName) => {
+					throw new Error(`${apiKeyEnvName} is not configured`);
+				},
+			});
+		} catch (err) {
+			// A failed extraction must leave the athlete starting from their
+			// previous (normally empty) Training state, not half-extracted notes.
+			const beforeById = new Map(existingNotes.map((n) => [n.id, n]));
+			for (const note of repos.notes.list(userId)) {
+				const before = beforeById.get(note.id);
+				if (!before) repos.notes.delete(userId, note.id);
+				else if (before.text !== note.text && before.author === "coach") {
+					repos.notes.update(userId, note.id, { text: before.text });
+				}
+			}
+			throw err;
 		}
-		throw err;
-	}
+	};
 }
 
 export type TrainingStateExtractor = (userId: string) => Promise<void>;
+
+const extractTrainingStateFromGeneralThreads: TrainingStateExtractor =
+	createTrainingStateExtractor({
+		threads: threadRepo,
+		messages: messageRepo,
+		notes: trainingNotesRepo,
+	});
 
 /**
  * Collapse duplicate coach-written constraint/feedback notes left behind by an
@@ -177,20 +211,22 @@ export async function runCompareRemovalMigration(
 	console.log("[compare-removal] Starting one-time Compare-mode migration");
 
 	const userIds = generalThreadUsers(database);
-	let extractedCount = 0;
+	const extractedUserIds: string[] = [];
 	for (const userId of userIds) {
 		try {
 			await extractTrainingState(userId);
-			extractedCount++;
+			extractedUserIds.push(userId);
 		} catch (err) {
 			console.error(
-				`[compare-removal] Training-state extraction failed for ${userId}; skipping:`,
+				`[compare-removal] Training state extraction failed for ${userId}; skipping:`,
 				err,
 			);
 		}
 	}
 
-	dedupeExtractedCoachNotes(database, userIds);
+	// Only users whose extraction completed are deduped; a skipped user's
+	// Training state is left exactly as the failure handling restored it.
+	dedupeExtractedCoachNotes(database, extractedUserIds);
 
 	const threads = createThreadRepo(database);
 	try {
@@ -227,6 +263,6 @@ export async function runCompareRemovalMigration(
 	}
 
 	console.log(
-		`[compare-removal] Compare mode removed; extracted Training state for ${extractedCount}/${userIds.length} user(s)`,
+		`[compare-removal] Compare mode removed; extracted Training state for ${extractedUserIds.length}/${userIds.length} user(s)`,
 	);
 }
