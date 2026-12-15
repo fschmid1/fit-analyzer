@@ -8,5 +8,5 @@
 
 ## Relationships
 
-- **Server & Web → Shared**: both apps consume the shared trainer-chat types; the server owns persistence and streaming, the web owns parsing and UX
+- **Server & Web → Shared**: both apps consume the shared trainer-chat and Training state types; the server owns persistence and streaming, the web owns parsing and UX
 - **Web → Server**: attachment bytes flow upload-first (`POST /api/trainer/attachments`), chat messages reference attachments by id over the existing SSE chat flow
