@@ -212,6 +212,8 @@ export function StatsPage() {
 	const activityStats = data?.activityStats;
 	const hasActivities = (activityStats?.count ?? 0) > 0;
 	const hasHealth = data?.health != null;
+	const healthHistory = data?.history ?? [];
+	const hasHistory = healthHistory.length > 0;
 
 	const heatmapPoints = heatmapData?.points ?? [];
 	const hasHeatmap = heatmapPoints.length > 0;
@@ -317,11 +319,117 @@ export function StatsPage() {
 					</div>
 				)}
 
-				{!loading && !error && data && !hasActivities && !hasHealth && (
-					<div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[rgba(255,255,255,0.10)] bg-[#1a1b20]/50 py-16 text-[#9ca1ab]">
-						<BarChart3 className="h-12 w-12 opacity-30" />
-						<p className="text-sm">No data for this period.</p>
-					</div>
+				{!loading &&
+					!error &&
+					data &&
+					!hasActivities &&
+					!hasHealth &&
+					!hasHistory && (
+						<div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-[rgba(255,255,255,0.10)] bg-[#1a1b20]/50 py-16 text-[#9ca1ab]">
+							<BarChart3 className="h-12 w-12 opacity-30" />
+							<p className="text-sm">No data for this period.</p>
+						</div>
+					)}
+
+				{data && (hasHealth || hasHistory) && (
+					<Section
+						label="Health"
+						meta={
+							data.sourceUsed && (
+								<div className="flex items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[#101114] px-2 py-1 text-[#9ca1ab]">
+									{data.sourceUsed === "health_auto_export" ? (
+										<>
+											<Smartphone className="h-3 w-3 text-emerald-400" />
+											<span className="text-[10px] font-medium text-emerald-400">
+												HAE
+											</span>
+										</>
+									) : (
+										<>
+											<Watch className="h-3 w-3 text-[#6aa6ff]" />
+											<span className="text-[10px] font-medium text-[#6aa6ff]">
+												OW
+											</span>
+										</>
+									)}
+									{data.lastSyncAt && (
+										<span className="text-[10px] text-[#6f747e]">
+											· {utcToLocaleString(data.lastSyncAt)}
+										</span>
+									)}
+								</div>
+							)
+						}
+					>
+						<div className="flex flex-col gap-4">
+							{data.health && (
+								<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+									<HealthMonitorCard
+										icon={Heart}
+										label="RHR"
+										value={data.health.rhr?.current ?? "—"}
+										unit={data.health.rhr?.current != null ? "bpm" : ""}
+										status={data.health.rhr?.status ?? "normal"}
+									/>
+									<HealthMonitorCard
+										icon={Activity}
+										label="HRV"
+										value={data.health.hrv?.current ?? "—"}
+										unit={data.health.hrv?.current != null ? "ms" : ""}
+										status={data.health.hrv?.status ?? "normal"}
+									/>
+									<HealthMonitorCard
+										icon={Wind}
+										label="RR"
+										value={data.health.respiratoryRate?.current ?? "—"}
+										unit={
+											data.health.respiratoryRate?.current != null ? "rpm" : ""
+										}
+										status={data.health.respiratoryRate?.status ?? "normal"}
+										gaugeType="respiratoryRate"
+										gaugeValue={data.health.respiratoryRate?.current ?? null}
+									/>
+									<HealthMonitorCard
+										icon={Droplets}
+										label="SpO2"
+										value={data.health.spo2?.current ?? "—"}
+										unit={data.health.spo2?.current != null ? "%" : ""}
+										status={data.health.spo2?.status ?? "normal"}
+										gaugeType="spo2"
+										gaugeValue={data.health.spo2?.current ?? null}
+									/>
+									<HealthMonitorCard
+										icon={Thermometer}
+										label="Temp"
+										value={data.health.temperature?.current ?? "—"}
+										unit={data.health.temperature?.current != null ? "°C" : ""}
+										status={data.health.temperature?.status ?? "normal"}
+										gaugeType="temperature"
+										gaugeValue={data.health.temperature?.current ?? null}
+									/>
+									<HealthMonitorCard
+										icon={Moon}
+										label="Sleep"
+										value={
+											data.health.sleep?.recentNights[0]?.durationFormatted ??
+											"—"
+										}
+										unit=""
+										status="normal"
+									/>
+								</div>
+							)}
+
+							{hasHistory && (
+								<div className="flex flex-col gap-2">
+									<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#6f747e]">
+										{hasHealth ? "Trends" : "Recent history"}
+									</h4>
+									<HealthHistoryCharts history={healthHistory} />
+								</div>
+							)}
+						</div>
+					</Section>
 				)}
 
 				{activityStats && hasActivities && (
@@ -465,104 +573,6 @@ export function StatsPage() {
 				{activityStats && hasActivities && (
 					<Section label="Zones">
 						<ZonesCard />
-					</Section>
-				)}
-
-				{data?.health && (
-					<Section
-						label="Health"
-						meta={
-							data.sourceUsed && (
-								<div className="flex items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[#101114] px-2 py-1 text-[#9ca1ab]">
-									{data.sourceUsed === "health_auto_export" ? (
-										<>
-											<Smartphone className="h-3 w-3 text-emerald-400" />
-											<span className="text-[10px] font-medium text-emerald-400">
-												HAE
-											</span>
-										</>
-									) : (
-										<>
-											<Watch className="h-3 w-3 text-[#6aa6ff]" />
-											<span className="text-[10px] font-medium text-[#6aa6ff]">
-												OW
-											</span>
-										</>
-									)}
-									{data.lastSyncAt && (
-										<span className="text-[10px] text-[#6f747e]">
-											· {utcToLocaleString(data.lastSyncAt)}
-										</span>
-									)}
-								</div>
-							)
-						}
-					>
-						<div className="flex flex-col gap-4">
-							<div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-								<HealthMonitorCard
-									icon={Heart}
-									label="RHR"
-									value={data.health.rhr?.current ?? "—"}
-									unit={data.health.rhr?.current != null ? "bpm" : ""}
-									status={data.health.rhr?.status ?? "normal"}
-								/>
-								<HealthMonitorCard
-									icon={Activity}
-									label="HRV"
-									value={data.health.hrv?.current ?? "—"}
-									unit={data.health.hrv?.current != null ? "ms" : ""}
-									status={data.health.hrv?.status ?? "normal"}
-								/>
-								<HealthMonitorCard
-									icon={Wind}
-									label="RR"
-									value={data.health.respiratoryRate?.current ?? "—"}
-									unit={
-										data.health.respiratoryRate?.current != null ? "rpm" : ""
-									}
-									status={data.health.respiratoryRate?.status ?? "normal"}
-									gaugeType="respiratoryRate"
-									gaugeValue={data.health.respiratoryRate?.current ?? null}
-								/>
-								<HealthMonitorCard
-									icon={Droplets}
-									label="SpO2"
-									value={data.health.spo2?.current ?? "—"}
-									unit={data.health.spo2?.current != null ? "%" : ""}
-									status={data.health.spo2?.status ?? "normal"}
-									gaugeType="spo2"
-									gaugeValue={data.health.spo2?.current ?? null}
-								/>
-								<HealthMonitorCard
-									icon={Thermometer}
-									label="Temp"
-									value={data.health.temperature?.current ?? "—"}
-									unit={data.health.temperature?.current != null ? "°C" : ""}
-									status={data.health.temperature?.status ?? "normal"}
-									gaugeType="temperature"
-									gaugeValue={data.health.temperature?.current ?? null}
-								/>
-								<HealthMonitorCard
-									icon={Moon}
-									label="Sleep"
-									value={
-										data.health.sleep?.recentNights[0]?.durationFormatted ?? "—"
-									}
-									unit=""
-									status="normal"
-								/>
-							</div>
-
-							{data.history.length > 0 && (
-								<div className="flex flex-col gap-2">
-									<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#6f747e]">
-										Trends
-									</h4>
-									<HealthHistoryCharts history={data.history} />
-								</div>
-							)}
-						</div>
 					</Section>
 				)}
 
