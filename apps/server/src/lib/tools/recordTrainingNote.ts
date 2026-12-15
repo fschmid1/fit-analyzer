@@ -3,8 +3,7 @@ import { planWeekFor } from "@fit-analyzer/shared";
 import type { ToolHandler } from "./registry.js";
 import { trainingNotesRepo } from "../trainingNotesRepo.js";
 import type { TrainingNotesRepo } from "../trainingNotesRepo.js";
-import { getTrainingTimezone } from "../trainingTimezone.js";
-import { wallClockMinute } from "../wallClock.js";
+import { todayInTrainingTimezone } from "../trainingToday.js";
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -34,18 +33,6 @@ export const recordTrainingNoteDefinition: ToolDefinition = {
 		required: ["type", "text"],
 	},
 };
-
-function todayInTrainingTimezone(userId: string): string {
-	const timezone = getTrainingTimezone(userId);
-	if (timezone) {
-		try {
-			return wallClockMinute(new Date(), timezone).slice(0, 10);
-		} catch {
-			/* fall through to UTC */
-		}
-	}
-	return new Date().toISOString().slice(0, 10);
-}
 
 function saved(): ToolResult {
 	return {

@@ -39,10 +39,18 @@ mock.module("./planRefreshLogRepo.js", () => ({
 		},
 	},
 }));
+mock.module("./trainingToday.js", () => ({
+	todayInTrainingTimezone: () => "2026-12-16",
+}));
 mock.module("./trainingNotesRepo.js", () => ({
 	trainingNotesRepo: {
-		upsertCoachNarrative: (userId: string, weekKey: string, text: string) => {
-			narrativeInput = { userId, weekKey, text };
+		upsertCoachNarrative: (
+			userId: string,
+			weekKey: string,
+			text: string,
+			writtenDate: string,
+		) => {
+			narrativeInput = { userId, weekKey, text, writtenDate };
 			return { id: "note-1" };
 		},
 	},
@@ -116,6 +124,7 @@ describe("runPlanRefresh", () => {
 			userId: "user-a",
 			weekKey: "2026-W50",
 			text: "Week ahead: two rides.",
+			writtenDate: "2026-12-16",
 		});
 	});
 });

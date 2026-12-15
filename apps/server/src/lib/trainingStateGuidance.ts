@@ -3,26 +3,13 @@ import {
 	TRAINING_STATE_NARRATIVE_WEEKS,
 	trainingNotesRepo,
 } from "./trainingNotesRepo.js";
-import { getTrainingTimezone } from "./trainingTimezone.js";
-import { wallClockMinute } from "./wallClock.js";
+import { todayInTrainingTimezone } from "./trainingToday.js";
 
 /**
  * The Training state block (ADR-0008). Appended after the fixed base prompt
  * (like the plan guidance) so the cacheable prefix is unaffected even though
  * Training state changes whenever a note is filed.
  */
-
-function todayInTrainingTimezone(userId: string, now: Date): string {
-	const timezone = getTrainingTimezone(userId);
-	if (timezone) {
-		try {
-			return wallClockMinute(now, timezone).slice(0, 10);
-		} catch {
-			/* fall through to UTC */
-		}
-	}
-	return now.toISOString().slice(0, 10);
-}
 
 function formatNoteLine(note: TrainingNote): string {
 	const bits = [`[${note.writtenDate}`];
