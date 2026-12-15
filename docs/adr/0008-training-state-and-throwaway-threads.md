@@ -1,9 +1,9 @@
 # Training state is stored, and chat threads are throwaway
 
 The plan, the profile and the Refresh watermark were already stored outside
-chat (ADR-0002, ADR-0005), but the coach's memory of the athlete was not. The
-weekly Plan refresh read its feedback context from the newest general trainer
-thread and wrote its summary back there (ADR-0003). Deleting, forking or
+chat (ADR-0002, ADR-0005), but the coach's durable knowledge of the athlete was
+not. The weekly Plan refresh read its feedback context from the newest general
+trainer thread and wrote its summary back there (ADR-0003). Deleting, forking or
 compacting that thread silently erased what the coach knew about the athlete.
 
 We decided that **no durable state lives only in a chat thread**. Threads are
@@ -23,8 +23,10 @@ store in SQLite.
   zones, goal event) are not notes and keep their confirmation rule: the coach
   still asks before `update_profile`.
 - **Narrative is one note per Plan week**, updated in place as the week
-  unfolds. The Plan refresh writes the closing version; earlier weeks are
-  read-only. The coach's prompt carries the last 8 weeks.
+  unfolds. The Plan refresh writes the opening narrative for the upcoming Plan
+  week — it runs before the week starts — and the coach updates it in place as
+  the week unfolds; earlier weeks are read-only. The coach's prompt carries the
+  last 8 weeks.
 - A note whose until-date has passed **drops out of the prompt** and stays in
   the store.
 - The single-Activity analysis files notes through a **second, hidden model
@@ -49,9 +51,9 @@ store in SQLite.
 
 ## Considered options
 
-- **Keep a privileged thread as the coach's memory** — rejected: one thread
-  that must not be deleted is a store with a worse interface, and forks,
-  compaction and history replacement can still change it.
+- **Keep a privileged thread as the store of the coach's durable knowledge** —
+  rejected: one thread that must not be deleted is a store with a worse
+  interface, and forks, compaction and history replacement can still change it.
 - **Store-only extraction after each turn, with no tool** — rejected: a second
   request per turn costs latency or a background job that can be lost, and
   the coach already has the context in hand.
@@ -61,7 +63,7 @@ store in SQLite.
   notes accumulate until the refresh, and a failed refresh leaves the week
   uncondensed.
 - **No until-date, the coach retracts stale notes** — rejected: it depends on
-  the coach noticing, which is the failure that thread-bound memory already
+  the coach noticing, which is the failure that thread-bound state already
   had.
 - **A tool loop around the single-Activity analysis** — rejected: the analysis
   has a fixed section contract (ADR-0004), and a tool loop around it risks

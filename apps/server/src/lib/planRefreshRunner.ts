@@ -19,8 +19,8 @@ import { trainingNotesRepo } from "./trainingNotesRepo.js";
  * trainer tool loop directly — no SSE, no client — to regenerate the forward
  * plan and Plan-sync it. It reads Training state, never a chat thread, uses the
  * athlete's global coach model (no thread override), and writes its summary
- * and Plan sync tool card to the Refresh log, plus the closing narrative for
- * the Plan week.
+ * and Plan sync tool card to the Refresh log, plus the opening narrative for
+ * the upcoming Plan week.
  */
 
 const REFRESH_INSTRUCTION_HEADER = "Weekly plan refresh (scheduled).";
@@ -184,7 +184,7 @@ export async function runPlanRefresh(
 			summary,
 			toolCalls,
 		});
-		// The refresh writes the closing narrative for the Plan week.
+		// The refresh writes the opening narrative for the upcoming Plan week.
 		trainingNotesRepo.upsertCoachNarrative(
 			userId,
 			weekKey,

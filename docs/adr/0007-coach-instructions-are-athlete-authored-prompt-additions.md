@@ -15,6 +15,7 @@ The text is trimmed and stored in `user_settings.coach_instructions`, empty by d
 
 ## Consequences
 
+- Hidden model calls that produce no athlete-facing reply are exempt from appending `buildCoachInstructionsGuidance` and `buildReplyShapeGuidance`: the hidden single-Activity filing call and the one-time Compare-removal extraction call.
 - Enforcement is soft: a model can still ignore the athlete's text, just as it can ignore the Verbosity shape.
 - Every future coach surface must append the helper (alongside `buildReplyShapeGuidance`) or that surface will silently drop the athlete's instructions.
 - The cap is a product constraint, not a prompt-length discovery: 2000 characters is enough for a paragraph of preferences and small enough to leave room for the data blocks.
