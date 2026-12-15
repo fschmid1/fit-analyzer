@@ -14,7 +14,7 @@ import {
 } from "../pages/settings/settingsShared";
 
 const fieldClass =
-	"w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors resize-y";
+	"w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors resize-y";
 
 /** The athlete's own standing instructions, appended to every coach prompt. */
 export function CoachInstructionsSettings() {
@@ -67,7 +67,7 @@ export function CoachInstructionsSettings() {
 			)}
 
 			<SettingsCard
-				icon={<Sparkles className="w-5 h-5 text-[#d5ef95]" />}
+				icon={<Sparkles className="w-5 h-5 text-[#a3c6ff]" />}
 				title="Coach instructions"
 				subtitle="Your own standing instructions, appended to the coach's prompt."
 				loading={loading}
@@ -75,7 +75,7 @@ export function CoachInstructionsSettings() {
 				<div className="flex flex-col gap-1.5">
 					<label
 						htmlFor="coach-instructions"
-						className="text-xs font-medium text-[#d4d3c8]"
+						className="text-xs font-medium text-[#d5d8de]"
 					>
 						How should the coach fine-tune its answers?
 					</label>
@@ -89,11 +89,11 @@ export function CoachInstructionsSettings() {
 						className={fieldClass}
 					/>
 					<div className="flex items-start justify-between gap-3">
-						<p className="text-[11px] text-[#77766c]">
+						<p className="text-[11px] text-[#6f747e]">
 							Applies to trainer chat, ride analysis and the weekly plan
 							refresh. Verbosity still sets how long replies are.
 						</p>
-						<span className="shrink-0 text-[11px] font-mono text-[#48483f]">
+						<span className="shrink-0 text-[11px] font-mono text-[#484c55]">
 							{selected.length}/{MAX_COACH_INSTRUCTIONS_LENGTH}
 						</span>
 					</div>
@@ -103,7 +103,7 @@ export function CoachInstructionsSettings() {
 					<AnimatedButton
 						onClick={handleSave}
 						disabled={!isDirty || saving}
-						className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+						className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 					>
 						{saving ? (
 							<>

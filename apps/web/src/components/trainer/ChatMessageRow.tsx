@@ -59,7 +59,7 @@ function ChatMessageRowInner({
 		if (!text && attachments.length === 0) return null;
 		return (
 			<div className="flex flex-col items-end gap-1">
-				<div className="min-w-0 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg px-3 py-2.5 text-sm leading-relaxed break-words bg-[#c5e86c]/20 border border-[#c5e86c]/30 text-[#e9e7dc] whitespace-pre-wrap [overflow-wrap:anywhere] sm:max-w-[80%] sm:px-4 sm:py-3 sm:text-base">
+				<div className="min-w-0 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg px-3 py-2.5 text-sm leading-relaxed break-words bg-[#6aa6ff]/20 border border-[#6aa6ff]/30 text-[#e8eaee] whitespace-pre-wrap [overflow-wrap:anywhere] sm:max-w-[80%] sm:px-4 sm:py-3 sm:text-base">
 					{attachments.length > 0 && (
 						<AttachmentGrid
 							attachments={attachments}
@@ -82,7 +82,7 @@ function ChatMessageRowInner({
 						onRetry={() => onRetry(msgIndex)}
 						canRetry={true}
 					/>
-					<span className="text-[10px] text-[#48483f]">
+					<span className="text-[10px] text-[#484c55]">
 						{formatTime(msg.createdAt)}
 					</span>
 				</div>
@@ -92,7 +92,7 @@ function ChatMessageRowInner({
 
 	return (
 		<div className="flex flex-col items-start gap-1">
-			<div className="min-w-0 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg px-3 py-2.5 text-sm leading-relaxed break-words bg-[#1c1d19]/80 border border-[rgba(255,255,255,0.08)] text-[#d9f0a3] [overflow-wrap:anywhere] sm:max-w-[80%] sm:px-4 sm:py-3 sm:text-base">
+			<div className="min-w-0 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg px-3 py-2.5 text-sm leading-relaxed break-words bg-[#1c1e23]/80 border border-[rgba(255,255,255,0.08)] text-[#b6d2ff] [overflow-wrap:anywhere] sm:max-w-[80%] sm:px-4 sm:py-3 sm:text-base">
 				{thinkingContent && (
 					<ThinkingBlock
 						content={thinkingContent}
@@ -114,7 +114,7 @@ function ChatMessageRowInner({
 					<DotsLoader />
 				) : null}
 				{isCurrentlyStreaming && text && (
-					<span className="inline-block w-0.5 h-4 bg-[#c5e86c] animate-pulse ml-0.5 align-middle" />
+					<span className="inline-block w-0.5 h-4 bg-[#6aa6ff] animate-pulse ml-0.5 align-middle" />
 				)}
 			</div>
 			<div className="flex items-center gap-2 pl-1">
@@ -126,7 +126,7 @@ function ChatMessageRowInner({
 					canRetry={true}
 				/>
 				{!isCurrentlyStreaming && text && (
-					<span className="text-[10px] text-[#48483f]">
+					<span className="text-[10px] text-[#484c55]">
 						{formatTime(msg.createdAt)}
 					</span>
 				)}

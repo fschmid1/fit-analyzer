@@ -32,15 +32,15 @@ export function renderWorkoutGenerator(display: unknown): ReactNode | null {
 	return (
 		<div className="space-y-2">
 			<div className="flex items-center gap-2 flex-wrap">
-				<span className="text-[11px] font-semibold text-[#d9f0a3] capitalize">
+				<span className="text-[11px] font-semibold text-[#b6d2ff] capitalize">
 					{d.focus?.replace(/_/g, " ")}
 				</span>
-				<span className="text-[10px] text-[#8f8e83]">
+				<span className="text-[10px] text-[#8a8f99]">
 					{totalMin}min · FTP {d.ftp}W
 				</span>
 			</div>
 			{d.warmup && (
-				<div className="text-[11px] text-[#8f8e83]">
+				<div className="text-[11px] text-[#8a8f99]">
 					Warmup: {formatMinutes(d.warmup.duration)} — {d.warmup.description}
 				</div>
 			)}
@@ -50,16 +50,16 @@ export function renderWorkoutGenerator(display: unknown): ReactNode | null {
 						key={`${interval.description}-${interval.duration}`}
 						className="flex items-center gap-2 text-[11px]"
 					>
-						<span className="w-5 text-[#8f8e83] shrink-0">{i + 1}.</span>
-						<span className="text-[#d9f0a3] flex-1 truncate">
+						<span className="w-5 text-[#8a8f99] shrink-0">{i + 1}.</span>
+						<span className="text-[#b6d2ff] flex-1 truncate">
 							{interval.description}
 						</span>
-						<span className="text-[#8f8e83] shrink-0">
+						<span className="text-[#8a8f99] shrink-0">
 							{formatMinutes(interval.duration)} @ {interval.targetPower}W (
 							{interval.targetPowerPercent}%)
 						</span>
 						{interval.restDuration > 0 && (
-							<span className="text-[#48483f] shrink-0">
+							<span className="text-[#484c55] shrink-0">
 								ri {formatMinutes(interval.restDuration)}
 							</span>
 						)}
@@ -67,7 +67,7 @@ export function renderWorkoutGenerator(display: unknown): ReactNode | null {
 				))}
 			</div>
 			{d.cooldown && (
-				<div className="text-[11px] text-[#8f8e83]">
+				<div className="text-[11px] text-[#8a8f99]">
 					Cooldown: {formatMinutes(d.cooldown.duration)} —{" "}
 					{d.cooldown.description}
 				</div>

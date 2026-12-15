@@ -167,12 +167,12 @@ export function WaxedChainReminderSettings() {
 			>
 				{!loading && (
 					<>
-						<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#121311]/70 px-4 py-3">
+						<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3">
 							<div id="waxed-chain-reminders-label">
-								<p className="text-sm font-medium text-[#f1f0ea]">
+								<p className="text-sm font-medium text-[#f3f4f6]">
 									Enable reminders
 								</p>
-								<p className="text-xs text-[#a5a499] mt-0.5">
+								<p className="text-xs text-[#9ca1ab] mt-0.5">
 									Track distance from newly imported or uploaded activities.
 								</p>
 							</div>
@@ -183,7 +183,7 @@ export function WaxedChainReminderSettings() {
 								aria-labelledby="waxed-chain-reminders-label"
 								onClick={() => setEnabled((value) => !value)}
 								className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 cursor-pointer shrink-0 ${
-									enabled ? "bg-emerald-500/70" : "bg-[#272823]"
+									enabled ? "bg-emerald-500/70" : "bg-[#272a31]"
 								}`}
 							>
 								<span
@@ -196,7 +196,7 @@ export function WaxedChainReminderSettings() {
 
 						<div className="grid gap-3 sm:grid-cols-2">
 							<label className="flex flex-col gap-1.5">
-								<span className="text-xs font-medium text-[#d4d3c8]">
+								<span className="text-xs font-medium text-[#d5d8de]">
 									Reminder after km
 								</span>
 								<input
@@ -205,12 +205,12 @@ export function WaxedChainReminderSettings() {
 									step="1"
 									value={thresholdKm}
 									onChange={(event) => setThresholdKm(event.target.value)}
-									className="px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
+									className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 								/>
 							</label>
 
 							<label className="flex flex-col gap-1.5">
-								<span className="text-xs font-medium text-[#d4d3c8]">
+								<span className="text-xs font-medium text-[#d5d8de]">
 									`ntfy` topic
 								</span>
 								<input
@@ -218,16 +218,16 @@ export function WaxedChainReminderSettings() {
 									value={ntfyTopic}
 									onChange={(event) => setNtfyTopic(event.target.value)}
 									placeholder="bike-maintenance"
-									className="px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
+									className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 								/>
-								<span className="text-xs text-[#a5a499]">
+								<span className="text-xs text-[#9ca1ab]">
 									Shared with weekly plan refresh.
 								</span>
 							</label>
 						</div>
 
 						{settings && (
-							<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#121311]/70 px-4 py-3 text-xs text-[#a5a499] flex flex-col gap-1">
+							<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3 text-xs text-[#9ca1ab] flex flex-col gap-1">
 								<p>
 									{settings.accumulatedKm.toFixed(1)} km tracked toward the next
 									reminder. {settings.remainingKm.toFixed(1)} km remaining.
@@ -237,7 +237,7 @@ export function WaxedChainReminderSettings() {
 						)}
 
 						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-[rgba(255,255,255,0.08)]">
-							<p className="text-xs text-[#a5a499]">
+							<p className="text-xs text-[#9ca1ab]">
 								The `ntfy` host and token are read from the server environment.
 							</p>
 							<div className="flex flex-wrap items-center gap-2">
@@ -258,7 +258,7 @@ export function WaxedChainReminderSettings() {
 								<AnimatedButton
 									onClick={handleReset}
 									disabled={isResetDisabled}
-									className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#a5a499] bg-transparent hover:bg-red-500/10 border border-[rgba(255,255,255,0.10)] hover:border-red-500/30 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+									className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#9ca1ab] bg-transparent hover:bg-red-500/10 border border-[rgba(255,255,255,0.10)] hover:border-red-500/30 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									{resetting ? (
 										<>
@@ -272,7 +272,7 @@ export function WaxedChainReminderSettings() {
 								<AnimatedButton
 									onClick={handleSave}
 									disabled={isSaveDisabled}
-									className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+									className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									{saving ? (
 										<>

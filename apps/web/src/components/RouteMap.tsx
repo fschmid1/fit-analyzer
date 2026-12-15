@@ -81,18 +81,18 @@ export function RouteMap({ records, selectionRange }: RouteMapProps) {
 			<button
 				type="button"
 				onClick={toggle}
-				className="w-full flex items-center justify-between px-4 py-3 bg-[#1c1d19] hover:bg-[#272823] transition-colors"
+				className="w-full flex items-center justify-between px-4 py-3 bg-[#1c1e23] hover:bg-[#272a31] transition-colors"
 			>
 				<div className="flex items-center gap-2">
-					<MapIcon size={16} stroke="#c5e86c" />
-					<span className="text-sm font-medium text-[#f1f0ea]">Route</span>
-					<span className="text-xs text-[#a5a499]">
+					<MapIcon size={16} stroke="#6aa6ff" />
+					<span className="text-sm font-medium text-[#f3f4f6]">Route</span>
+					<span className="text-xs text-[#9ca1ab]">
 						{allPoints.length.toLocaleString()} track points
 					</span>
 				</div>
 				<ChevronDown
 					size={18}
-					className={`text-[#a5a499] transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
+					className={`text-[#9ca1ab] transition-transform duration-200 ${expanded ? "rotate-180" : ""}`}
 				/>
 			</button>
 			{expanded && (

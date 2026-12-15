@@ -43,26 +43,26 @@ export function renderCardiacDrift(display: unknown): ReactNode | null {
 					className="space-y-0.5"
 				>
 					<div className="flex items-center gap-2 text-[11px]">
-						<span className="text-[#8f8e83]">
+						<span className="text-[#8a8f99]">
 							{formatDuration(block.startSeconds)}–
 							{formatDuration(block.endSeconds)}
 						</span>
-						<span className="text-[#d9f0a3]">
+						<span className="text-[#b6d2ff]">
 							{Math.round(block.duration / 60)}m effort
 						</span>
-						<span className="text-[#8f8e83]">
+						<span className="text-[#8a8f99]">
 							{Math.round(block.avgPower)}W
 						</span>
 					</div>
 					<div className="flex items-center gap-2 text-[11px]">
-						<span className="text-[#8f8e83]">Drift:</span>
+						<span className="text-[#8a8f99]">Drift:</span>
 						<span
-							className={`font-semibold ${DRIFT_COLORS[block.interpretation] ?? "text-[#d9f0a3]"}`}
+							className={`font-semibold ${DRIFT_COLORS[block.interpretation] ?? "text-[#b6d2ff]"}`}
 						>
 							{block.driftPercent > 0 ? "+" : ""}
 							{block.driftPercent.toFixed(1)}%
 						</span>
-						<span className="text-[#8f8e83]">({block.interpretation})</span>
+						<span className="text-[#8a8f99]">({block.interpretation})</span>
 					</div>
 				</div>
 			))}

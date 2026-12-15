@@ -54,8 +54,8 @@ function ZoneList({
 							className="w-2 h-2 rounded-sm shrink-0"
 							style={{ background: colors[i % colors.length] }}
 						/>
-						<span className="text-[#8f8e83] truncate">{z.name}</span>
-						<span className="text-[#d9f0a3] tabular-nums ml-auto whitespace-nowrap">
+						<span className="text-[#8a8f99] truncate">{z.name}</span>
+						<span className="text-[#b6d2ff] tabular-nums ml-auto whitespace-nowrap">
 							{range}
 						</span>
 					</div>
@@ -97,7 +97,7 @@ function ZoneBlock({
 	if (zones.length === 0) return null;
 	return (
 		<div className="space-y-1.5 min-w-0">
-			<div className="text-[10px] text-[#8f8e83]">
+			<div className="text-[10px] text-[#8a8f99]">
 				{title} · {reference}
 			</div>
 			<ZoneBar zones={zones} colors={colors} />
@@ -146,21 +146,21 @@ export function ZonesCard() {
 	const showBody = !loading && !error && zones != null && !empty;
 
 	return (
-		<div className="p-4 bg-[#1c1d19]/70 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl hover:border-[rgba(255,255,255,0.12)] transition-[border-color] duration-200">
+		<div className="p-4 bg-[#1c1e23]/70 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl hover:border-[rgba(255,255,255,0.12)] transition-[border-color] duration-200">
 			<div className="flex flex-wrap items-start gap-x-6 gap-y-3">
 				<div className="flex items-center gap-3 shrink-0">
 					<div
 						className="flex items-center justify-center w-11 h-11 rounded-xl shrink-0"
-						style={{ backgroundColor: "#c5e86c20" }}
+						style={{ backgroundColor: "#6aa6ff20" }}
 					>
-						<Gauge className="w-5 h-5" style={{ color: "#c5e86c" }} />
+						<Gauge className="w-5 h-5" style={{ color: "#6aa6ff" }} />
 					</div>
 					<div className="min-w-0">
-						<p className="text-xs font-medium text-[#a5a499] uppercase tracking-wider">
+						<p className="text-xs font-medium text-[#9ca1ab] uppercase tracking-wider">
 							Zones
 						</p>
 						{zones != null && zones.source !== "none" && (
-							<p className="text-xs text-[#77766c]">
+							<p className="text-xs text-[#6f747e]">
 								{zones.source === "profile" ? "From profile" : "Estimated"}
 								{(zones.powerZonesOverridden || zones.hrZonesOverridden) &&
 									" · Custom"}
@@ -170,7 +170,7 @@ export function ZonesCard() {
 				</div>
 
 				{loading && (
-					<div className="flex items-center gap-2 text-[#a5a499] py-2">
+					<div className="flex items-center gap-2 text-[#9ca1ab] py-2">
 						<Loader2 className="w-4 h-4 animate-spin" />
 						<span className="text-sm">Loading zones...</span>
 					</div>
@@ -179,7 +179,7 @@ export function ZonesCard() {
 				{error && <p className="text-sm text-[#fca5a5] py-2">{error}</p>}
 
 				{empty && !loading && !error && (
-					<p className="text-sm text-[#77766c] py-2">
+					<p className="text-sm text-[#6f747e] py-2">
 						Set FTP and max HR in settings to see your zones.
 					</p>
 				)}

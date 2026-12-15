@@ -16,7 +16,7 @@ export function renderSetZones(display: unknown): ReactNode | null {
 	return (
 		<div className="flex flex-wrap items-center gap-1.5 text-[11px]">
 			{Array.isArray(d.powerZones) && d.powerZones.length > 0 && (
-				<span className="text-[10px] text-[#8f8e83]">Power:</span>
+				<span className="text-[10px] text-[#8a8f99]">Power:</span>
 			)}
 			{d.powerZones.map((z) => (
 				<span
@@ -27,7 +27,7 @@ export function renderSetZones(display: unknown): ReactNode | null {
 				</span>
 			))}
 			{Array.isArray(d.hrZones) && d.hrZones.length > 0 && (
-				<span className="text-[10px] text-[#8f8e83] ml-1">HR:</span>
+				<span className="text-[10px] text-[#8a8f99] ml-1">HR:</span>
 			)}
 			{d.hrZones.map((z) => (
 				<span

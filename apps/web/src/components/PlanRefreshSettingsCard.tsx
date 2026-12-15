@@ -142,19 +142,19 @@ export function PlanRefreshSettingsCard() {
 			)}
 
 			<SettingsCard
-				icon={<CalendarClock className="w-5 h-5 text-[#c5e86c]" />}
+				icon={<CalendarClock className="w-5 h-5 text-[#6aa6ff]" />}
 				title="Weekly plan refresh"
 				subtitle="Refresh the coach's training plan every week on Sunday evening, and notify you when a new plan lands."
 				loading={loading}
 			>
 				{!loading && (
 					<>
-						<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#121311]/70 px-4 py-3">
+						<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3">
 							<div id="plan-refresh-label">
-								<p className="text-sm font-medium text-[#f1f0ea]">
+								<p className="text-sm font-medium text-[#f3f4f6]">
 									Enable weekly refresh
 								</p>
-								<p className="text-xs text-[#a5a499] mt-0.5">
+								<p className="text-xs text-[#9ca1ab] mt-0.5">
 									{targetConnected === false
 										? "Connect intervals.icu or a Training calendar first."
 										: "Runs automatically each Sunday evening in your training timezone."}
@@ -171,7 +171,7 @@ export function PlanRefreshSettingsCard() {
 									toggleDisabled
 										? "opacity-50 cursor-not-allowed"
 										: "cursor-pointer"
-								} ${enabled ? "bg-emerald-500/70" : "bg-[#272823]"}`}
+								} ${enabled ? "bg-emerald-500/70" : "bg-[#272a31]"}`}
 							>
 								<span
 									className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-200 ${
@@ -182,7 +182,7 @@ export function PlanRefreshSettingsCard() {
 						</div>
 
 						<label className="flex flex-col gap-1.5">
-							<span className="text-xs font-medium text-[#d4d3c8] flex items-center gap-1.5">
+							<span className="text-xs font-medium text-[#d5d8de] flex items-center gap-1.5">
 								<BellRing className="w-3.5 h-3.5 text-amber-300" />
 								ntfy topic
 							</span>
@@ -192,12 +192,12 @@ export function PlanRefreshSettingsCard() {
 									value={ntfyTopic}
 									onChange={(event) => setNtfyTopic(event.target.value)}
 									placeholder="training-plan"
-									className="flex-1 px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
+									className="flex-1 px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 								/>
 								<AnimatedButton
 									onClick={handleTopicSave}
 									disabled={topicSaving}
-									className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+									className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 								>
 									{topicSaving ? (
 										<Loader2 className="w-4 h-4 animate-spin" />
@@ -206,13 +206,13 @@ export function PlanRefreshSettingsCard() {
 									)}
 								</AnimatedButton>
 							</div>
-							<span className="text-xs text-[#a5a499]">
+							<span className="text-xs text-[#9ca1ab]">
 								Shared with waxed-chain reminders — one topic per user.
 							</span>
 						</label>
 
 						{settings && (
-							<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#121311]/70 px-4 py-3 text-xs text-[#a5a499] flex flex-col gap-1">
+							<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3 text-xs text-[#9ca1ab] flex flex-col gap-1">
 								<p>
 									{settings.refreshedWeek
 										? `Last refreshed week: ${settings.refreshedWeek}.`

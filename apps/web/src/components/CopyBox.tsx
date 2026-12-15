@@ -61,9 +61,9 @@ export function CopyBox({ summary, intervals }: CopyBoxProps) {
 
 	return (
 		<div className="mx-6 mb-6">
-			<div className="relative bg-[#0e0f0c] border border-[rgba(255,255,255,0.10)] rounded-2xl overflow-hidden">
-				<div className="flex items-center justify-between px-4 py-2.5 bg-[#1c1d19]/50 border-b border-[rgba(255,255,255,0.08)]">
-					<p className="text-xs font-medium text-[#a5a499] uppercase tracking-wider">
+			<div className="relative bg-[#0c0d10] border border-[rgba(255,255,255,0.10)] rounded-2xl overflow-hidden">
+				<div className="flex items-center justify-between px-4 py-2.5 bg-[#1c1e23]/50 border-b border-[rgba(255,255,255,0.08)]">
+					<p className="text-xs font-medium text-[#9ca1ab] uppercase tracking-wider">
 						Activity Summary
 					</p>
 					<div className="flex items-center gap-2">
@@ -72,7 +72,7 @@ export function CopyBox({ summary, intervals }: CopyBoxProps) {
 							className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-[background-color,border-color,color] duration-200 cursor-pointer ${
 								copied
 									? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-									: "bg-[#c5e86c]/10 text-[#c5e86c] hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40"
+									: "bg-[#6aa6ff]/10 text-[#6aa6ff] hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40"
 							}`}
 						>
 							{copied ? (
@@ -89,7 +89,7 @@ export function CopyBox({ summary, intervals }: CopyBoxProps) {
 						</AnimatedButton>
 					</div>
 				</div>
-				<pre className="p-4 text-sm font-mono text-[#d9f0a3] leading-relaxed overflow-x-auto select-all">
+				<pre className="p-4 text-sm font-mono text-[#b6d2ff] leading-relaxed overflow-x-auto select-all">
 					{text}
 				</pre>
 			</div>

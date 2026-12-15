@@ -24,7 +24,7 @@ export function MetricCard({
 	return (
 		<animated.div
 			{...pressGesture}
-			className="flex min-w-0 items-center gap-4 p-4 bg-[#1c1d19]/70 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl hover:border-[rgba(255,255,255,0.12)] transition-[border-color] duration-200 cursor-default"
+			className="flex min-w-0 items-center gap-4 p-4 bg-[#1c1e23]/70 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl hover:border-[rgba(255,255,255,0.12)] transition-[border-color] duration-200 cursor-default"
 		>
 			<div
 				className="flex items-center justify-center w-11 h-11 rounded-xl shrink-0"
@@ -33,15 +33,15 @@ export function MetricCard({
 				<Icon className="w-5 h-5" style={{ color }} />
 			</div>
 			<div className="min-w-0">
-				<p className="text-xs font-medium text-[#a5a499] uppercase tracking-wider">
+				<p className="text-xs font-medium text-[#9ca1ab] uppercase tracking-wider">
 					{label}
 				</p>
 				<div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
-					<p className="min-w-0 text-2xl font-bold text-[#f1f0ea]">{value}</p>
-					<p className="text-sm text-[#a5a499]">{unit}</p>
+					<p className="min-w-0 text-2xl font-bold text-[#f3f4f6]">{value}</p>
+					<p className="text-sm text-[#9ca1ab]">{unit}</p>
 				</div>
 				{subValue && (
-					<p className="text-xs text-[#a5a499] mt-0.5">{subValue}</p>
+					<p className="text-xs text-[#9ca1ab] mt-0.5">{subValue}</p>
 				)}
 			</div>
 		</animated.div>

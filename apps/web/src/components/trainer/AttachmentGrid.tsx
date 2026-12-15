@@ -18,7 +18,7 @@ export function AttachmentGrid({ attachments, onOpen }: AttachmentGridProps) {
 						e.stopPropagation();
 						onOpen?.(attachments, i);
 					}}
-					className="block overflow-hidden rounded-md border border-[#c5e86c]/30 bg-black/30 cursor-pointer hover:border-[#c5e86c]/60 transition-colors"
+					className="block overflow-hidden rounded-md border border-[#6aa6ff]/30 bg-black/30 cursor-pointer hover:border-[#6aa6ff]/60 transition-colors"
 					style={
 						ref.width && ref.height
 							? { aspectRatio: `${ref.width} / ${ref.height}` }

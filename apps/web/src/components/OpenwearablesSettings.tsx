@@ -92,7 +92,7 @@ export function OpenwearablesSettings() {
 				{!loading && (
 					<>
 						<label className="flex flex-col gap-1.5">
-							<span className="text-xs font-medium text-[#d4d3c8]">
+							<span className="text-xs font-medium text-[#d5d8de]">
 								User ID
 							</span>
 							<input
@@ -100,18 +100,18 @@ export function OpenwearablesSettings() {
 								value={owUserId}
 								onChange={(event) => setOwUserId(event.target.value)}
 								placeholder="Your OpenWearables user ID"
-								className="px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
+								className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 							/>
 						</label>
 
 						<div className="flex items-center justify-between gap-3 pt-1 border-t border-[rgba(255,255,255,0.08)]">
-							<p className="text-xs text-[#a5a499]">
+							<p className="text-xs text-[#9ca1ab]">
 								The API key and URL are configured on the server.
 							</p>
 							<AnimatedButton
 								onClick={handleSave}
 								disabled={!isDirty || saving}
-								className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+								className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 							>
 								{saving ? (
 									<>

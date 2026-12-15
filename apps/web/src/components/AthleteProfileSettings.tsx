@@ -166,7 +166,7 @@ export function AthleteProfileSettings() {
 			)}
 
 			<SettingsCard
-				icon={<Target className="w-5 h-5 text-[#d5ef95]" />}
+				icon={<Target className="w-5 h-5 text-[#a3c6ff]" />}
 				title="Athlete profile"
 				subtitle="Set your goals and metrics. The coach uses these to personalize advice."
 				loading={loading || estimatesLoading}
@@ -175,8 +175,8 @@ export function AthleteProfileSettings() {
 					<>
 						<div className="grid grid-cols-2 gap-3">
 							<div className="flex flex-col gap-1.5">
-								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d4d3c8]">
-									<Flame className="w-3 h-3 text-[#c5e86c]" />
+								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d5d8de]">
+									<Flame className="w-3 h-3 text-[#6aa6ff]" />
 									FTP (W)
 								</span>
 								<input
@@ -194,18 +194,18 @@ export function AthleteProfileSettings() {
 											? `${estimates.ftp} (estimated)`
 											: "e.g. 265"
 									}
-									className="w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors"
+									className="w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors"
 								/>
 								{profile.ftp == null &&
 									estimates.ftp != null &&
 									draft.ftp === estimates.ftp && (
-										<span className="text-[10px] text-[#77766c]">
+										<span className="text-[10px] text-[#6f747e]">
 											Auto-filled from activity data
 										</span>
 									)}
 							</div>
 							<div className="flex flex-col gap-1.5">
-								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d4d3c8]">
+								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d5d8de]">
 									<Heart className="w-3 h-3 text-[#ef4444]" />
 									Max HR (bpm)
 								</span>
@@ -224,18 +224,18 @@ export function AthleteProfileSettings() {
 											? `${estimates.maxHr} (estimated)`
 											: "e.g. 188"
 									}
-									className="w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors"
+									className="w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors"
 								/>
 								{profile.maxHr == null &&
 									estimates.maxHr != null &&
 									draft.maxHr === estimates.maxHr && (
-										<span className="text-[10px] text-[#77766c]">
+										<span className="text-[10px] text-[#6f747e]">
 											Auto-filled from activity data
 										</span>
 									)}
 							</div>
 							<div className="flex flex-col gap-1.5">
-								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d4d3c8]">
+								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d5d8de]">
 									<Clock className="w-3 h-3 text-[#06b6d4]" />
 									Hours/week
 								</span>
@@ -253,11 +253,11 @@ export function AthleteProfileSettings() {
 										}))
 									}
 									placeholder="e.g. 8"
-									className="w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors"
+									className="w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors"
 								/>
 							</div>
 							<div className="flex flex-col gap-1.5">
-								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d4d3c8]">
+								<span className="flex items-center gap-1.5 text-xs font-medium text-[#d5d8de]">
 									<Calendar className="w-3 h-3 text-[#2dd4bf]" />
 									Goal event date
 								</span>
@@ -270,13 +270,13 @@ export function AthleteProfileSettings() {
 											goalEventDate: e.target.value || null,
 										}))
 									}
-									className="w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors [color-scheme:dark]"
+									className="w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors [color-scheme:dark]"
 								/>
 							</div>
 						</div>
 
 						<div className="flex flex-col gap-1.5">
-							<span className="flex items-center gap-1.5 text-xs font-medium text-[#d4d3c8]">
+							<span className="flex items-center gap-1.5 text-xs font-medium text-[#d5d8de]">
 								<MapPin className="w-3 h-3 text-[#f59e0b]" />
 								Location
 							</span>
@@ -290,11 +290,11 @@ export function AthleteProfileSettings() {
 									}))
 								}
 								placeholder="e.g. Boulder, CO"
-								className="w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors"
+								className="w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors"
 							/>
 							{profile.location == null && inferredLocation && (
 								<div className="flex items-center justify-between gap-2">
-									<span className="text-[10px] text-[#77766c]">
+									<span className="text-[10px] text-[#6f747e]">
 										Inferred: {inferredLocation}
 									</span>
 									<button
@@ -305,7 +305,7 @@ export function AthleteProfileSettings() {
 												location: inferredLocation,
 											}))
 										}
-										className="text-[10px] text-[#d5ef95] hover:text-[#d9f0a3] transition-colors cursor-pointer"
+										className="text-[10px] text-[#a3c6ff] hover:text-[#b6d2ff] transition-colors cursor-pointer"
 									>
 										Use inferred location
 									</button>
@@ -314,7 +314,7 @@ export function AthleteProfileSettings() {
 						</div>
 
 						<div className="flex flex-col gap-1.5">
-							<span className="text-xs font-medium text-[#d4d3c8]">
+							<span className="text-xs font-medium text-[#d5d8de]">
 								Goal event name
 							</span>
 							<input
@@ -327,12 +327,12 @@ export function AthleteProfileSettings() {
 									}))
 								}
 								placeholder="e.g. Gran Fondo Whistler"
-								className="w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors"
+								className="w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors"
 							/>
 						</div>
 
 						<div className="flex flex-col gap-1.5">
-							<span className="text-xs font-medium text-[#d4d3c8]">
+							<span className="text-xs font-medium text-[#d5d8de]">
 								Goal description
 							</span>
 							<input
@@ -345,12 +345,12 @@ export function AthleteProfileSettings() {
 									}))
 								}
 								placeholder="e.g. Complete in under 5 hours"
-								className="w-full px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40 transition-colors"
+								className="w-full px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-lg text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40 transition-colors"
 							/>
 						</div>
 
 						<div className="flex flex-col gap-1.5">
-							<span className="text-xs font-medium text-[#d4d3c8]">
+							<span className="text-xs font-medium text-[#d5d8de]">
 								Focus areas
 							</span>
 							<div className="flex flex-wrap gap-1.5">
@@ -363,8 +363,8 @@ export function AthleteProfileSettings() {
 											onClick={() => toggleFocus(area)}
 											className={`px-2.5 py-1 text-xs font-medium rounded-lg border transition-all duration-200 cursor-pointer ${
 												active
-													? "bg-[#c5e86c]/20 border-[#c5e86c]/40 text-[#d9f0a3]"
-													: "bg-[#121311] border-[rgba(255,255,255,0.10)] text-[#8f8e83] hover:border-[rgba(255,255,255,0.16)] hover:text-[#a5a499]"
+													? "bg-[#6aa6ff]/20 border-[#6aa6ff]/40 text-[#b6d2ff]"
+													: "bg-[#101114] border-[rgba(255,255,255,0.10)] text-[#8a8f99] hover:border-[rgba(255,255,255,0.16)] hover:text-[#9ca1ab]"
 											}`}
 										>
 											{area}
@@ -378,7 +378,7 @@ export function AthleteProfileSettings() {
 							<AnimatedButton
 								onClick={handleSave}
 								disabled={!isDirty || saving}
-								className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+								className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 							>
 								{saving ? (
 									<>

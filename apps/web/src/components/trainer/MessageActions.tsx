@@ -47,7 +47,7 @@ export function MessageActions({
 				className={`flex items-center justify-center w-7 h-7 rounded-md transition-colors cursor-pointer ${
 					copied
 						? "text-emerald-400"
-						: "text-[#8f8e83] hover:text-[#d9f0a3] hover:bg-[#c5e86c]/10"
+						: "text-[#8a8f99] hover:text-[#b6d2ff] hover:bg-[#6aa6ff]/10"
 				}`}
 			>
 				{copied ? (
@@ -60,7 +60,7 @@ export function MessageActions({
 				type="button"
 				onClick={onDelete}
 				title="Delete message"
-				className="flex items-center justify-center w-7 h-7 rounded-md text-[#8f8e83] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+				className="flex items-center justify-center w-7 h-7 rounded-md text-[#8a8f99] hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
 			>
 				<Trash2 className="w-3.5 h-3.5" />
 			</button>
@@ -69,7 +69,7 @@ export function MessageActions({
 				onClick={onRetry}
 				disabled={!canRetry}
 				title="Retry generation"
-				className="flex items-center justify-center w-7 h-7 rounded-md text-[#8f8e83] hover:text-[#d9f0a3] hover:bg-[#c5e86c]/10 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
+				className="flex items-center justify-center w-7 h-7 rounded-md text-[#8a8f99] hover:text-[#b6d2ff] hover:bg-[#6aa6ff]/10 transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed"
 			>
 				<RefreshCw className="w-3.5 h-3.5" />
 			</button>

@@ -23,8 +23,8 @@ export const CustomTooltip = memo(function CustomTooltip({
 		typeof label === "number" ? formatElapsedTime(label) : formatElapsedTime(0);
 
 	return (
-		<div className="bg-[#1c1d19]/95 backdrop-blur-xl border border-[rgba(255,255,255,0.12)] rounded-xl p-3 shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
-			<p className="text-xs text-[#a5a499] mb-2 font-medium">
+		<div className="bg-[#1c1e23]/95 backdrop-blur-xl border border-[rgba(255,255,255,0.12)] rounded-xl p-3 shadow-[0_8px_32px_rgba(0,0,0,0.4)]">
+			<p className="text-xs text-[#9ca1ab] mb-2 font-medium">
 				{formattedLabel}
 			</p>
 			{payload.map(
@@ -36,9 +36,9 @@ export const CustomTooltip = memo(function CustomTooltip({
 						>
 							<div
 								className="w-2 h-2 rounded-full"
-								style={{ backgroundColor: entry.color ?? "#a5a499" }}
+								style={{ backgroundColor: entry.color ?? "#9ca1ab" }}
 							/>
-							<span className="text-[#a5a499] capitalize">
+							<span className="text-[#9ca1ab] capitalize">
 								{entry.dataKey === "heartRate"
 									? "Heart Rate"
 									: entry.dataKey === "gradient"
@@ -46,11 +46,11 @@ export const CustomTooltip = memo(function CustomTooltip({
 										: entry.dataKey}
 								:
 							</span>
-							<span className="font-semibold text-[#f1f0ea]">
+							<span className="font-semibold text-[#f3f4f6]">
 								{entry.dataKey === "speed" || entry.dataKey === "gradient"
 									? (Math.round(entry.value * 10) / 10).toFixed(1)
 									: Math.round(entry.value)}
-								<span className="text-xs text-[#a5a499] ml-1">
+								<span className="text-xs text-[#9ca1ab] ml-1">
 									{entry.dataKey === "power"
 										? "W"
 										: entry.dataKey === "heartRate"

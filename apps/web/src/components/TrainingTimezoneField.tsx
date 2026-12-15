@@ -52,7 +52,7 @@ export function TrainingTimezoneField() {
 
 	return (
 		<div className="flex flex-col gap-1.5">
-			<label htmlFor={fieldId} className="text-xs font-medium text-[#f1f0ea]">
+			<label htmlFor={fieldId} className="text-xs font-medium text-[#f3f4f6]">
 				Training timezone
 			</label>
 			<div className="flex items-center gap-2">
@@ -67,10 +67,10 @@ export function TrainingTimezoneField() {
 					}}
 					spellCheck={false}
 					placeholder="Europe/Zurich"
-					className="flex-1 px-3 py-2 text-xs bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
+					className="flex-1 px-3 py-2 text-xs bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 				/>
 				{saving && (
-					<Loader2 className="w-3.5 h-3.5 text-[#c5e86c] animate-spin shrink-0" />
+					<Loader2 className="w-3.5 h-3.5 text-[#6aa6ff] animate-spin shrink-0" />
 				)}
 			</div>
 			<datalist id={listId}>
@@ -78,7 +78,7 @@ export function TrainingTimezoneField() {
 					<option key={tz} value={tz} />
 				))}
 			</datalist>
-			<p className="text-[11px] text-[#8f8e83]">
+			<p className="text-[11px] text-[#8a8f99]">
 				Shared by every plan target. Planned workouts are placed in this zone.
 			</p>
 			{error && <p className="text-[11px] text-red-400">{error}</p>}

@@ -594,7 +594,7 @@ export const ActivityChart = memo(function ActivityChart({
 
 	return (
 		<div className="px-6 pb-4">
-			<div className="bg-[#1c1d19]/40 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 pt-6 relative z-[500]">
+			<div className="bg-[#1c1e23]/40 backdrop-blur-md border border-[rgba(255,255,255,0.08)] rounded-2xl p-4 pt-6 relative z-[500]">
 				{/* Legend + selection hint */}
 				<div className="flex items-center justify-between mb-4">
 					<div className="flex items-center gap-6 ml-12">
@@ -604,9 +604,9 @@ export const ActivityChart = memo(function ActivityChart({
 								onClick={() => setShowPower((v) => !v)}
 								className={`flex items-center gap-1.5 cursor-pointer transition-opacity ${showPower ? "opacity-100" : "opacity-40"}`}
 							>
-								<Zap className="w-3.5 h-3.5 text-[#c5e86c]" />
+								<Zap className="w-3.5 h-3.5 text-[#6aa6ff]" />
 								<span
-									className={`text-xs font-medium text-[#a5a499] ${!showPower ? "line-through" : ""}`}
+									className={`text-xs font-medium text-[#9ca1ab] ${!showPower ? "line-through" : ""}`}
 								>
 									Power (W)
 								</span>
@@ -620,7 +620,7 @@ export const ActivityChart = memo(function ActivityChart({
 							>
 								<Heart className="w-3.5 h-3.5 text-[#ef4444]" />
 								<span
-									className={`text-xs font-medium text-[#a5a499] ${!showHeartRate ? "line-through" : ""}`}
+									className={`text-xs font-medium text-[#9ca1ab] ${!showHeartRate ? "line-through" : ""}`}
 								>
 									Heart Rate (bpm)
 								</span>
@@ -634,7 +634,7 @@ export const ActivityChart = memo(function ActivityChart({
 							>
 								<Gauge className="w-3.5 h-3.5 text-[#06b6d4]" />
 								<span
-									className={`text-xs font-medium text-[#a5a499] ${!showCadence ? "line-through" : ""}`}
+									className={`text-xs font-medium text-[#9ca1ab] ${!showCadence ? "line-through" : ""}`}
 								>
 									Cadence (rpm)
 								</span>
@@ -648,7 +648,7 @@ export const ActivityChart = memo(function ActivityChart({
 							>
 								<Wind className="w-3.5 h-3.5 text-[#f59e0b]" />
 								<span
-									className={`text-xs font-medium text-[#a5a499] ${!showSpeed ? "line-through" : ""}`}
+									className={`text-xs font-medium text-[#9ca1ab] ${!showSpeed ? "line-through" : ""}`}
 								>
 									Speed (km/h)
 								</span>
@@ -662,7 +662,7 @@ export const ActivityChart = memo(function ActivityChart({
 							>
 								<TrendingUp className="w-3.5 h-3.5 text-[#10b981]" />
 								<span
-									className={`text-xs font-medium text-[#a5a499] ${!showGradient ? "line-through" : ""}`}
+									className={`text-xs font-medium text-[#9ca1ab] ${!showGradient ? "line-through" : ""}`}
 								>
 									Steigung (%)
 								</span>
@@ -677,7 +677,7 @@ export const ActivityChart = memo(function ActivityChart({
 								<button
 									type="button"
 									onClick={handleZoomOut}
-									className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#a5a499] hover:text-[#f1f0ea] bg-[#1c1d19]/60 hover:bg-[#c5e86c]/20 border border-[rgba(255,255,255,0.12)] rounded-lg transition-colors cursor-pointer"
+									className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#9ca1ab] hover:text-[#f3f4f6] bg-[#1c1e23]/60 hover:bg-[#6aa6ff]/20 border border-[rgba(255,255,255,0.12)] rounded-lg transition-colors cursor-pointer"
 								>
 									<ZoomOut className="w-3 h-3" />
 									Zoom out
@@ -686,7 +686,7 @@ export const ActivityChart = memo(function ActivityChart({
 									<button
 										type="button"
 										onClick={handleResetZoom}
-										className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#a5a499] hover:text-[#f1f0ea] bg-[#1c1d19]/60 hover:bg-[#c5e86c]/20 border border-[rgba(255,255,255,0.12)] rounded-lg transition-colors cursor-pointer"
+										className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#9ca1ab] hover:text-[#f3f4f6] bg-[#1c1e23]/60 hover:bg-[#6aa6ff]/20 border border-[rgba(255,255,255,0.12)] rounded-lg transition-colors cursor-pointer"
 									>
 										Reset zoom
 									</button>
@@ -700,7 +700,7 @@ export const ActivityChart = memo(function ActivityChart({
 								<button
 									type="button"
 									onClick={handleZoomIn}
-									className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f1f0ea] bg-[#c5e86c]/30 hover:bg-[#c5e86c]/40 border border-[#c5e86c]/40 rounded-lg transition-colors cursor-pointer"
+									className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#f3f4f6] bg-[#6aa6ff]/30 hover:bg-[#6aa6ff]/40 border border-[#6aa6ff]/40 rounded-lg transition-colors cursor-pointer"
 								>
 									<ZoomIn className="w-3 h-3" />
 									Zoom to selection
@@ -718,13 +718,13 @@ export const ActivityChart = memo(function ActivityChart({
 								<button
 									type="button"
 									onClick={clearSelection}
-									className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#a5a499] hover:text-[#f1f0ea] bg-[#1c1d19]/60 hover:bg-[#c5e86c]/20 border border-[rgba(255,255,255,0.12)] rounded-lg transition-colors cursor-pointer"
+									className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#9ca1ab] hover:text-[#f3f4f6] bg-[#1c1e23]/60 hover:bg-[#6aa6ff]/20 border border-[rgba(255,255,255,0.12)] rounded-lg transition-colors cursor-pointer"
 								>
 									<X className="w-3 h-3" />
 								</button>
 							</>
 						) : (
-							<span className="text-xs text-[#a5a499]/60 mr-2 select-none">
+							<span className="text-xs text-[#9ca1ab]/60 mr-2 select-none">
 								{isTouchDevice
 									? "Pinch to zoom · Drag to pan"
 									: "Drag to select · Scroll to pan · Ctrl+scroll to zoom"}
@@ -756,8 +756,8 @@ export const ActivityChart = memo(function ActivityChart({
 						>
 							<defs>
 								<linearGradient id="powerGradient" x1="0" y1="0" x2="0" y2="1">
-									<stop offset="0%" stopColor="#c5e86c" stopOpacity={0.35} />
-									<stop offset="100%" stopColor="#c5e86c" stopOpacity={0.02} />
+									<stop offset="0%" stopColor="#6aa6ff" stopOpacity={0.35} />
+									<stop offset="100%" stopColor="#6aa6ff" stopOpacity={0.02} />
 								</linearGradient>
 								<linearGradient
 									id="gradientGradient"
@@ -780,7 +780,7 @@ export const ActivityChart = memo(function ActivityChart({
 							<XAxis
 								dataKey="elapsedSeconds"
 								tickFormatter={formatElapsedTime}
-								stroke="#a5a499"
+								stroke="#9ca1ab"
 								tick={AXIS_TICK}
 								axisLine={AXIS_LINE}
 								tickLine={TICK_LINE}
@@ -793,7 +793,7 @@ export const ActivityChart = memo(function ActivityChart({
 									yAxisId="power"
 									orientation="left"
 									domain={powerDomain}
-									stroke="#a5a499"
+									stroke="#9ca1ab"
 									tick={AXIS_TICK}
 									axisLine={AXIS_LINE}
 									tickLine={false}
@@ -808,7 +808,7 @@ export const ActivityChart = memo(function ActivityChart({
 									yAxisId="hrCad"
 									orientation="right"
 									domain={hrCadDomain}
-									stroke="#a5a499"
+									stroke="#9ca1ab"
 									tick={AXIS_TICK}
 									axisLine={AXIS_LINE}
 									tickLine={false}
@@ -837,7 +837,7 @@ export const ActivityChart = memo(function ActivityChart({
 									yAxisId="power"
 									type="monotone"
 									dataKey="power"
-									stroke="#c5e86c"
+									stroke="#6aa6ff"
 									strokeWidth={1.5}
 									fill="url(#powerGradient)"
 									dot={false}
@@ -931,9 +931,9 @@ export const ActivityChart = memo(function ActivityChart({
 									yAxisId={overlayAxisId ?? undefined}
 									x1={hl.startSeconds}
 									x2={hl.endSeconds}
-									fill={hl.color ?? "rgba(197,232,108,0.35)"}
+									fill={hl.color ?? "rgba(106,166,255,0.35)"}
 									fillOpacity={0.2}
-									stroke={hl.color ?? "#c5e86c"}
+									stroke={hl.color ?? "#6aa6ff"}
 									strokeOpacity={0.6}
 									strokeDasharray="4 3"
 								/>
@@ -945,9 +945,9 @@ export const ActivityChart = memo(function ActivityChart({
 									yAxisId={overlayAxisId ?? undefined}
 									x1={refAreaLeft}
 									x2={refAreaRight}
-									fill="#c5e86c"
+									fill="#6aa6ff"
 									fillOpacity={0.15}
-									stroke="#c5e86c"
+									stroke="#6aa6ff"
 									strokeOpacity={0.4}
 									strokeDasharray="4 2"
 								/>

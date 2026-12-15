@@ -23,15 +23,15 @@ export function SettingsCard({
 	const embedded = useEmbeddedSettings();
 	const header = (
 		<div className="flex items-center gap-3">
-			<div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#c5e86c]/10 shrink-0">
+			<div className="flex items-center justify-center w-10 h-10 rounded-xl bg-[#6aa6ff]/10 shrink-0">
 				{icon}
 			</div>
 			<div>
-				<p className="text-sm font-semibold text-[#f1f0ea]">{title}</p>
-				<p className="text-xs text-[#a5a499]">{subtitle}</p>
+				<p className="text-sm font-semibold text-[#f3f4f6]">{title}</p>
+				<p className="text-xs text-[#9ca1ab]">{subtitle}</p>
 			</div>
 			{loading && (
-				<Loader2 className="w-4 h-4 text-[#c5e86c] animate-spin ml-auto" />
+				<Loader2 className="w-4 h-4 text-[#6aa6ff] animate-spin ml-auto" />
 			)}
 		</div>
 	);
@@ -43,7 +43,7 @@ export function SettingsCard({
 	}
 
 	return (
-		<div className="p-5 bg-[#1c1d19]/70 border border-[rgba(255,255,255,0.10)] rounded-xl flex flex-col gap-4">
+		<div className="p-5 bg-[#1c1e23]/70 border border-[rgba(255,255,255,0.10)] rounded-xl flex flex-col gap-4">
 			{header}
 			{children}
 		</div>

@@ -21,7 +21,7 @@ function Led({ state }: { state: LedState }) {
 			? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]"
 			: state === "attention"
 				? "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]"
-				: "bg-[#272823]";
+				: "bg-[#272a31]";
 	return (
 		<span
 			aria-hidden="true"
@@ -35,8 +35,8 @@ function LedLabel({ state }: { state: LedState }) {
 		return <span className="text-emerald-400">Connected</span>;
 	if (state === "attention")
 		return <span className="text-amber-400">Action needed</span>;
-	if (state === "off") return <span className="text-[#77766c]">Off</span>;
-	return <span className="text-[#48483f]">…</span>;
+	if (state === "off") return <span className="text-[#6f747e]">Off</span>;
+	return <span className="text-[#484c55]">…</span>;
 }
 
 interface RailItem {
@@ -206,17 +206,17 @@ export function HeadUnitVariant({
 			{/* Rail */}
 			<nav
 				aria-label="Settings sections"
-				className="w-60 shrink-0 sticky top-2 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80 overflow-hidden"
+				className="w-60 shrink-0 sticky top-2 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#1a1b20]/80 overflow-hidden"
 			>
 				<div className="px-4 pt-4 pb-2 flex items-center gap-2">
-					<Activity className="w-3.5 h-3.5 text-[#c5e86c]" aria-hidden="true" />
-					<span className="text-[10px] uppercase tracking-[0.18em] text-[#8f8e83]">
+					<Activity className="w-3.5 h-3.5 text-[#6aa6ff]" aria-hidden="true" />
+					<span className="text-[10px] uppercase tracking-[0.18em] text-[#8a8f99]">
 						System status
 					</span>
 				</div>
 				{groups.map((group) => (
 					<div key={group.title} className="pb-1">
-						<p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#48483f]">
+						<p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#484c55]">
 							{group.title}
 						</p>
 						{group.ids.map((id) => {
@@ -231,8 +231,8 @@ export function HeadUnitVariant({
 									aria-current={selected ? "page" : undefined}
 									className={`w-full flex items-center gap-3 px-4 py-2 text-left transition-colors cursor-pointer ${
 										selected
-											? "bg-[#c5e86c]/10 text-[#f1f0ea]"
-											: "text-[#a5a499] hover:bg-[#c5e86c]/5"
+											? "bg-[#6aa6ff]/10 text-[#f3f4f6]"
+											: "text-[#9ca1ab] hover:bg-[#6aa6ff]/5"
 									}`}
 								>
 									<Led state={item.state} />
@@ -240,13 +240,13 @@ export function HeadUnitVariant({
 										<span className="block text-sm font-medium truncate">
 											{item.name}
 										</span>
-										<span className="block text-[10px] font-mono text-[#48483f] truncate">
+										<span className="block text-[10px] font-mono text-[#484c55] truncate">
 											{item.detail}
 										</span>
 									</span>
 									{selected && (
 										<ChevronRight
-											className="w-3.5 h-3.5 text-[#c5e86c] shrink-0"
+											className="w-3.5 h-3.5 text-[#6aa6ff] shrink-0"
 											aria-hidden="true"
 										/>
 									)}
@@ -259,7 +259,7 @@ export function HeadUnitVariant({
 
 			{/* Pane */}
 			<section
-				className="flex-1 min-w-0 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#181915]/80 p-5"
+				className="flex-1 min-w-0 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#1a1b20]/80 p-5"
 				aria-label="Selected settings section"
 			>
 				{flash && (
@@ -278,10 +278,10 @@ export function HeadUnitVariant({
 				{notification && <SettingsBanner notification={notification} />}
 
 				<header className="flex items-center gap-3 mb-4">
-					<span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#c5e86c] border border-[rgba(255,255,255,0.16)] rounded px-1.5 py-0.5">
+					<span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6aa6ff] border border-[rgba(255,255,255,0.16)] rounded px-1.5 py-0.5">
 						{domain?.group ?? "Settings"}
 					</span>
-					<h3 className="text-lg font-semibold text-[#f1f0ea]">
+					<h3 className="text-lg font-semibold text-[#f3f4f6]">
 						{domain?.name}
 					</h3>
 					{domain?.group === "Integrations" && (

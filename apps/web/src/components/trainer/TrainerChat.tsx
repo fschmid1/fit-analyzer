@@ -710,21 +710,21 @@ export function TrainerChat({
 			/>
 
 			{/* Sub-header */}
-			<div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4 border-b border-[rgba(255,255,255,0.08)] bg-[#121311] shrink-0">
+			<div className="flex flex-wrap items-center gap-2 px-3 py-3 sm:gap-3 sm:px-6 sm:py-4 border-b border-[rgba(255,255,255,0.08)] bg-[#101114] shrink-0">
 				<button
 					type="button"
 					onClick={onOpenThreads}
-					className="flex items-center justify-center w-10 h-10 text-[#a5a499] hover:text-[#f1f0ea] bg-[#1c1d19]/70 hover:bg-[#272823] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.14)] rounded-lg transition-all duration-200 cursor-pointer md:hidden"
+					className="flex items-center justify-center w-10 h-10 text-[#9ca1ab] hover:text-[#f3f4f6] bg-[#1c1e23]/70 hover:bg-[#272a31] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.14)] rounded-lg transition-all duration-200 cursor-pointer md:hidden"
 					title="Threads"
 				>
 					<Menu className="w-4 h-4" />
 				</button>
 
 				<div className="flex min-w-0 flex-1 flex-col">
-					<span className="truncate text-sm font-semibold text-[#f1f0ea]">
+					<span className="truncate text-sm font-semibold text-[#f3f4f6]">
 						{isGeneralChat ? "Cycling Coach" : "AI Trainer"}
 					</span>
-					<span className="truncate text-xs text-[#a5a499]">
+					<span className="truncate text-xs text-[#9ca1ab]">
 						{status === "submitted" && "Sending…"}
 						{(status === "streaming" || resuming) && "Responding…"}
 						{(status === "ready" || status === "error") &&
@@ -746,7 +746,7 @@ export function TrainerChat({
 									? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
 									: importState === "error"
 										? "bg-rose-500/10 border-rose-500/20 text-rose-400"
-										: "bg-[#c5e86c]/10 border-[#c5e86c]/20 text-[#d9f0a3] hover:bg-[#c5e86c]/20 hover:border-[#c5e86c]/40"
+										: "bg-[#6aa6ff]/10 border-[#6aa6ff]/20 text-[#b6d2ff] hover:bg-[#6aa6ff]/20 hover:border-[#6aa6ff]/40"
 							}`}
 						>
 							<Upload className="w-3.5 h-3.5" />
@@ -771,7 +771,7 @@ export function TrainerChat({
 					{hasMore && (
 						<div className="flex justify-center pt-1">
 							{loadingMore ? (
-								<span className="flex items-center gap-2 text-xs text-[#8f8e83]">
+								<span className="flex items-center gap-2 text-xs text-[#8a8f99]">
 									<Loader2 className="w-3.5 h-3.5 animate-spin" />
 									Loading earlier messages…
 								</span>
@@ -784,7 +784,7 @@ export function TrainerChat({
 									{loadMoreError} · Tap to retry
 								</button>
 							) : (
-								<span className="text-[11px] text-[#48483f]">
+								<span className="text-[11px] text-[#484c55]">
 									Scroll up for older messages
 								</span>
 							)}
@@ -793,10 +793,10 @@ export function TrainerChat({
 
 					{messages.length === 0 && !hasMore && (
 						<div className="flex flex-col items-center justify-center h-full text-center gap-3 opacity-50">
-							<div className="w-12 h-12 rounded-lg bg-[#c5e86c]/20 flex items-center justify-center">
-								<Send className="w-5 h-5 text-[#c5e86c]" />
+							<div className="w-12 h-12 rounded-lg bg-[#6aa6ff]/20 flex items-center justify-center">
+								<Send className="w-5 h-5 text-[#6aa6ff]" />
 							</div>
-							<p className="text-sm text-[#a5a499]">
+							<p className="text-sm text-[#9ca1ab]">
 								Paste your activity data below and ask your trainer anything.
 							</p>
 						</div>
@@ -905,7 +905,7 @@ export function TrainerChat({
 
 					{status === "submitted" && (
 						<div className="flex justify-start">
-							<div className="bg-[#1c1d19]/80 border border-[rgba(255,255,255,0.08)] rounded-lg px-4 py-3">
+							<div className="bg-[#1c1e23]/80 border border-[rgba(255,255,255,0.08)] rounded-lg px-4 py-3">
 								<DotsLoader />
 							</div>
 						</div>
@@ -929,7 +929,7 @@ export function TrainerChat({
 								type="button"
 								onClick={scrollToTop}
 								title="Scroll to top"
-								className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#1c1d19]/90 hover:bg-[#272823] border border-[rgba(255,255,255,0.12)] hover:border-[rgba(255,255,255,0.20)] text-[#8f8e83] hover:text-[#d9f0a3] transition-all duration-200 cursor-pointer backdrop-blur-sm shadow-lg"
+								className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#1c1e23]/90 hover:bg-[#272a31] border border-[rgba(255,255,255,0.12)] hover:border-[rgba(255,255,255,0.20)] text-[#8a8f99] hover:text-[#b6d2ff] transition-all duration-200 cursor-pointer backdrop-blur-sm shadow-lg"
 							>
 								<ArrowUp className="w-3.5 h-3.5" />
 							</button>
@@ -939,7 +939,7 @@ export function TrainerChat({
 								type="button"
 								onClick={scrollToBottom}
 								title="Scroll to bottom"
-								className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#1c1d19]/90 hover:bg-[#272823] border border-[rgba(255,255,255,0.12)] hover:border-[rgba(255,255,255,0.20)] text-[#8f8e83] hover:text-[#d9f0a3] transition-all duration-200 cursor-pointer backdrop-blur-sm shadow-lg"
+								className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#1c1e23]/90 hover:bg-[#272a31] border border-[rgba(255,255,255,0.12)] hover:border-[rgba(255,255,255,0.20)] text-[#8a8f99] hover:text-[#b6d2ff] transition-all duration-200 cursor-pointer backdrop-blur-sm shadow-lg"
 							>
 								<ArrowDown className="w-3.5 h-3.5" />
 							</button>
@@ -949,15 +949,15 @@ export function TrainerChat({
 				{confirmDeleteMessageId &&
 					createPortal(
 						<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60">
-							<div className="w-72 rounded-lg bg-[#1c1d19] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
-								<p className="text-sm text-[#d9f0a3] mb-4">
+							<div className="w-72 rounded-lg bg-[#1c1e23] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
+								<p className="text-sm text-[#b6d2ff] mb-4">
 									Are you sure you want to delete this message?
 								</p>
 								<div className="flex justify-end gap-2">
 									<button
 										type="button"
 										onClick={() => setConfirmDeleteMessageId(null)}
-										className="px-3 py-1.5 text-xs text-[#a5a499] hover:text-[#d9f0a3] rounded-lg hover:bg-[#272823] transition-colors cursor-pointer"
+										className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
 									>
 										Cancel
 									</button>
@@ -976,8 +976,8 @@ export function TrainerChat({
 			</div>
 
 			{/* Input bar */}
-			<div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6 sm:pt-3 border-t border-[rgba(255,255,255,0.08)] bg-[#121311] shrink-0">
-				<div className="flex flex-col gap-2 bg-[#1c1d19]/60 border border-[rgba(255,255,255,0.10)] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3">
+			<div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 sm:px-6 sm:pb-6 sm:pt-3 border-t border-[rgba(255,255,255,0.08)] bg-[#101114] shrink-0">
+				<div className="flex flex-col gap-2 bg-[#1c1e23]/60 border border-[rgba(255,255,255,0.10)] rounded-lg px-3 py-2.5 sm:px-4 sm:py-3">
 					<PendingAttachmentStrip
 						pending={pendingAttachments}
 						onRemove={removePending}
@@ -1002,7 +1002,7 @@ export function TrainerChat({
 						}}
 						placeholder="Ask your trainer..."
 						rows={1}
-						className="w-full resize-none bg-transparent text-base sm:text-sm text-[#f1f0ea] placeholder-[#48483f] outline-none leading-relaxed"
+						className="w-full resize-none bg-transparent text-base sm:text-sm text-[#f3f4f6] placeholder-[#484c55] outline-none leading-relaxed"
 						style={{ maxHeight: "200px", fieldSizing: "content" }}
 					/>
 					<div className="flex items-center gap-2">
@@ -1020,7 +1020,7 @@ export function TrainerChat({
 										? "Wait for the response to finish"
 										: "Attach images"
 							}
-							className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 text-[#d9f0a3] transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+							className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 text-[#b6d2ff] transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
 						>
 							<Paperclip className="w-4 h-4" />
 						</button>
@@ -1051,7 +1051,7 @@ export function TrainerChat({
 										hasPendingUploads
 									}
 									title={hasPendingUploads ? "Uploading…" : "Send message"}
-									className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#c5e86c]/20 hover:bg-[#c5e86c]/30 border border-[#c5e86c]/30 text-[#c5e86c] transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+									className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#6aa6ff]/20 hover:bg-[#6aa6ff]/30 border border-[#6aa6ff]/30 text-[#6aa6ff] transition-all duration-200 cursor-pointer shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
 								>
 									{hasPendingUploads ? (
 										<Loader2 className="w-3.5 h-3.5 animate-spin" />

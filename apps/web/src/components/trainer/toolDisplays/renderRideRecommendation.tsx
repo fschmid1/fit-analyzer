@@ -25,12 +25,12 @@ export function renderRideRecommendation(display: unknown): ReactNode | null {
 
 	return (
 		<div className="space-y-1.5">
-			<div className="text-[12px] font-semibold text-[#f1f0ea]">
+			<div className="text-[12px] font-semibold text-[#f3f4f6]">
 				{d.recommendation}
 			</div>
-			<div className="text-[11px] text-[#d9f0a3]">{d.rationale}</div>
+			<div className="text-[11px] text-[#b6d2ff]">{d.rationale}</div>
 			{(d.trainingLoad || d.weather || d.phase) && (
-				<div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-[#8f8e83]">
+				<div className="flex flex-wrap gap-x-3 gap-y-0.5 text-[10px] text-[#8a8f99]">
 					{d.trainingLoad && (
 						<>
 							<span>CTL {d.trainingLoad.ctl}</span>

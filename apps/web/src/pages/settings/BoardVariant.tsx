@@ -17,8 +17,8 @@ function StatusChip({ state }: { state: LedState }) {
 			: state === "attention"
 				? "text-amber-300 bg-amber-500/10 border-amber-500/20"
 				: state === "off"
-					? "text-[#a5a499] bg-white/0 border-[rgba(255,255,255,0.12)]"
-					: "text-[#48483f] border-[rgba(255,255,255,0.10)]";
+					? "text-[#9ca1ab] bg-white/0 border-[rgba(255,255,255,0.12)]"
+					: "text-[#484c55] border-[rgba(255,255,255,0.10)]";
 	const label =
 		state === "ok"
 			? "Connected"
@@ -108,12 +108,12 @@ export function BoardVariant({
 			{groups.map((group) => (
 				<section key={group} aria-label={group}>
 					<div className="flex items-center gap-3 mb-1">
-						<h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8f8e83]">
+						<h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8a8f99]">
 							{group}
 						</h3>
 						<span
 							aria-hidden="true"
-							className="flex-1 h-px bg-[rgba(197,232,108,0.12)]"
+							className="flex-1 h-px bg-[rgba(106,166,255,0.12)]"
 						/>
 					</div>
 					<ul className="divide-y divide-[rgba(255,255,255,0.06)]">
@@ -128,10 +128,10 @@ export function BoardVariant({
 										className="w-full flex items-center gap-4 py-3.5 text-left group cursor-pointer"
 									>
 										<span className="min-w-0 flex-1">
-											<span className="block text-sm font-medium text-[#f1f0ea] group-hover:text-[#e9e7dc]">
+											<span className="block text-sm font-medium text-[#f3f4f6] group-hover:text-[#e8eaee]">
 												{d.name}
 											</span>
-											<span className="block text-xs text-[#77766c] mt-0.5">
+											<span className="block text-xs text-[#6f747e] mt-0.5">
 												{d.blurb}
 											</span>
 										</span>
@@ -140,7 +140,7 @@ export function BoardVariant({
 										) : null}
 										<ChevronDown
 											aria-hidden="true"
-											className={`w-4 h-4 text-[#8f8e83] shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
+											className={`w-4 h-4 text-[#8a8f99] shrink-0 transition-transform ${isOpen ? "rotate-180" : ""}`}
 										/>
 									</button>
 									{isOpen && (

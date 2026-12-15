@@ -159,17 +159,17 @@ export function CoachOnboarding({
 	};
 
 	const fieldClass =
-		"w-full rounded-lg border border-[rgba(255,255,255,0.10)] bg-[#1c1d19]/60 px-3 py-2.5 text-sm text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[rgba(255,255,255,0.20)] focus:ring-1 focus:ring-[rgba(255,255,255,0.16)] transition-all";
-	const labelClass = "text-xs font-medium text-[#a5a499] mb-1.5 block";
+		"w-full rounded-lg border border-[rgba(255,255,255,0.10)] bg-[#1c1e23]/60 px-3 py-2.5 text-sm text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[rgba(255,255,255,0.20)] focus:ring-1 focus:ring-[rgba(255,255,255,0.16)] transition-all";
+	const labelClass = "text-xs font-medium text-[#9ca1ab] mb-1.5 block";
 	const btnPrimaryClass =
-		"flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#c5e86c] hover:bg-[#b3d955] text-[#15160f] transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
+		"flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#6aa6ff] hover:bg-[#7fb3ff] text-[#0c111b] transition-all duration-200 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed";
 	const btnSecondaryClass =
-		"flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#1c1d19]/70 hover:bg-[#272823] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.14)] text-[#a5a499] hover:text-[#d9f0a3] transition-all duration-200 cursor-pointer";
+		"flex items-center gap-1.5 px-4 py-2 text-sm font-medium rounded-lg bg-[#1c1e23]/70 hover:bg-[#272a31] border border-[rgba(255,255,255,0.08)] hover:border-[rgba(255,255,255,0.14)] text-[#9ca1ab] hover:text-[#b6d2ff] transition-all duration-200 cursor-pointer";
 	const toggleClass = (active: boolean) =>
 		`px-3 py-2 rounded-lg text-sm font-medium border transition-all duration-200 cursor-pointer ${
 			active
-				? "bg-[#c5e86c]/20 border-[#c5e86c]/40 text-[#d9f0a3]"
-				: "bg-[#1c1d19]/70 border-[rgba(255,255,255,0.08)] text-[#48483f] hover:text-[#a5a499] hover:border-[rgba(255,255,255,0.12)]"
+				? "bg-[#6aa6ff]/20 border-[#6aa6ff]/40 text-[#b6d2ff]"
+				: "bg-[#1c1e23]/70 border-[rgba(255,255,255,0.08)] text-[#484c55] hover:text-[#9ca1ab] hover:border-[rgba(255,255,255,0.12)]"
 		}`;
 
 	return (
@@ -183,9 +183,9 @@ export function CoachOnboarding({
 			/>
 			<div className="w-full max-w-lg">
 				<div className="flex items-center gap-2 mb-8">
-					<Bike className="w-5 h-5 text-[#c5e86c]" />
-					<h2 className="text-lg font-semibold text-[#f1f0ea]">Coach Setup</h2>
-					<span className="ml-auto text-xs text-[#48483f]">
+					<Bike className="w-5 h-5 text-[#6aa6ff]" />
+					<h2 className="text-lg font-semibold text-[#f3f4f6]">Coach Setup</h2>
+					<span className="ml-auto text-xs text-[#484c55]">
 						Step {step + 1} of {STEPS.length}
 					</span>
 				</div>
@@ -195,7 +195,7 @@ export function CoachOnboarding({
 						<div
 							key={label}
 							className={`h-1 flex-1 rounded-full transition-all duration-300 ${
-								i <= step ? "bg-[#c5e86c]" : "bg-[#1c1d19]"
+								i <= step ? "bg-[#6aa6ff]" : "bg-[#1c1e23]"
 							}`}
 						/>
 					))}
@@ -203,7 +203,7 @@ export function CoachOnboarding({
 
 				{step === 0 && (
 					<div className="space-y-5">
-						<p className="text-sm text-[#a5a499]">
+						<p className="text-sm text-[#9ca1ab]">
 							Tell me what you want to achieve.
 						</p>
 						<div>
@@ -256,7 +256,7 @@ export function CoachOnboarding({
 
 				{step === 1 && (
 					<div className="space-y-5">
-						<p className="text-sm text-[#a5a499]">
+						<p className="text-sm text-[#9ca1ab]">
 							Describe your current fitness level.
 						</p>
 						<div className="grid grid-cols-2 gap-4">
@@ -344,7 +344,7 @@ export function CoachOnboarding({
 
 				{step === 2 && (
 					<div className="space-y-5">
-						<p className="text-sm text-[#a5a499]">
+						<p className="text-sm text-[#9ca1ab]">
 							Let me know your constraints.
 						</p>
 						<div>
@@ -360,11 +360,11 @@ export function CoachOnboarding({
 								step="1"
 								value={form.maxHours}
 								onChange={(e) => update("maxHours", e.target.value)}
-								className="w-full accent-[#c5e86c]"
+								className="w-full accent-[#6aa6ff]"
 							/>
-							<div className="flex justify-between text-xs text-[#48483f]">
+							<div className="flex justify-between text-xs text-[#484c55]">
 								<span>4h</span>
-								<span className="text-[#c5e86c] font-medium">
+								<span className="text-[#6aa6ff] font-medium">
 									{form.maxHours}h
 								</span>
 								<span>25h</span>
@@ -382,11 +382,11 @@ export function CoachOnboarding({
 								step="10"
 								value={form.outdoorRatio}
 								onChange={(e) => update("outdoorRatio", e.target.value)}
-								className="w-full accent-[#c5e86c]"
+								className="w-full accent-[#6aa6ff]"
 							/>
-							<div className="flex justify-between text-xs text-[#48483f]">
+							<div className="flex justify-between text-xs text-[#484c55]">
 								<span>All indoor</span>
-								<span className="text-[#c5e86c] font-medium">
+								<span className="text-[#6aa6ff] font-medium">
 									{form.outdoorRatio}% outdoor /{" "}
 									{100 - Number.parseInt(form.outdoorRatio)}% indoor
 								</span>
@@ -424,12 +424,12 @@ export function CoachOnboarding({
 
 				{step === 3 && (
 					<div className="space-y-4">
-						<p className="text-sm text-[#a5a499]">
+						<p className="text-sm text-[#9ca1ab]">
 							Review your coaching request before sending. Choose a model for
 							the first message.
 						</p>
 						<div className="flex items-center gap-2">
-							<span className="text-xs text-[#77766c]">Model:</span>
+							<span className="text-xs text-[#6f747e]">Model:</span>
 							<ModelPicker
 								currentModel={selectedModel}
 								defaultModel={defaultModel}
@@ -439,8 +439,8 @@ export function CoachOnboarding({
 								onToggleFavorite={onToggleFavorite}
 							/>
 						</div>
-						<div className="rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/40 p-4 max-h-[45vh] overflow-y-auto">
-							<pre className="text-xs text-[#a5a499] whitespace-pre-wrap leading-relaxed font-mono">
+						<div className="rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#1c1e23]/40 p-4 max-h-[45vh] overflow-y-auto">
+							<pre className="text-xs text-[#9ca1ab] whitespace-pre-wrap leading-relaxed font-mono">
 								{prompt}
 							</pre>
 						</div>
@@ -481,7 +481,7 @@ export function CoachOnboarding({
 				</div>
 
 				<div className="mt-4 flex items-center gap-2 justify-center">
-					<span className="text-[11px] text-[#48483f]">or</span>
+					<span className="text-[11px] text-[#484c55]">or</span>
 					<button
 						type="button"
 						onClick={() => importInputRef.current?.click()}
@@ -492,7 +492,7 @@ export function CoachOnboarding({
 								? "bg-emerald-500/10 border-emerald-500/20 text-emerald-400"
 								: importState === "error"
 									? "bg-rose-500/10 border-rose-500/20 text-rose-400"
-									: "bg-[#c5e86c]/10 border-[#c5e86c]/20 text-[#d9f0a3] hover:bg-[#c5e86c]/20 hover:border-[#c5e86c]/40"
+									: "bg-[#6aa6ff]/10 border-[#6aa6ff]/20 text-[#b6d2ff] hover:bg-[#6aa6ff]/20 hover:border-[#6aa6ff]/40"
 						}`}
 					>
 						<Upload className="w-3.5 h-3.5" />

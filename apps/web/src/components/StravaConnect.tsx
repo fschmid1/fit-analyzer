@@ -195,7 +195,7 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 										val === "all" ? "all" : (Number(val) as DaysBack),
 									);
 								}}
-								className="px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)] cursor-pointer"
+								className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)] cursor-pointer"
 								disabled={syncing}
 							>
 								<option value={1}>Last day</option>
@@ -208,7 +208,7 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 							<AnimatedButton
 								onClick={handleSync}
 								disabled={syncing}
-								className="flex items-center gap-2 justify-center px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+								className="flex items-center gap-2 justify-center px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 							>
 								{syncing ? (
 									<>
@@ -224,7 +224,7 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 							</AnimatedButton>
 						</div>
 
-						<p className="text-xs text-[#a5a499]">
+						<p className="text-xs text-[#9ca1ab]">
 							Syncs Ride, VirtualRide, and EBikeRide activities. Previously
 							synced rides are updated with the latest data.
 						</p>
@@ -233,10 +233,10 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 						<div className="pt-2 border-t border-[rgba(255,255,255,0.08)] flex flex-col gap-2">
 							<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
 								<div>
-									<p className="text-xs font-medium text-[#f1f0ea]">
+									<p className="text-xs font-medium text-[#f3f4f6]">
 										Auto-sync new rides
 									</p>
-									<p className="text-xs text-[#a5a499] mt-0.5">
+									<p className="text-xs text-[#9ca1ab] mt-0.5">
 										{webhookRegistered
 											? "Active — new rides are imported automatically."
 											: "Register a webhook to import rides the moment you save them on Strava."}
@@ -251,8 +251,8 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 									disabled={webhookLoading}
 									className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 shrink-0 sm:ml-3 ${
 										webhookRegistered
-											? "text-[#a5a499] hover:text-red-400 bg-transparent hover:bg-red-500/10"
-											: "text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40"
+											? "text-[#9ca1ab] hover:text-red-400 bg-transparent hover:bg-red-500/10"
+											: "text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40"
 									}`}
 								>
 									{webhookLoading ? (
@@ -272,7 +272,7 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 							<AnimatedButton
 								onClick={handleDisconnect}
 								disabled={disconnecting}
-								className="flex items-center gap-1.5 text-xs text-[#a5a499] hover:text-red-400 transition-colors duration-200 cursor-pointer disabled:opacity-50"
+								className="flex items-center gap-1.5 text-xs text-[#9ca1ab] hover:text-red-400 transition-colors duration-200 cursor-pointer disabled:opacity-50"
 							>
 								{disconnecting ? (
 									<Loader2 className="w-3 h-3 animate-spin" />

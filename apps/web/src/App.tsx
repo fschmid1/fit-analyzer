@@ -385,7 +385,7 @@ function App() {
 	) : null;
 
 	return (
-		<div className="h-dvh flex bg-[#121311] overflow-hidden">
+		<div className="h-dvh flex bg-[#101114] overflow-hidden">
 			<Sidebar onUploadNew={handleUploadNew} user={user} />
 
 			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">

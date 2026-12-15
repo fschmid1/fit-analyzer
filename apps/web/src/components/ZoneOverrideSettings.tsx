@@ -179,7 +179,7 @@ export function ZoneOverrideSettings() {
 			)}
 
 			<SettingsCard
-				icon={<Gauge className="w-5 h-5 text-[#d5ef95]" />}
+				icon={<Gauge className="w-5 h-5 text-[#a3c6ff]" />}
 				title="Zone overrides"
 				subtitle="Custom power and heart-rate zone boundaries. Leave empty for derived defaults."
 				loading={loading}
@@ -189,7 +189,7 @@ export function ZoneOverrideSettings() {
 						{zones.source === "none" &&
 							zones.powerZones.length === 0 &&
 							zones.hrZones.length === 0 && (
-								<p className="text-sm text-[#77766c]">
+								<p className="text-sm text-[#6f747e]">
 									Set FTP and max HR in your athlete profile to derive zones.
 								</p>
 							)}
@@ -210,14 +210,14 @@ export function ZoneOverrideSettings() {
 									<button
 										type="button"
 										onClick={cancelEditing}
-										className="px-3 py-1.5 text-xs text-[#a5a499] hover:text-[#d9f0a3] rounded-lg hover:bg-[#272823] transition-colors cursor-pointer"
+										className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
 									>
 										Cancel
 									</button>
 									<AnimatedButton
 										onClick={handleSave}
 										disabled={saving}
-										className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+										className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 									>
 										{saving ? (
 											<>
@@ -259,7 +259,7 @@ export function ZoneOverrideSettings() {
 									<AnimatedButton
 										onClick={startEditing}
 										disabled={saving || zones.source === "none"}
-										className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+										className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 									>
 										Edit zones
 									</AnimatedButton>
@@ -288,7 +288,7 @@ function ZoneDisplay({
 	return (
 		<div className="flex flex-col gap-1.5">
 			<div className="flex items-center gap-2">
-				<span className="text-xs font-medium text-[#d4d3c8]">{title}</span>
+				<span className="text-xs font-medium text-[#d5d8de]">{title}</span>
 				{overridden && (
 					<span className="text-[10px] text-amber-400 bg-amber-500/10 border border-amber-500/20 px-1.5 py-0.5 rounded">
 						Custom
@@ -300,10 +300,10 @@ function ZoneDisplay({
 					const band = bands[i];
 					return (
 						<div key={z.name} className="flex items-center gap-1.5 text-[11px]">
-							<span className="text-[#8f8e83] truncate w-24">
+							<span className="text-[#8a8f99] truncate w-24">
 								{band?.name ?? z.name}
 							</span>
-							<span className="text-[#d9f0a3] tabular-nums ml-auto whitespace-nowrap">
+							<span className="text-[#b6d2ff] tabular-nums ml-auto whitespace-nowrap">
 								{formatZoneRange(z, "")}
 							</span>
 						</div>
@@ -326,11 +326,11 @@ function ZoneEditor({
 	if (draft.length === 0) return null;
 	return (
 		<div className="flex flex-col gap-1.5">
-			<span className="text-xs font-medium text-[#d4d3c8]">{title}</span>
+			<span className="text-xs font-medium text-[#d5d8de]">{title}</span>
 			<div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
 				{draft.map((z, i) => (
 					<div key={z.name} className="flex items-center gap-1.5">
-						<span className="text-[11px] text-[#8f8e83] w-24 shrink-0 truncate">
+						<span className="text-[11px] text-[#8a8f99] w-24 shrink-0 truncate">
 							{z.name}
 						</span>
 						<input
@@ -343,9 +343,9 @@ function ZoneEditor({
 								onChange(next);
 							}}
 							placeholder="lower"
-							className="w-16 px-2 py-1 text-[11px] bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40"
+							className="w-16 px-2 py-1 text-[11px] bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40"
 						/>
-						<span className="text-[11px] text-[#48483f]">–</span>
+						<span className="text-[11px] text-[#484c55]">–</span>
 						<input
 							type="number"
 							min={0}
@@ -356,7 +356,7 @@ function ZoneEditor({
 								onChange(next);
 							}}
 							placeholder="∞"
-							className="w-16 px-2 py-1 text-[11px] bg-[#121311] border border-[rgba(255,255,255,0.12)] rounded text-[#f1f0ea] placeholder-[#48483f] outline-none focus:border-[#c5e86c]/40"
+							className="w-16 px-2 py-1 text-[11px] bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded text-[#f3f4f6] placeholder-[#484c55] outline-none focus:border-[#6aa6ff]/40"
 						/>
 					</div>
 				))}

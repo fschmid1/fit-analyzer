@@ -45,10 +45,10 @@ function TargetSection({ result }: { result: PlanTargetSyncResult }) {
 	return (
 		<div className="space-y-1">
 			<div className="flex items-center gap-2 flex-wrap text-[11px]">
-				<span className="font-semibold text-[#d9f0a3]">
+				<span className="font-semibold text-[#b6d2ff]">
 					{planTargetLabel(result.target)}
 				</span>
-				<span className="text-[#8f8e83]">
+				<span className="text-[#8a8f99]">
 					{total === 0
 						? "no changes"
 						: [
@@ -70,12 +70,12 @@ function TargetSection({ result }: { result: PlanTargetSyncResult }) {
 								.join(" · ")}
 				</span>
 			</div>
-			<RowList rows={result.created ?? []} color="text-[#d9f0a3]" />
-			<RowList rows={result.updated ?? []} color="text-[#a5a499]" />
+			<RowList rows={result.created ?? []} color="text-[#b6d2ff]" />
+			<RowList rows={result.updated ?? []} color="text-[#9ca1ab]" />
 			<RowList rows={result.overwritten ?? []} color="text-[#fbbf24]" />
 			<RowList
 				rows={result.deletedRows ?? []}
-				color="text-[#77766c] line-through"
+				color="text-[#6f747e] line-through"
 			/>
 			{result.errors && result.errors.length > 0 && (
 				<div className="text-[11px] text-red-400">
@@ -105,7 +105,7 @@ export function renderPlanSync(display: unknown): ReactNode | null {
 
 	return (
 		<div className="space-y-2">
-			<span className="text-[11px] font-semibold text-[#d9f0a3]">
+			<span className="text-[11px] font-semibold text-[#b6d2ff]">
 				Training plan synced
 			</span>
 			{d.targets.map((target) => (
@@ -136,19 +136,19 @@ export function renderPlanRemoval(display: unknown): ReactNode | null {
 
 	return (
 		<div className="space-y-2">
-			<span className="text-[11px] font-semibold text-[#d9f0a3]">
+			<span className="text-[11px] font-semibold text-[#b6d2ff]">
 				Planned workouts removed
 			</span>
 			{d.targets.map((target) => (
 				<div key={target.target} className="space-y-0.5">
-					<div className="text-[11px] text-[#8f8e83]">
+					<div className="text-[11px] text-[#8a8f99]">
 						{planTargetLabel(target.target)} · {target.removed.length} removed
 						{target.skipped ? ` · ${target.skipped} left (your edits)` : ""}
 						{target.overwritten?.length
 							? ` · ${target.overwritten.length} overwritten (your edits)`
 							: ""}
 					</div>
-					<RowList rows={target.removed} color="text-[#a5a499]" />
+					<RowList rows={target.removed} color="text-[#9ca1ab]" />
 					<RowList rows={target.overwritten ?? []} color="text-[#fbbf24]" />
 				</div>
 			))}

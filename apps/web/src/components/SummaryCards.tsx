@@ -22,7 +22,7 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
 			label: "Duration",
 			value: formatElapsedTime(summary.totalTimerTime),
 			unit: "",
-			color: "#d5ef95",
+			color: "#a3c6ff",
 		},
 		{
 			icon: Route,
@@ -38,14 +38,14 @@ export function SummaryCards({ summary }: SummaryCardsProps) {
 			unit: summary.avgPower !== null ? "W" : "",
 			subValue:
 				summary.maxPower !== null ? `Max: ${summary.maxPower} W` : undefined,
-			color: "#c5e86c",
+			color: "#6aa6ff",
 		},
 		{
 			icon: Zap,
 			label: "Normalized Power",
 			value: summary.normalizedPower ?? "N/A",
 			unit: summary.normalizedPower !== null ? "W" : "",
-			color: "#b6e34a",
+			color: "#4f8ff7",
 		},
 		{
 			icon: Heart,

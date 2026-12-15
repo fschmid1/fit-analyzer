@@ -182,7 +182,7 @@ export function HealthAutoExportSettings() {
 					<>
 						{/* Health Source Selector */}
 						<div className="flex flex-col gap-2">
-							<span className="text-xs font-medium text-[#d4d3c8]">
+							<span className="text-xs font-medium text-[#d5d8de]">
 								Health Data Source
 							</span>
 							<div className="flex gap-2">
@@ -204,15 +204,15 @@ export function HealthAutoExportSettings() {
 										}
 										className={`px-3 py-1.5 text-xs font-medium rounded-lg transition-colors ${
 											settings.healthSource === option.value
-												? "bg-[#c5e86c]/20 text-[#d9f0a3] border border-[#c5e86c]/30"
-												: "bg-[#121311] text-[#a5a499] border border-[rgba(255,255,255,0.10)] hover:text-[#d4d3c8]"
+												? "bg-[#6aa6ff]/20 text-[#b6d2ff] border border-[#6aa6ff]/30"
+												: "bg-[#101114] text-[#9ca1ab] border border-[rgba(255,255,255,0.10)] hover:text-[#d5d8de]"
 										}`}
 									>
 										{option.label}
 									</button>
 								))}
 							</div>
-							<p className="text-xs text-[#77766c]">
+							<p className="text-xs text-[#6f747e]">
 								{settings.healthSource === "auto"
 									? "Uses whichever source has the most recent data."
 									: settings.healthSource === "health_auto_export"
@@ -223,20 +223,20 @@ export function HealthAutoExportSettings() {
 
 						{/* API Key */}
 						<div className="flex flex-col gap-2">
-							<span className="text-xs font-medium text-[#d4d3c8]">
+							<span className="text-xs font-medium text-[#d5d8de]">
 								API Key
 							</span>
 							{settings.apiKey ? (
 								<div className="flex items-center gap-2">
-									<div className="flex items-center gap-2 flex-1 px-3 py-2 text-sm bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#f1f0ea] rounded-xl">
-										<Shield className="w-4 h-4 text-[#c5e86c] shrink-0" />
+									<div className="flex items-center gap-2 flex-1 px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl">
+										<Shield className="w-4 h-4 text-[#6aa6ff] shrink-0" />
 										<span className="font-mono text-xs">{settings.apiKey}</span>
 									</div>
 									{settings.apiKey !== "••••••••" && (
 										<button
 											type="button"
 											onClick={handleCopyKey}
-											className="p-2 rounded-lg bg-[#121311] border border-[rgba(255,255,255,0.12)] text-[#a5a499] hover:text-[#f1f0ea] transition-colors"
+											className="p-2 rounded-lg bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#9ca1ab] hover:text-[#f3f4f6] transition-colors"
 											title="Copy API key"
 										>
 											{copied ? (
@@ -248,27 +248,27 @@ export function HealthAutoExportSettings() {
 									)}
 								</div>
 							) : (
-								<p className="text-xs text-[#a5a499]">
+								<p className="text-xs text-[#9ca1ab]">
 									No API key configured yet. Generate one to get started.
 								</p>
 							)}
 						</div>
 
 						{/* Last sync — prominent indicator */}
-						<div className="flex items-center gap-3 p-3 bg-[#121311] rounded-lg border border-[rgba(255,255,255,0.08)]">
+						<div className="flex items-center gap-3 p-3 bg-[#101114] rounded-lg border border-[rgba(255,255,255,0.08)]">
 							<div className="flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-500/10 shrink-0">
 								<Smartphone className="w-4 h-4 text-emerald-400" />
 							</div>
 							<div className="min-w-0 flex-1">
-								<p className="text-[10px] font-semibold uppercase tracking-wider text-[#a5a499]">
+								<p className="text-[10px] font-semibold uppercase tracking-wider text-[#9ca1ab]">
 									Last Successful Sync
 								</p>
 								{settings.lastSyncAt ? (
-									<p className="text-sm font-medium text-[#f1f0ea]">
+									<p className="text-sm font-medium text-[#f3f4f6]">
 										{utcToLocaleString(settings.lastSyncAt)}
 									</p>
 								) : (
-									<p className="text-sm text-[#a5a499]">No data received yet</p>
+									<p className="text-sm text-[#9ca1ab]">No data received yet</p>
 								)}
 							</div>
 							{settings.lastSyncAt && (
@@ -281,11 +281,11 @@ export function HealthAutoExportSettings() {
 
 						{/* Setup instructions */}
 						{settings.configured && (
-							<div className="flex flex-col gap-2 p-3 bg-[#121311] rounded-lg border border-[rgba(255,255,255,0.08)]">
-								<span className="text-xs font-semibold text-[#d4d3c8]">
+							<div className="flex flex-col gap-2 p-3 bg-[#101114] rounded-lg border border-[rgba(255,255,255,0.08)]">
+								<span className="text-xs font-semibold text-[#d5d8de]">
 									iPhone App Setup
 								</span>
-								<ol className="text-xs text-[#a5a499] list-decimal list-inside space-y-1">
+								<ol className="text-xs text-[#9ca1ab] list-decimal list-inside space-y-1">
 									<li>
 										Open Health Auto Export → Automations → New Automation →
 										REST API
@@ -293,13 +293,13 @@ export function HealthAutoExportSettings() {
 									<li>Name: Fit Analyzer</li>
 									<li>
 										URL:{" "}
-										<span className="font-mono text-[#d9f0a3]">
+										<span className="font-mono text-[#b6d2ff]">
 											https://fit.schmid-felix.de/api/health-auto-export
 										</span>
 									</li>
 									<li>
 										HTTP Header:{" "}
-										<span className="font-mono text-[#d9f0a3]">
+										<span className="font-mono text-[#b6d2ff]">
 											X-API-Key:{" "}
 											{settings.apiKey === "••••••••"
 												? "••••••••"
@@ -326,7 +326,7 @@ export function HealthAutoExportSettings() {
 								<AnimatedButton
 									onClick={handleGenerateKey}
 									disabled={generating}
-									className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#d9f0a3] bg-[#c5e86c]/10 hover:bg-[#c5e86c]/20 border border-[#c5e86c]/20 hover:border-[#c5e86c]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50"
+									className="flex items-center gap-2 px-3 py-2 text-xs font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50"
 								>
 									{generating ? (
 										<Loader2 className="w-3.5 h-3.5 animate-spin" />

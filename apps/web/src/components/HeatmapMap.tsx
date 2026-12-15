@@ -93,7 +93,7 @@ export function HeatmapMap({ points }: HeatmapMapProps) {
 	if (points.length === 0) return null;
 
 	return (
-		<div className="relative isolate h-[420px] w-full overflow-hidden rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#1c1d19]/40 sm:h-[520px]">
+		<div className="relative isolate h-[420px] w-full overflow-hidden rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#1c1e23]/40 sm:h-[520px]">
 			<MapContainer
 				center={[points[0].lat, points[0].lng]}
 				zoom={13}

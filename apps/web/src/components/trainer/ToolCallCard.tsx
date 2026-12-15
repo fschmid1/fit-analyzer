@@ -39,7 +39,7 @@ const TOOL_META: Record<string, ToolMeta> = {
 	activity_lookup: {
 		label: "Activity Lookup",
 		icon: Search,
-		accent: "rgba(197,232,108,0.7)", // lime
+		accent: "rgba(106,166,255,0.7)", // blue
 	},
 	training_load: {
 		label: "Training Load",
@@ -80,7 +80,7 @@ const TOOL_META: Record<string, ToolMeta> = {
 	segment_finder: {
 		label: "Segment Finder",
 		icon: Mountain,
-		accent: "rgba(163, 230, 53, 0.7)", // lime
+		accent: "rgba(163, 230, 53, 0.7)", // blue
 	},
 	trend_analysis: {
 		label: "Trend Analysis",
@@ -105,7 +105,7 @@ const TOOL_META: Record<string, ToolMeta> = {
 	highlight_chart: {
 		label: "Highlight Chart",
 		icon: PenLine,
-		accent: "rgba(197,232,108,0.7)", // lime
+		accent: "rgba(106,166,255,0.7)", // blue
 	},
 	update_profile: {
 		label: "Update Profile",
@@ -129,7 +129,7 @@ function metaFor(name: string): ToolMeta {
 		TOOL_META[name] ?? {
 			label: name,
 			icon: Search,
-			accent: "rgba(197,232,108,0.7)",
+			accent: "rgba(106,166,255,0.7)",
 		}
 	);
 }
@@ -198,15 +198,15 @@ function ToolCallCardInner({ toolCall, defaultExpanded }: ToolCallCardProps) {
 			: null;
 
 	return (
-		<div className="text-xs text-[#d9f0a3]">
+		<div className="text-xs text-[#b6d2ff]">
 			<button
 				type="button"
 				onClick={() => !isExecuting && setExpanded((v) => !v)}
-				className="inline-flex cursor-pointer items-center gap-1.5 text-left transition-colors hover:text-[#e9e7dc] disabled:cursor-default"
+				className="inline-flex cursor-pointer items-center gap-1.5 text-left transition-colors hover:text-[#e8eaee] disabled:cursor-default"
 				disabled={isExecuting}
 			>
 				{isExecuting ? (
-					<Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#d9f0a3]" />
+					<Loader2 className="h-3 w-3 shrink-0 animate-spin text-[#b6d2ff]" />
 				) : (
 					<Icon className="h-3 w-3 shrink-0" style={{ color: meta.accent }} />
 				)}
@@ -217,8 +217,8 @@ function ToolCallCardInner({ toolCall, defaultExpanded }: ToolCallCardProps) {
 						aria-label="Tool error"
 					/>
 				)}
-				{summary && <span className="text-[#8f8e83]">— {summary}</span>}
-				<span className="ml-0.5 flex shrink-0 items-center text-[#48483f]">
+				{summary && <span className="text-[#8a8f99]">— {summary}</span>}
+				<span className="ml-0.5 flex shrink-0 items-center text-[#484c55]">
 					{isExecuting ? (
 						<span className="text-[10px] uppercase tracking-wide">Running</span>
 					) : expanded ? (
@@ -230,14 +230,14 @@ function ToolCallCardInner({ toolCall, defaultExpanded }: ToolCallCardProps) {
 			</button>
 
 			{expanded && !isExecuting && (
-				<div className="mt-1 text-[11px] text-[#d9f0a3]">
+				<div className="mt-1 text-[11px] text-[#b6d2ff]">
 					{isError ? (
 						<p className="text-rose-400">
 							{toolCall.result?.error ?? "Tool call failed."}
 						</p>
 					) : toolCall.result ? (
 						richDisplay ? (
-							<div className="rounded-md bg-[#1c1d19]/60 border border-[rgba(255,255,255,0.10)] px-3 py-2">
+							<div className="rounded-md bg-[#1c1e23]/60 border border-[rgba(255,255,255,0.10)] px-3 py-2">
 								{richDisplay}
 							</div>
 						) : (

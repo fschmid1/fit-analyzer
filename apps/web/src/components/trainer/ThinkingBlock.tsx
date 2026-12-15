@@ -12,7 +12,7 @@ export function ThinkingBlock({
 			<button
 				type="button"
 				onClick={() => setOpen((o) => !o)}
-				className="inline-flex items-center gap-1.5 text-[11px] text-[#8f8e83]/70 hover:text-[#d5ef95]/90 transition-colors cursor-pointer"
+				className="inline-flex items-center gap-1.5 text-[11px] text-[#8a8f99]/70 hover:text-[#a3c6ff]/90 transition-colors cursor-pointer"
 			>
 				<Brain className="w-3 h-3 shrink-0" />
 				{isStreaming ? (
@@ -32,7 +32,7 @@ export function ThinkingBlock({
 				</span>
 			</button>
 			{open && content && (
-				<div className="mt-1 text-xs text-[#8f8e83] font-mono leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto">
+				<div className="mt-1 text-xs text-[#8a8f99] font-mono leading-relaxed whitespace-pre-wrap max-h-64 overflow-y-auto">
 					{content}
 				</div>
 			)}

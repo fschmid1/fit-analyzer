@@ -78,10 +78,10 @@ export function AnalysisView({
 	return (
 		<div className="flex-1 flex flex-col overflow-y-auto pt-6 animate-[fadeIn_0.4s_ease-out]">
 			<div className="px-6 mb-4">
-				<h2 className="text-2xl font-bold text-[#f1f0ea]">
+				<h2 className="text-2xl font-bold text-[#f3f4f6]">
 					Activity on {activity.summary.date}
 				</h2>
-				<p className="text-sm text-[#a5a499] mt-1">
+				<p className="text-sm text-[#9ca1ab] mt-1">
 					{activity.records.length.toLocaleString()} data points recorded
 				</p>
 			</div>

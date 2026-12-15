@@ -71,8 +71,8 @@ function SettingsPageInner({
 	return (
 		<div className="flex-1 overflow-y-auto p-3 animate-[fadeIn_0.4s_ease-out]">
 			<div className="max-w-full mx-2 sm:mx-4 lg:mx-6">
-				<h2 className="text-2xl font-bold text-[#f1f0ea] mb-1">Settings</h2>
-				<p className="text-sm text-[#a5a499] mb-3">
+				<h2 className="text-2xl font-bold text-[#f3f4f6] mb-1">Settings</h2>
+				<p className="text-sm text-[#9ca1ab] mb-3">
 					Manage integrations and preferences
 				</p>
 				{/* Mobile: flat status rows; desktop: head-unit rail + pane */}

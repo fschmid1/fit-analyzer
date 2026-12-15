@@ -11,7 +11,7 @@ function getInitials(user: UserInfo): string {
 
 function getAvatarColor(username: string): string {
 	const colors = [
-		"#c5e86c",
+		"#6aa6ff",
 		"#6fb3a8",
 		"#e0a458",
 		"#d9776b",

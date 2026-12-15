@@ -1,20 +1,20 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
   <defs>
     <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#c5e86c"/>
-      <stop offset="100%" stop-color="#9fc43f"/>
+      <stop offset="0%" stop-color="#6aa6ff"/>
+      <stop offset="100%" stop-color="#3f6fd1"/>
     </linearGradient>
     <linearGradient id="pulse" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#15160f"/>
-      <stop offset="100%" stop-color="#15160f"/>
+      <stop offset="0%" stop-color="#0c111b"/>
+      <stop offset="100%" stop-color="#0c111b"/>
     </linearGradient>
     <linearGradient id="bar1" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#15160f" stop-opacity="0.9"/>
-      <stop offset="100%" stop-color="#15160f" stop-opacity="0.45"/>
+      <stop offset="0%" stop-color="#0c111b" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#0c111b" stop-opacity="0.45"/>
     </linearGradient>
     <linearGradient id="bar2" x1="0%" y1="0%" x2="0%" y2="100%">
-      <stop offset="0%" stop-color="#3f4327" stop-opacity="0.95"/>
-      <stop offset="100%" stop-color="#3f4327" stop-opacity="0.5"/>
+      <stop offset="0%" stop-color="#2a3142" stop-opacity="0.95"/>
+      <stop offset="100%" stop-color="#2a3142" stop-opacity="0.5"/>
     </linearGradient>
   </defs>
 
@@ -45,7 +45,7 @@
   <polyline
     points="16,62 30,62 38,62 44,52 50,38 56,28 60,50 64,62 70,62 76,56 80,44 84,56 90,62 100,62 112,62"
     fill="none"
-    stroke="#c5e86c"
+    stroke="#6aa6ff"
     stroke-width="8"
     stroke-linecap="round"
     stroke-linejoin="round"

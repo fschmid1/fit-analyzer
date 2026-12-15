@@ -73,11 +73,11 @@ const SPORT_COLORS: Record<string, string> = {
 	Hike: "#22c55e",
 	Swim: "#38bdf8",
 	Rowing: "#38bdf8",
-	Yoga: "#d5ef95",
+	Yoga: "#a3c6ff",
 };
 
 function sportColor(sport: string): string {
-	return SPORT_COLORS[sport] ?? "#d5ef95";
+	return SPORT_COLORS[sport] ?? "#a3c6ff";
 }
 
 function SportIcon({ sport, color }: { sport: string; color: string }) {
@@ -103,7 +103,7 @@ function SessionRow({ session }: { session: CrossTrainingSession }) {
 	const tags = session.tags ?? [];
 
 	return (
-		<div className="flex items-start gap-3 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 p-3.5">
+		<div className="flex items-start gap-3 rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#1c1e23]/70 p-3.5">
 			<div
 				className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg"
 				style={{ backgroundColor: `${color}1f` }}
@@ -111,10 +111,10 @@ function SessionRow({ session }: { session: CrossTrainingSession }) {
 				<SportIcon sport={session.sport} color={color} />
 			</div>
 			<div className="min-w-0 flex-1">
-				<p className="truncate text-sm font-semibold text-[#f1f0ea]">
+				<p className="truncate text-sm font-semibold text-[#f3f4f6]">
 					{showName ? session.name : sport}
 				</p>
-				<p className="mt-0.5 text-xs text-[#a5a499]">
+				<p className="mt-0.5 text-xs text-[#9ca1ab]">
 					{showName && (
 						<>
 							<span style={{ color }}>{sport}</span> ·{" "}
@@ -124,7 +124,7 @@ function SessionRow({ session }: { session: CrossTrainingSession }) {
 					{session.startTime ? ` · ${session.startTime}` : ""}
 				</p>
 				<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-					<span className="flex items-center gap-1 text-[#a5a499]">
+					<span className="flex items-center gap-1 text-[#9ca1ab]">
 						<Clock className="w-3 h-3" />
 						{formatDuration(session.durationSeconds)}
 					</span>
@@ -147,7 +147,7 @@ function SessionRow({ session }: { session: CrossTrainingSession }) {
 						</span>
 					)}
 					{session.kgLifted != null && (
-						<span className="flex items-center gap-1 text-[#d9f0a3]">
+						<span className="flex items-center gap-1 text-[#b6d2ff]">
 							<Dumbbell className="w-3 h-3" />
 							{Math.round(session.kgLifted).toLocaleString("en-US")} kg
 						</span>
@@ -158,7 +158,7 @@ function SessionRow({ session }: { session: CrossTrainingSession }) {
 						{tags.map((tag) => (
 							<span
 								key={tag}
-								className="rounded-md border border-[rgba(255,255,255,0.09)] bg-[#c5e86c]/10 px-1.5 py-0.5 text-[10px] text-[#d9f0a3]"
+								className="rounded-md border border-[rgba(255,255,255,0.09)] bg-[#6aa6ff]/10 px-1.5 py-0.5 text-[10px] text-[#b6d2ff]"
 							>
 								#{tag}
 							</span>
@@ -167,7 +167,7 @@ function SessionRow({ session }: { session: CrossTrainingSession }) {
 				)}
 				{session.description && (
 					<p
-						className="mt-1.5 line-clamp-2 whitespace-pre-line text-xs text-[#a5a499]"
+						className="mt-1.5 line-clamp-2 whitespace-pre-line text-xs text-[#9ca1ab]"
 						title={session.description}
 					>
 						{session.description}
@@ -225,7 +225,7 @@ function SwipeableRow({
 	);
 
 	return (
-		<div className="relative overflow-hidden rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#1c1d19]/70 group">
+		<div className="relative overflow-hidden rounded-xl border border-[rgba(255,255,255,0.08)] bg-[#1c1e23]/70 group">
 			{/* Red tint visible while swiping left */}
 			<div className="absolute inset-y-0 right-0 w-20 bg-red-500/10" />
 
@@ -233,7 +233,7 @@ function SwipeableRow({
 			<div
 				ref={swipeRef}
 				style={{ touchAction: "pan-y" }}
-				className="relative z-10 flex items-center gap-3 bg-[#1c1d19]"
+				className="relative z-10 flex items-center gap-3 bg-[#1c1e23]"
 			>
 				<button
 					type="button"
@@ -242,7 +242,7 @@ function SwipeableRow({
 				>
 					<div className="flex-1 min-w-0">
 						<div className="flex items-center gap-2">
-							<p className="text-sm font-semibold text-[#f1f0ea] truncate">
+							<p className="text-sm font-semibold text-[#f3f4f6] truncate">
 								{formatDate(activity.summary.date)}
 							</p>
 							{activity.stravaActivityId && (
@@ -271,7 +271,7 @@ function SwipeableRow({
 							)}
 						</div>
 						<div className="flex items-center gap-4 mt-1.5">
-							<span className="flex items-center gap-1 text-xs text-[#a5a499]">
+							<span className="flex items-center gap-1 text-xs text-[#9ca1ab]">
 								<Clock className="w-3 h-3" />
 								{formatDuration(activity.summary.totalTimerTime)}
 							</span>
@@ -284,21 +284,21 @@ function SwipeableRow({
 							)}
 
 							{activity.summary.avgPower !== null && (
-								<span className="flex items-center gap-1 text-xs text-[#c5e86c]">
+								<span className="flex items-center gap-1 text-xs text-[#6aa6ff]">
 									<Zap className="w-3 h-3" />
 									{activity.summary.avgPower}W avg
 								</span>
 							)}
 
 							{activity.summary.normalizedPower !== null && (
-								<span className="flex items-center gap-1 text-xs text-[#b6e34a]">
+								<span className="flex items-center gap-1 text-xs text-[#4f8ff7]">
 									<Zap className="w-3 h-3" />
 									{activity.summary.normalizedPower}W NP
 								</span>
 							)}
 
 							{activity.summary.maxPower !== null && (
-								<span className="text-xs text-[#c5e86c]/70">
+								<span className="text-xs text-[#6aa6ff]/70">
 									{activity.summary.maxPower}W max
 								</span>
 							)}
@@ -317,7 +317,7 @@ function SwipeableRow({
 				<AnimatedButton
 					onClick={() => onRequestDelete(activity.id)}
 					aria-label={`Delete activity from ${formatDate(activity.summary.date)}`}
-					className="mr-3 hidden shrink-0 rounded-lg p-2 text-[#a5a499] transition-opacity duration-200 hover:bg-red-500/10 hover:text-red-400 sm:flex sm:opacity-0 sm:group-hover:opacity-100"
+					className="mr-3 hidden shrink-0 rounded-lg p-2 text-[#9ca1ab] transition-opacity duration-200 hover:bg-red-500/10 hover:text-red-400 sm:flex sm:opacity-0 sm:group-hover:opacity-100"
 				>
 					{isDeleting ? (
 						<Loader2 className="w-4 h-4 animate-spin" />
@@ -364,7 +364,7 @@ export function ActivityHistory({
 	if (loading) {
 		return (
 			<div className="flex-1 flex items-center justify-center">
-				<Loader2 className="w-8 h-8 text-[#c5e86c] animate-spin" />
+				<Loader2 className="w-8 h-8 text-[#6aa6ff] animate-spin" />
 			</div>
 		);
 	}
@@ -373,16 +373,16 @@ export function ActivityHistory({
 		return (
 			<div className="flex-1 flex flex-col items-center justify-center gap-6 p-8">
 				<div className="text-center">
-					<p className="text-lg font-semibold text-[#f1f0ea]">
+					<p className="text-lg font-semibold text-[#f3f4f6]">
 						No activities yet
 					</p>
-					<p className="mt-1 text-sm text-[#a5a499]">
+					<p className="mt-1 text-sm text-[#9ca1ab]">
 						Upload a .fit file to get started
 					</p>
 				</div>
 				<AnimatedButton
 					onClick={onUploadNew}
-					className="px-6 py-3 text-sm font-medium text-[#15160f] bg-[#c5e86c] hover:bg-[#b3d955] rounded-xl transition-colors duration-200 cursor-pointer"
+					className="px-6 py-3 text-sm font-medium text-[#0c111b] bg-[#6aa6ff] hover:bg-[#7fb3ff] rounded-xl transition-colors duration-200 cursor-pointer"
 				>
 					Upload FIT File
 				</AnimatedButton>
@@ -394,10 +394,10 @@ export function ActivityHistory({
 		<div className="flex-1 flex flex-col p-6 overflow-y-auto animate-[fadeIn_0.4s_ease-out]">
 			<div className="flex items-center justify-between mb-6">
 				<div>
-					<h2 className="text-2xl font-bold text-[#f1f0ea]">
+					<h2 className="text-2xl font-bold text-[#f3f4f6]">
 						Activity History
 					</h2>
-					<p className="text-sm text-[#a5a499] mt-1">
+					<p className="text-sm text-[#9ca1ab] mt-1">
 						{activities.length}{" "}
 						{activities.length === 1 ? "activity" : "activities"} recorded
 						{sessions.length > 0
@@ -409,14 +409,14 @@ export function ActivityHistory({
 				</div>
 				<AnimatedButton
 					onClick={onUploadNew}
-					className="px-4 py-2 text-sm font-medium text-[#15160f] bg-[#c5e86c] hover:bg-[#b3d955] rounded-xl transition-colors duration-200 cursor-pointer"
+					className="px-4 py-2 text-sm font-medium text-[#0c111b] bg-[#6aa6ff] hover:bg-[#7fb3ff] rounded-xl transition-colors duration-200 cursor-pointer"
 				>
 					Upload New
 				</AnimatedButton>
 			</div>
 
 			{activities.length === 0 ? (
-				<p className="text-sm text-[#a5a499]">
+				<p className="text-sm text-[#9ca1ab]">
 					No rides yet. Upload a .fit file or connect intervals.icu in Settings.
 				</p>
 			) : (
@@ -436,10 +436,10 @@ export function ActivityHistory({
 			{sessions.length > 0 && (
 				<section className="mt-8">
 					<div className="mb-3 flex items-baseline justify-between gap-3">
-						<h3 className="text-sm font-semibold uppercase tracking-wide text-[#c5e86c]">
+						<h3 className="text-sm font-semibold uppercase tracking-wide text-[#6aa6ff]">
 							Cross-training
 						</h3>
-						<span className="text-[11px] text-[#8f8e83]">
+						<span className="text-[11px] text-[#8a8f99]">
 							Gym, runs and more from intervals.icu
 						</span>
 					</div>
@@ -454,15 +454,15 @@ export function ActivityHistory({
 			{confirmDeleteId &&
 				createPortal(
 					<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60">
-						<div className="w-72 rounded-lg bg-[#1c1d19] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
-							<p className="text-sm text-[#d9f0a3] mb-4">
+						<div className="w-72 rounded-lg bg-[#1c1e23] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
+							<p className="text-sm text-[#b6d2ff] mb-4">
 								Are you sure you want to delete this activity?
 							</p>
 							<div className="flex justify-end gap-2">
 								<button
 									type="button"
 									onClick={() => setConfirmDeleteId(null)}
-									className="px-3 py-1.5 text-xs text-[#a5a499] hover:text-[#d9f0a3] rounded-lg hover:bg-[#272823] transition-colors cursor-pointer"
+									className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
 								>
 									Cancel
 								</button>
