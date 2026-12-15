@@ -26,7 +26,7 @@ export const recordTrainingNoteDefinition: ToolDefinition = {
 			untilDate: {
 				type: "string",
 				description:
-					"Optional YYYY-MM-DD. After this date the note drops out of your prompt (it stays in the store). Use for time-bound constraints or feedback.",
+					"Optional YYYY-MM-DD. After this date the note drops out of your prompt (it stays in the store). Use only for time-bound constraints or feedback, never for narrative notes.",
 			},
 		},
 		required: ["type", "text"],
@@ -77,6 +77,7 @@ export function createRecordTrainingNoteHandler(
 		const today = todayForUser(context.userId);
 
 		if (type === "narrative") {
+			if (untilDate !== null) return notSaved();
 			const weekKey = planWeekFor(today).key;
 			const note = repo.upsertCoachNarrative(
 				context.userId,
