@@ -13,10 +13,7 @@ export interface StravaDescriptionOutcome {
 	needsReconnect?: boolean;
 }
 
-/**
- * One mapping from server outcome to athlete-facing copy, shared by the
- * activity card and the activity list so the two can never disagree.
- */
+/** One mapping from server outcome to athlete-facing copy. */
 export function describeStravaDescriptionOutcome(
 	result: StravaDescriptionPublishResponse,
 ): StravaDescriptionOutcome {

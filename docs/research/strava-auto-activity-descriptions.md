@@ -301,8 +301,7 @@ remote still contains `lastPublished`, do nothing. No PUT, no webhook noise.
    and match on the start instant (±1 min, same ride type, closest start wins).
    Duration and distance are not used — they let a neighbouring ride match, and
    a description on the wrong ride is worse than none. A match is stored as the
-   activity's `strava_activity_id`, so later publishes and the activity list
-   reuse the link. No match, or no start time → `not_linked`. This is what lets
+   activity's `strava_activity_id`, so later publishes reuse the link. No match, or no start time → `not_linked`. This is what lets
    a ride uploaded here from a head unit get a description even though it was
    not imported from Strava. A stored link is verified against the fetched
    activity's `start_date` before writing: if it is off by more than a minute it
@@ -512,7 +511,7 @@ second PR.
   description without any manual copying.
 - A ride that was uploaded here from a head unit, Wahoo or intervals.icu gets the
   block too: publishing finds its Strava activity by start date and time and
-  stores the link, so the list button reports the state afterwards.
+  stores the link for later publishes.
 - A ride whose start time matches no Strava activity of the same type is never
   written to a candidate that merely started nearby.
 - A ride with no Strava counterpart writes nothing and reports "no matching

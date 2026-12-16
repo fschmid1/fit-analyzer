@@ -19,7 +19,6 @@ import type {
 	CrossTrainingSession,
 } from "@fit-analyzer/shared";
 import { AnimatedButton } from "./AnimatedButton";
-import { StravaDescriptionButton } from "./StravaDescriptionButton";
 
 interface ActivityHistoryProps {
 	activities: ActivityListItem[];
@@ -313,14 +312,6 @@ function SwipeableRow({
 						</div>
 					</div>
 				</button>
-
-				{/* Description shortcut — every ride, matched on Strava at publish */}
-				<div className="py-2 pl-1 sm:pl-2">
-					<StravaDescriptionButton
-						activityId={activity.id}
-						initial={activity.stravaDescription}
-					/>
-				</div>
 
 				{/* Desktop hover delete button */}
 				<AnimatedButton

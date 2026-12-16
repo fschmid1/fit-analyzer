@@ -96,12 +96,6 @@ export interface ActivityListItem {
 	createdAt: string;
 	stravaActivityId?: string | null;
 	wahooActivityId?: string | null;
-	/**
-	 * Compact managed-description state, when the ride is linked to Strava.
-	 * The activity page fetches the full preview; the list only needs enough to
-	 * label its button.
-	 */
-	stravaDescription?: StravaDescriptionListState | null;
 }
 
 /** Full activity returned by GET /api/activities/:id */
@@ -523,12 +517,6 @@ export type StravaDescriptionStatus =
 	| "published"
 	| "skipped"
 	| "error";
-
-/** Just enough managed-block state to label the activity list's button. */
-export interface StravaDescriptionListState {
-	status: StravaDescriptionStatus;
-	publishedAt: string | null;
-}
 
 /**
  * One activity from Strava's `GET /athlete/activities` (a summary, not the
