@@ -11,7 +11,6 @@ import {
 	Trash2,
 } from "lucide-react";
 import type {
-	StravaDescriptionActionResult,
 	StravaDescriptionMode,
 	StravaDescriptionPreview,
 	StravaDescriptionPublishResponse,
@@ -22,6 +21,10 @@ import {
 	publishStravaDescription,
 	removeStravaDescription,
 } from "../lib/api";
+import {
+	type StravaDescriptionOutcome,
+	describeStravaDescriptionOutcome,
+} from "../lib/stravaDescriptionOutcome";
 
 interface StravaDescriptionCardProps {
 	activityId: string;
@@ -32,56 +35,6 @@ const MODE_LABEL: Record<StravaDescriptionMode, string> = {
 	compact: "Workout label",
 	detailed: "Label + metrics",
 };
-
-/** Server outcomes → what the athlete reads. */
-function describeOutcome(result: StravaDescriptionPublishResponse): {
-	tone: "success" | "error" | "info";
-	message: string;
-	needsForce?: boolean;
-} {
-	const status: StravaDescriptionActionResult = result.status;
-	switch (status) {
-		case "published":
-			return { tone: "success", message: "Strava description updated." };
-		case "removed":
-			return { tone: "success", message: "Block removed from Strava." };
-		case "unchanged":
-			return { tone: "info", message: "Strava already has this description." };
-		case "athlete_edited":
-			return {
-				tone: "info",
-				message:
-					"You changed this block on Strava. Replace it with the generated version?",
-				needsForce: true,
-			};
-		case "scope_missing":
-			return {
-				tone: "error",
-				message: "Strava has not granted write access. Reconnect to continue.",
-			};
-		case "not_connected":
-			return { tone: "error", message: "Strava is not connected." };
-		case "not_linked":
-			return { tone: "error", message: "This ride has no Strava activity." };
-		case "not_found":
-			return { tone: "error", message: "Strava no longer has this activity." };
-		case "too_long":
-			return {
-				tone: "error",
-				message: "The description would be too long for Strava.",
-			};
-		case "block_incomplete":
-			return {
-				tone: "error",
-				message: "The managed block is malformed. Fix it on Strava first.",
-			};
-		case "error":
-			return {
-				tone: "error",
-				message: result.error ?? "Strava rejected the update. Try again.",
-			};
-	}
-}
 
 /**
  * The activity-page card for the managed Strava description.
@@ -100,11 +53,7 @@ export function StravaDescriptionCard({
 	const [expanded, setExpanded] = useState(true);
 	const [editing, setEditing] = useState(false);
 	const [draft, setDraft] = useState("");
-	const [banner, setBanner] = useState<{
-		tone: "success" | "error" | "info";
-		message: string;
-		needsForce?: boolean;
-	} | null>(null);
+	const [banner, setBanner] = useState<StravaDescriptionOutcome | null>(null);
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -145,7 +94,7 @@ export function StravaDescriptionCard({
 		setBanner(null);
 		try {
 			const result = await action(options);
-			setBanner(describeOutcome(result));
+			setBanner(describeStravaDescriptionOutcome(result));
 			if (result.status === "published" || result.status === "removed") {
 				setEditing(false);
 			}

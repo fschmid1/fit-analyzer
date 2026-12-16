@@ -10,6 +10,7 @@ import type {
 	UpdateIntervalsBody,
 	UIToolCall,
 	Interval,
+	StravaDescriptionStatus,
 } from "@fit-analyzer/shared";
 import { recomputeSummaryPeakPowers } from "../lib/tools/activityUtils.js";
 import { computeDistanceKm } from "../lib/waxedChainReminders.js";
@@ -22,11 +23,20 @@ import { stravaDescriptionQueue } from "../lib/stravaDescriptionWiring.js";
 const activities = new Hono();
 
 // Prepared statements for performance — now scoped by user_id
+// The LEFT JOIN is on the stable Strava id, so it survives a re-import that
+// replaces the local activity row.
 const listStmt = db.prepare(
-	`SELECT id, date, summary, records, strava_activity_id as stravaActivityId, wahoo_activity_id as wahooActivityId, created_at as createdAt
-   FROM activities
-   WHERE user_id = ?
-   ORDER BY date DESC, created_at DESC`,
+	`SELECT a.id, a.date, a.summary, a.records,
+	        a.strava_activity_id as stravaActivityId,
+	        a.wahoo_activity_id as wahooActivityId,
+	        a.created_at as createdAt,
+	        s.status as descriptionStatus,
+	        s.published_at as descriptionPublishedAt
+	   FROM activities a
+	   LEFT JOIN strava_description_sync s
+	     ON s.user_id = a.user_id AND s.strava_activity_id = a.strava_activity_id
+	  WHERE a.user_id = ?
+	  ORDER BY a.date DESC, a.created_at DESC`,
 );
 
 const getStmt = db.prepare(
@@ -95,6 +105,8 @@ activities.get("/", (c) => {
 		stravaActivityId: string | null;
 		wahooActivityId: string | null;
 		createdAt: string;
+		descriptionStatus: StravaDescriptionStatus | null;
+		descriptionPublishedAt: string | null;
 	}[];
 
 	const items: ActivityListItem[] = rows.map((row) => {
@@ -117,6 +129,12 @@ activities.get("/", (c) => {
 			createdAt: row.createdAt,
 			stravaActivityId: row.stravaActivityId ?? null,
 			wahooActivityId: row.wahooActivityId ?? null,
+			stravaDescription: row.descriptionStatus
+				? {
+						status: row.descriptionStatus,
+						publishedAt: row.descriptionPublishedAt,
+					}
+				: null,
 		};
 	});
 
