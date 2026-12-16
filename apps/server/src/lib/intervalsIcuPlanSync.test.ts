@@ -540,4 +540,15 @@ describe("icuEventToPlanWorkout", () => {
 			),
 		).toBeNull();
 	});
+
+	it("keeps events that already started when naming a finished ride", () => {
+		const planned = icuEventToPlanWorkout(
+			event({ start_date_local: "2026-09-30T10:00:00" }),
+			TZ,
+			NOW,
+			null,
+			{ includeStarted: true },
+		);
+		expect(planned?.focus).toBe("Threshold intervals");
+	});
 });

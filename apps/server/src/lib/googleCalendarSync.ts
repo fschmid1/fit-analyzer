@@ -10,6 +10,7 @@ import {
 import type { GoogleEvent } from "./googleCalendarClient.js";
 import {
 	PLAN_DATE_RE,
+	type PlanProjectionOptions,
 	normalizePlanStartTime,
 	planSyncKey,
 	planSyncRow,
@@ -144,10 +145,13 @@ export function toPlanWorkout(
 	ev: CalendarEventSnapshot,
 	timezone: string,
 	now: Date,
+	options: PlanProjectionOptions = {},
 ): PlanWorkout | null {
 	const startWall = eventWallStart(ev);
 	if (!startWall) return null;
-	if (startWall <= wallClockMinute(now, timezone)) return null;
+	if (!options.includeStarted && startWall <= wallClockMinute(now, timezone)) {
+		return null;
+	}
 	const date = startWall.slice(0, 10);
 	if (!PLAN_DATE_RE.test(date)) return null;
 	const focus = eventFocus(ev);

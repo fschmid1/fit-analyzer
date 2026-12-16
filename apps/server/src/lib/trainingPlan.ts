@@ -3,7 +3,10 @@ import {
 	getCalendarContext,
 	getGoogleConnection,
 } from "./googleCalendarConnection.js";
-import { listUpcomingEvents } from "./googleCalendarClient.js";
+import {
+	listCalendarEventsBetween,
+	listUpcomingEvents,
+} from "./googleCalendarClient.js";
 import {
 	toCalendarEventSnapshot,
 	toPlanWorkout,
@@ -22,7 +25,7 @@ import { getConnectedPlanTargets, primaryPlanTarget } from "./planTargets.js";
 import { planTargetLabel } from "@fit-analyzer/shared";
 import { planEventWindow } from "./planSyncCore.js";
 import { getTrainingTimezone } from "./trainingTimezone.js";
-import { wallClockMinute } from "./wallClock.js";
+import { wallClockMinute, wallClockToInstant } from "./wallClock.js";
 
 /**
  * Read the plan back from its primary target. The target is the plan of record
@@ -35,8 +38,37 @@ import { wallClockMinute } from "./wallClock.js";
  * layer plus the target choice.
  */
 
+export interface TrainingPlanReadOptions {
+	/**
+	 * Keep workouts that have already started. Defaults to false: the forward
+	 * plan and the coach only see what is still ahead.
+	 */
+	includeStarted?: boolean;
+	/**
+	 * Provider date window (inclusive local dates) instead of the default
+	 * forward window. Used to find the workout a finished ride executed.
+	 */
+	window?: { oldest: string; newest: string };
+}
+
+function localDayStart(date: string, timezone: string): Date {
+	const instant = wallClockToInstant(`${date}T00:00:00`, timezone);
+	if (!instant) throw new Error(`Invalid plan window date "${date}"`);
+	return instant;
+}
+
+function nextDate(date: string): string {
+	const parsed = new Date(`${date}T00:00:00Z`);
+	if (Number.isNaN(parsed.getTime())) {
+		throw new Error(`Invalid plan window date "${date}"`);
+	}
+	parsed.setUTCDate(parsed.getUTCDate() + 1);
+	return parsed.toISOString().slice(0, 10);
+}
+
 export async function readTrainingPlan(
 	userId: string,
+	options: TrainingPlanReadOptions = {},
 ): Promise<TrainingPlanResponse> {
 	const targets = getConnectedPlanTargets(userId);
 	const primary = primaryPlanTarget(targets);
@@ -53,12 +85,13 @@ export async function readTrainingPlan(
 	}
 
 	const now = new Date();
+	const { oldest, newest } = options.window ?? planEventWindow(now);
+	const projectionOptions = { includeStarted: options.includeStarted };
 	let workouts: PlanWorkout[];
 
 	if (primary === "intervalsIcu") {
 		const connection = getIntervalsIcuConnection(userId);
 		if (!connection?.api_key) throw new Error("intervals.icu is not connected");
-		const { oldest, newest } = planEventWindow(now);
 		const events = await listIntervalsIcuEvents(
 			connection.api_key,
 			oldest,
@@ -75,6 +108,7 @@ export async function readTrainingPlan(
 					timezone,
 					now,
 					key ? (marks.get(key) ?? null) : null,
+					projectionOptions,
 				);
 			})
 			.filter((w): w is PlanWorkout => w !== null);
@@ -82,9 +116,23 @@ export async function readTrainingPlan(
 		const google = getGoogleConnection(userId);
 		if (!google?.calendarId) throw new Error("Google Calendar not connected");
 		const { accessToken, calendarId } = await getCalendarContext(userId);
-		const events = await listUpcomingEvents(accessToken, calendarId);
+		const events = options.window
+			? await listCalendarEventsBetween(
+					accessToken,
+					calendarId,
+					localDayStart(oldest, timezone),
+					localDayStart(nextDate(newest), timezone),
+				)
+			: await listUpcomingEvents(accessToken, calendarId);
 		workouts = events
-			.map((ev) => toPlanWorkout(toCalendarEventSnapshot(ev), timezone, now))
+			.map((ev) =>
+				toPlanWorkout(
+					toCalendarEventSnapshot(ev),
+					timezone,
+					now,
+					projectionOptions,
+				),
+			)
 			.filter((w): w is PlanWorkout => w !== null);
 	}
 

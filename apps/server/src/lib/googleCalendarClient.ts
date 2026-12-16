@@ -105,25 +105,23 @@ export async function ensureTrainingCalendar(
 	return { calendarId: created.id, created: true };
 }
 
-/**
- * List future events on the training calendar, ordered by start time.
- * Returns only non-cancelled events with the fields the sync engine needs.
- */
-export async function listUpcomingEvents(
+async function listCalendarEvents(
 	accessToken: string,
 	calendarId: string,
+	range: { timeMin: string; timeMax?: string },
 ): Promise<GoogleEvent[]> {
 	const events: GoogleEvent[] = [];
 	let pageToken: string | undefined;
 	do {
 		const params = new URLSearchParams({
-			timeMin: new Date().toISOString(),
+			timeMin: range.timeMin,
 			singleEvents: "true",
 			orderBy: "startTime",
 			maxResults: "250",
 			fields:
 				"items(id,summary,description,start,end,updated,colorId,extendedProperties),nextPageToken",
 		});
+		if (range.timeMax) params.set("timeMax", range.timeMax);
 		if (pageToken) params.set("pageToken", pageToken);
 		const res = await googleFetch(
 			`/calendars/${encodeURIComponent(calendarId)}/events?${params}`,
@@ -137,6 +135,32 @@ export async function listUpcomingEvents(
 		pageToken = data.nextPageToken;
 	} while (pageToken);
 	return events.filter((ev) => ev.status !== "cancelled");
+}
+
+/**
+ * List future events on the training calendar, ordered by start time.
+ * Returns only non-cancelled events with the fields the sync engine needs.
+ */
+export async function listUpcomingEvents(
+	accessToken: string,
+	calendarId: string,
+): Promise<GoogleEvent[]> {
+	return listCalendarEvents(accessToken, calendarId, {
+		timeMin: new Date().toISOString(),
+	});
+}
+
+/** List events whose start falls inside [timeMin, timeMax), for a past-day lookup. */
+export async function listCalendarEventsBetween(
+	accessToken: string,
+	calendarId: string,
+	timeMin: Date,
+	timeMax: Date,
+): Promise<GoogleEvent[]> {
+	return listCalendarEvents(accessToken, calendarId, {
+		timeMin: timeMin.toISOString(),
+		timeMax: timeMax.toISOString(),
+	});
 }
 
 export async function insertEvent(

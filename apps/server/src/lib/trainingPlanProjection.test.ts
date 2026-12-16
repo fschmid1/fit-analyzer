@@ -54,6 +54,13 @@ describe("toPlanWorkout", () => {
 		expect(toPlanWorkout(appEvent("2026-09-30T11:00:00"), TZ, NOW)).toBeNull();
 	});
 
+	it("keeps events that already started when naming a finished ride", () => {
+		const w = toPlanWorkout(appEvent("2026-09-30T11:00:00"), TZ, NOW, {
+			includeStarted: true,
+		});
+		expect(w?.focus).toBe("Threshold intervals");
+	});
+
 	it("falls back to the event summary when not app-owned", () => {
 		const w = toPlanWorkout(
 			appEvent("2026-10-01T17:00:00", {

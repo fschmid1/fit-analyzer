@@ -43,6 +43,15 @@ export function planSyncRow(
 	};
 }
 
+/** Options for projecting stored plan events into `PlanWorkout` rows. */
+export interface PlanProjectionOptions {
+	/**
+	 * Keep events whose start time has already passed. The forward plan hides
+	 * them; a ride-description lookup needs them to name a finished session.
+	 */
+	includeStarted?: boolean;
+}
+
 export interface ValidPlanWorkout {
 	workout: PlannedWorkout;
 	key: string;

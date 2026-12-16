@@ -19,6 +19,7 @@ import type {
 } from "./intervalsIcuClient.js";
 import {
 	PLAN_DATE_RE,
+	type PlanProjectionOptions,
 	normalizePlanStartTime,
 	planSyncKey,
 	planSyncRow,
@@ -637,10 +638,13 @@ export function icuEventToPlanWorkout(
 	timezone: string,
 	now: Date,
 	mark: IcuSyncMark | null = null,
+	options: PlanProjectionOptions = {},
 ): PlanWorkout | null {
 	const startWall = eventWallStart(ev);
 	if (!startWall) return null;
-	if (startWall <= wallClockMinute(now, timezone)) return null;
+	if (!options.includeStarted && startWall <= wallClockMinute(now, timezone)) {
+		return null;
+	}
 	const date = startWall.slice(0, 10);
 	if (!PLAN_DATE_RE.test(date)) return null;
 	const focus = (ev.name ?? "").trim();

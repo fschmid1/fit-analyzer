@@ -29,9 +29,15 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>();
 
-async function loadPlan(userId: string): Promise<PlanWorkout[] | null> {
+async function loadPlan(
+	userId: string,
+	date: string,
+): Promise<PlanWorkout[] | null> {
 	try {
-		const plan = await readTrainingPlan(userId);
+		const plan = await readTrainingPlan(userId, {
+			includeStarted: true,
+			window: { oldest: date, newest: date },
+		});
 		return plan.workouts;
 	} catch (error) {
 		console.warn("[strava-description] Could not read the plan:", error);
@@ -65,22 +71,21 @@ export async function getPlannedFocusForRide(
 	const start = new Date(startTime);
 	if (Number.isNaN(start.getTime())) return null;
 
-	const cached = cache.get(userId);
+	const wallClock = wallClockMinute(start, timezone);
+	const cacheKey = `${userId}|${wallClock.slice(0, 10)}`;
+	const cached = cache.get(cacheKey);
 	let workouts = cached?.workouts ?? null;
 	const fresh = cached != null && Date.now() - cached.fetchedAt < CACHE_TTL_MS;
 
 	if (!fresh) {
-		const loaded = await withDeadline(loadPlan(userId));
+		const loaded = await withDeadline(loadPlan(userId, wallClock.slice(0, 10)));
 		if (loaded) {
-			cache.set(userId, { workouts: loaded, fetchedAt: Date.now() });
+			cache.set(cacheKey, { workouts: loaded, fetchedAt: Date.now() });
 			workouts = loaded;
 		}
 	}
 
 	if (!workouts) return null;
-	const match = findPlannedWorkoutForRide(
-		workouts,
-		wallClockMinute(start, timezone),
-	);
+	const match = findPlannedWorkoutForRide(workouts, wallClock);
 	return match?.focus.trim() || null;
 }
