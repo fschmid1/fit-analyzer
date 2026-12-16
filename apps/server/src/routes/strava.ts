@@ -119,6 +119,11 @@ strava.get("/callback", async (c) => {
 		return c.redirect("/settings?strava=error");
 	}
 
+	// Strava reports the granted scopes in the redirect (comma-delimited) and,
+	// depending on the response, in the token body (space-delimited). Store
+	// whichever we get: an empty scope would look like "cannot write" forever.
+	const grantedScope = c.req.query("scope");
+
 	const userId = oauthStateStore.consume(stravaProvider.name, state);
 	console.log(
 		`[strava] Callback state lookup: state=${state}, found=${Boolean(userId)}`,
@@ -143,7 +148,7 @@ strava.get("/callback", async (c) => {
 			refreshToken: parsed.refreshToken,
 			expiresAt: parsed.expiresAt,
 			providerUserId: parsed.providerUserId ?? null,
-			scope: parsed.scope ?? "",
+			scope: parsed.scope?.trim() || grantedScope || "",
 		});
 
 		console.log(

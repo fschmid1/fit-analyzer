@@ -27,9 +27,12 @@ our summary there could quietly delete either. We decided that fit-analyzer
   importer deletes and re-inserts the activity row on every re-import, so the
   local id is not stable; the Strava id is. `strava_description_sync` records
   the rendered and last published text, hashes, status and error.
-- **Writing requires `activity:write`.** The app asks for it at connect time;
-  a token without it is reported as `canWrite: false` and the UI prompts a
-  reconnect instead of attempting a write that Strava would reject.
+- **Writing requires `activity:write`.** The app asks for it at connect time
+  and stores the granted scopes exactly as Strava reports them, and the write
+  check reads both separators Strava uses — space-delimited from the token
+  endpoint, comma-delimited in the redirect. A token without the scope is
+  reported as `canWrite: false` and the UI prompts a reconnect instead of
+  attempting a write that Strava would reject.
 - **Automatic publishing is opt-in** (`off` by default, `compact` or
   `detailed`). The activity page can publish manually regardless.
 - **The queue debounces and serializes per Strava activity.** A webhook can

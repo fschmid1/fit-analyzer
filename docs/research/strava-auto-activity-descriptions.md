@@ -63,7 +63,7 @@ Two conclusions:
 | --- | --- | --- |
 | Update endpoint | `PUT /api/v3/activities/{id}` with an `UpdatableActivity` body; `description` and `name` are writable | [Strava API reference — Activities](https://developers.strava.com/docs/reference/#api-Activities-updateActivity) |
 | Scope | `activity:write` is required. `activity:read_all` is additionally required to update "Only Me" activities | [Strava API reference](https://developers.strava.com/docs/reference/#api-Activities-updateActivity), [Authentication](https://developers.strava.com/docs/authentication/) |
-| Scope grant | Scopes are granted at authorization time and returned in the token response; adding a scope means re-running the OAuth consent flow | [Authentication](https://developers.strava.com/docs/authentication/) |
+| Scope grant | Scopes are granted at authorization time and returned in the token response (space-delimited, unlike the comma-delimited request/redirect); adding a scope means re-running the OAuth consent flow | [Authentication](https://developers.strava.com/docs/authentication/) |
 | Ownership | The endpoint updates an activity owned by the authenticated athlete. It is not limited to activities our app created; third-party services routinely append to webhook-received activities | [Strava API reference](https://developers.strava.com/docs/reference/#api-Activities-updateActivity), [community example](https://communityhub.strava.com/developers-api-7/question-about-updating-activity-descriptions-using-the-strava-api-9125) |
 | Format | The description is plain text. Line breaks need CRLF (`\r\n`), not bare LF; UTF-8 / emoji work | [Line break in description](https://communityhub.strava.com/developers-api-7/line-break-in-description-10304), [Emoji in activity descriptions](https://communityhub.strava.com/developers-api-7/emoji-in-activity-descriptions-13349) |
 | Length | The Strava UI caps descriptions at 1,000 characters (community-observed); the API does not document a separate limit. Cap our block well below it (900) | [Strava API reference](https://developers.strava.com/docs/reference/#api-Activities-updateActivity) |
@@ -303,7 +303,9 @@ remote still contains `lastPublished`, do nothing. No PUT, no webhook noise.
    start time → `not_linked`. This is what lets a ride uploaded here from a
    head unit get a description even though it was not imported from Strava.
 2. Load the token. If the scope lacks `activity:write`, return
-   `scope_missing` without calling Strava.
+   `scope_missing` without calling Strava. Parse the stored scope on both
+   separators: the token endpoint returns `"read activity:read_all
+   activity:write"`, the redirect returns `"read,activity:read_all,activity:write"`.
 3. `GET /activities/{id}` to read the current `description` (and `name` only
    for diagnostics). If the activity is still processing (`resource_state`),
    retry once after a short delay.

@@ -37,11 +37,18 @@ export const STRAVA_SCOPE = "read,activity:read_all,activity:write";
 
 export const STRAVA_WRITE_SCOPE = "activity:write";
 
-/** Split a stored scope string into its individual grants. */
+/**
+ * Split a stored scope string into its individual grants.
+ *
+ * Strava is inconsistent about the separator: the token endpoint returns the
+ * granted scopes space-delimited (`"read activity:read_all activity:write"`)
+ * while the authorize request and redirect use commas. Splitting on both keeps
+ * `canWrite` honest whichever one we stored.
+ */
 export function parseStravaScopes(scope: string | null | undefined): string[] {
 	if (!scope) return [];
 	return scope
-		.split(",")
+		.split(/[\s,]+/)
 		.map((part) => part.trim())
 		.filter(Boolean);
 }
