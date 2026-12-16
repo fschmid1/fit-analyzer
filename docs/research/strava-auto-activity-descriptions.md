@@ -24,9 +24,10 @@ third-party description service or a Strava AI add-on.
   tokens cannot gain the scope without the athlete going through the Strava
   consent screen again.
 - **Start deterministic, not AI.** The screenshot's description
-  (`Threshold | 4x8min @ 240W`) is a workout-shape label, not an AI essay. We
-  can derive that from the intervals and summary we already store, with no
-  model call, no token cost, and no new failure mode.
+  (`Threshold | 4x8min @ 240W`) is a workout-shape label, not an AI essay. When
+  the ride executed a planned workout, the plan already names the session; an
+  unplanned ride is described by its own intervals. Either way no model is
+  involved, there is no token cost and no new failure mode.
 - **Policy warning before adding an AI note.** The June 1, 2026 Strava API
   Policy forbids using Strava Data in connection with an AI application,
   including "ingestion into a context window". If the ride came from Strava,
@@ -133,7 +134,7 @@ Strava-imported rides, ask `developers@strava.com` in writing.
 
 | Option | What it writes | Model call | Cost | Policy risk | Recommendation |
 | --- | --- | --- | --- | --- | --- |
-| **A. Workout label** | `Threshold · 4×8 min @ 240 W` + one metrics line | none | none | none | **Ship first** |
+| **A. Workout label** | Plan name (`Sweet Spot 3×12`) or interval shape (`4×8 min @ 240 W`) + one metrics line | none | none | none | **Ship first** |
 | **B. Label + coach line** | A + one sentence extracted/generated from the analysis | one cheap call | model tokens | high if the ride came from Strava | Phase 2, opt-in, non-Strava source only |
 | **C. Full AI description** | 2–4 sentences of narrative | one call | model tokens | high | Not recommended; longer than the example and duplicates the app |
 
@@ -220,7 +221,7 @@ Use explicit, human-readable markers so the merge is unambiguous:
 
 ```text
 [fit-analyzer]
-Threshold · 4×8 min @ 240 W
+4×8 min @ 240 W
 1h15 · 27.7 km · NP 231 W · 902 kJ · HR 152
 [/fit-analyzer]
 ```
@@ -237,39 +238,39 @@ Rules:
 
 ### 5.4 Deriving the workout label
 
-Inputs: `summary`, `intervals`, `laps`, athlete FTP (from `athleteProfile`), and
-optionally the detected interval minutes.
+Inputs: the planned workout the ride executed (when there is one), plus
+`summary`, `intervals` and the detected interval minutes.
 
-1. **Shape.** If there are at least 2 intervals with similar durations (within
-   15%) and similar average power (within 10%), render
+1. **Plan first.** A ride that executed a planned workout is named by the plan:
+   the same day, a ride sport (`Ride` / `VirtualRide`), closest planned start
+   when the day holds several, within 3 h. The plan is the record of what the
+   session was. A zone inferred from average power is not: it labelled every
+   ride "Tempo", which is what forced this rule.
+2. **Shape otherwise.** If there are at least 2 intervals with similar
+   durations (within 15%) and similar average power (within 10%), render
    `<count>×<rounded minutes> min`. If there is one long interval, render
    `<rounded minutes> min`. Otherwise `steady`.
-2. **Focus.** Compare the interval average power (or the ride's average power
-   when there are no intervals) to FTP:
-   - `< 55%` → `Recovery`
-   - `55–75%` → `Endurance`
-   - `76–90%` → `Tempo`
-   - `91–105%` → `Threshold`
-   - `> 105%` → `VO2max`
-   If FTP is unknown, fall back to heart-rate zones only if max HR is known;
-   otherwise omit the focus word rather than guess.
 3. **Power.** Round to the nearest 5 W. Prefer the interval average over the
-   ride average; for a steady ride, use normalized power.
+   ride average; for a steady ride, use normalized power. A ride that recorded
+   no power gets the shape alone (`steady`).
 4. **Metrics line.** Duration (`1h15` / `45m`), distance (`27.7 km`), NP,
    total work (`902 kJ`), average HR. Omit any missing value; never print
    `null`.
 
-The result for the screenshot's ride, assuming FTP 260 W and the observed
-intervals, would be close to:
+The result for an unplanned ride with the screenshot's intervals:
 
 ```text
 [fit-analyzer]
-Threshold · 4×8 min @ 240 W
+4×8 min @ 240 W
 1h15 · 27.7 km · NP 231 W · 902 kJ · HR 152
 [/fit-analyzer]
 ```
 
-This is illustrative; the renderer uses the stored numbers, not the screenshot.
+The same ride inside a planned session would instead carry the plan's title,
+e.g. `Sweet Spot 3×12`. This is illustrative; the renderer uses the stored
+numbers, not the screenshot. Reading the plan costs a request to intervals.icu
+or Google Calendar, so it is cached per user for a minute and given a 1.5 s
+deadline; a missing or slow plan falls back to the ride's own label.
 
 ### 5.5 Merge algorithm
 
@@ -413,8 +414,10 @@ line. Default `off`; the athlete opts in.
 
 Pure unit tests (`stravaDescription.test.ts`):
 
-- `deriveWorkoutLabel`: 4×8 min threshold; 3×12 min tempo; steady endurance;
-  missing FTP; missing intervals; mixed intervals.
+- `deriveWorkoutLabel`: planned title wins; blank plan title ignored; 4×8 min;
+  3×12 min; steady; one long interval; no power.
+- `findPlannedWorkoutForRide`: same day; other day; non-ride sport; two rides
+  that day; virtual ride; a ride far from both planned starts.
 - `renderBlock`: compact vs detailed; missing metrics; CRLF; 900-char cap;
   markers never cut.
 - `mergeDescription`: empty; athlete text only; existing block; athlete-edited
@@ -514,8 +517,10 @@ second PR.
   written to a candidate that merely started nearby.
 - A ride with no Strava counterpart writes nothing and reports "no matching
   Strava activity".
-- The description matches the screenshot's shape: a focus/shape label and one
-  metrics line, not the full analysis.
+- The description matches the screenshot's shape: a workout label and one
+  metrics line, not the full analysis. A ride that executed a planned workout
+  is named after the plan; an unplanned one states its interval shape and power
+  instead of guessing a training zone.
 - Existing description text (from restortrain, MyWhoosh or the athlete) is never
   removed or reordered.
 - Publishing twice does not duplicate the block.

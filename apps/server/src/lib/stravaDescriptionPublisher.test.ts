@@ -50,7 +50,6 @@ function intervals(): Interval[] {
 const RENDERED = renderDescriptionBlock({
 	summary: summary(),
 	intervals: intervals(),
-	ftp: 260,
 	mode: "detailed",
 }).text;
 
@@ -90,6 +89,7 @@ function setup(
 		handler?: (call: Call) => Response | Promise<Response>;
 		scope?: string;
 		activities?: StravaDescriptionActivity[];
+		plannedFocus?: string | null;
 	} = {},
 ) {
 	const db = new Database(":memory:");
@@ -120,7 +120,7 @@ function setup(
 			accessToken: "token",
 			scope: options.scope ?? "read,activity:read_all,activity:write",
 		}),
-		getProfile: () => ({ ftp: 260, maxHr: 185 }),
+		getPlannedFocus: async () => options.plannedFocus ?? null,
 		getMode: () => "detailed",
 		fetch,
 		sleep: async (ms) => {
@@ -178,6 +178,15 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 		expect(repo.get(USER, STRAVA_ID)?.status).toBe("published");
 		expect(repo.get(USER, STRAVA_ID)?.publishedText).toBe(RENDERED);
 		expect(repo.get(USER, STRAVA_ID)?.publishedAt).not.toBeNull();
+	});
+
+	it("names a planned ride after the plan instead of guessing a zone", async () => {
+		const { publisher, calls } = setup({ plannedFocus: "Sweet Spot 3×12" });
+		await publisher.publishForActivity(USER, "local-1");
+
+		const description = calls[1].body?.description ?? "";
+		expect(description).toContain("Sweet Spot 3×12");
+		expect(description).not.toContain("4×8 min");
 	});
 
 	it("returns not_linked when no Strava activity matches the ride", async () => {
@@ -354,7 +363,6 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 		const previous = renderDescriptionBlock({
 			summary: summary({ totalWork: 800_000 }),
 			intervals: intervals(),
-			ftp: 260,
 			mode: "detailed",
 		}).text;
 		const { publisher, calls, currentRemote, repo } = setup({

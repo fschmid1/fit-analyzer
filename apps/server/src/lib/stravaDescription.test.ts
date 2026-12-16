@@ -66,56 +66,49 @@ describe("formatDuration", () => {
 });
 
 describe("deriveWorkoutLabel", () => {
-	it("names a 4×8 min threshold set with its power", () => {
+	it("names the ride after the planned workout it executed", () => {
 		expect(
 			deriveWorkoutLabel({
 				summary: summary(),
 				intervals: thresholdIntervals(),
-				ftp: 260,
+				plannedFocus: "Sweet Spot 3×12",
 			}),
-		).toBe("Threshold · 4×8 min @ 240 W");
+		).toBe("Sweet Spot 3×12");
 	});
 
-	it("names a 3×12 min tempo set", () => {
-		const intervals = [0, 1, 2].map((i) => interval(i, 720, 200));
-		expect(
-			deriveWorkoutLabel({
-				summary: summary(),
-				intervals,
-				ftp: 250,
-			}),
-		).toBe("Tempo · 3×12 min @ 200 W");
-	});
-
-	it("names a steady endurance ride from normalized power", () => {
-		expect(
-			deriveWorkoutLabel({
-				summary: summary({ avgPower: 150, normalizedPower: 180 }),
-				intervals: [],
-				ftp: 250,
-			}),
-		).toBe("Endurance · steady @ 180 W");
-	});
-
-	it("omits the focus word when neither FTP nor max HR is known", () => {
+	it("ignores a blank plan title", () => {
 		expect(
 			deriveWorkoutLabel({
 				summary: summary(),
 				intervals: thresholdIntervals(),
-				ftp: null,
+				plannedFocus: "   ",
 			}),
 		).toBe("4×8 min @ 240 W");
 	});
 
-	it("falls back to heart-rate zones when FTP is unknown", () => {
+	it("describes a 4×8 min set with its power", () => {
 		expect(
 			deriveWorkoutLabel({
-				summary: summary({ avgHeartRate: 150 }),
-				intervals: [],
-				ftp: null,
-				maxHr: 185,
+				summary: summary(),
+				intervals: thresholdIntervals(),
 			}),
-		).toBe("Threshold · steady @ 230 W");
+		).toBe("4×8 min @ 240 W");
+	});
+
+	it("describes a 3×12 min set", () => {
+		const intervals = [0, 1, 2].map((i) => interval(i, 720, 200));
+		expect(deriveWorkoutLabel({ summary: summary(), intervals })).toBe(
+			"3×12 min @ 200 W",
+		);
+	});
+
+	it("uses normalized power for a steady ride", () => {
+		expect(
+			deriveWorkoutLabel({
+				summary: summary({ avgPower: 150, normalizedPower: 180 }),
+				intervals: [],
+			}),
+		).toBe("steady @ 180 W");
 	});
 
 	it("calls mixed intervals steady", () => {
@@ -124,13 +117,9 @@ describe("deriveWorkoutLabel", () => {
 			interval(1, 180, 300),
 			interval(2, 480, 240),
 		];
-		expect(
-			deriveWorkoutLabel({
-				summary: summary(),
-				intervals,
-				ftp: 260,
-			}),
-		).toBe("Threshold · steady @ 260 W");
+		expect(deriveWorkoutLabel({ summary: summary(), intervals })).toBe(
+			"steady @ 260 W",
+		);
 	});
 
 	it("names one long interval by its duration", () => {
@@ -138,9 +127,20 @@ describe("deriveWorkoutLabel", () => {
 			deriveWorkoutLabel({
 				summary: summary(),
 				intervals: [interval(0, 1200, 250)],
-				ftp: 260,
 			}),
-		).toBe("Threshold · 20 min @ 250 W");
+		).toBe("20 min @ 250 W");
+	});
+
+	it("drops the power when the ride recorded none", () => {
+		expect(
+			deriveWorkoutLabel({
+				summary: summary({
+					avgPower: null,
+					normalizedPower: null,
+				}),
+				intervals: [],
+			}),
+		).toBe("steady");
 	});
 });
 
@@ -149,14 +149,13 @@ describe("renderDescriptionBlock", () => {
 		const rendered = renderDescriptionBlock({
 			summary: summary(),
 			intervals: thresholdIntervals(),
-			ftp: 260,
 			mode: "detailed",
 		});
 
 		expect(rendered.text).toBe(
 			[
 				DESCRIPTION_START_MARKER,
-				"Threshold · 4×8 min @ 240 W",
+				"4×8 min @ 240 W",
 				"1h15 · 27.7 km · NP 231 W · 902 kJ · HR 152",
 				DESCRIPTION_END_MARKER,
 			].join("\r\n"),
@@ -169,14 +168,13 @@ describe("renderDescriptionBlock", () => {
 		const rendered = renderDescriptionBlock({
 			summary: summary(),
 			intervals: thresholdIntervals(),
-			ftp: 260,
 			mode: "compact",
 		});
 
 		expect(rendered.metrics).toBeNull();
 		expect(rendered.text.split("\r\n")).toEqual([
 			DESCRIPTION_START_MARKER,
-			"Threshold · 4×8 min @ 240 W",
+			"4×8 min @ 240 W",
 			DESCRIPTION_END_MARKER,
 		]);
 	});
@@ -190,7 +188,6 @@ describe("renderDescriptionBlock", () => {
 				avgHeartRate: null,
 			}),
 			intervals: [],
-			ftp: null,
 			mode: "detailed",
 		});
 
@@ -204,7 +201,6 @@ describe("mergeDescription", () => {
 	const rendered = renderDescriptionBlock({
 		summary: summary(),
 		intervals: thresholdIntervals(),
-		ftp: 260,
 		mode: "detailed",
 	}).text;
 
@@ -230,7 +226,6 @@ describe("mergeDescription", () => {
 		const previous = renderDescriptionBlock({
 			summary: summary({ totalWork: 800_000 }),
 			intervals: thresholdIntervals(),
-			ftp: 260,
 			mode: "detailed",
 		}).text;
 		const result = mergeDescription({
@@ -301,7 +296,7 @@ describe("mergeDescription", () => {
 	});
 
 	it("drops the metrics line before giving up on a long description", () => {
-		const longText = "x".repeat(800);
+		const longText = "x".repeat(810);
 		const result = mergeDescription({
 			current: longText,
 			lastPublished: null,
@@ -317,10 +312,10 @@ describe("mergeDescription", () => {
 	});
 
 	it("shortens the headline power before giving up on a long description", () => {
-		// 840 + separator + full block is over the limit; the metrics-free block
-		// is still over it, but the metrics-free headline without ` @ 250 W` fits.
+		// 850 + separator + full block is over the limit; the metrics-free block
+		// is still over it, but the metrics-free headline without ` @ 240 W` fits.
 		const result = mergeDescription({
-			current: "x".repeat(840),
+			current: "x".repeat(850),
 			lastPublished: null,
 			rendered,
 		});
@@ -329,8 +324,8 @@ describe("mergeDescription", () => {
 		if (result.action === "write") {
 			expect(result.text.length).toBeLessThanOrEqual(MAX_DESCRIPTION_LENGTH);
 			expect(result.text).not.toContain("NP 231 W");
-			expect(result.text).not.toContain("@ 250 W");
-			expect(result.text).toContain("Threshold");
+			expect(result.text).not.toContain("@ 240 W");
+			expect(result.text).toContain("4×8 min");
 			expect(result.text).toContain(DESCRIPTION_END_MARKER);
 		}
 	});
@@ -350,7 +345,6 @@ describe("removeDescriptionBlock", () => {
 	const rendered = renderDescriptionBlock({
 		summary: summary(),
 		intervals: thresholdIntervals(),
-		ftp: 260,
 		mode: "detailed",
 	}).text;
 

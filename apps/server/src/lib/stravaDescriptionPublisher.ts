@@ -8,7 +8,6 @@ import type {
 	StravaDescriptionState,
 } from "@fit-analyzer/shared";
 import { db } from "../db.js";
-import { getAthleteProfile } from "./athleteProfile.js";
 import {
 	hasStravaWriteScope,
 	stravaFlow,
@@ -32,6 +31,7 @@ import {
 	matchStravaActivity,
 	START_TOLERANCE_MS,
 } from "./stravaActivityMatcher.js";
+import { getPlannedFocusForRide } from "./stravaDescriptionPlan.js";
 import { getStravaAutoDescription } from "./stravaDescriptionSettings.js";
 
 /**
@@ -80,7 +80,14 @@ export interface StravaDescriptionPublisherDeps {
 		activityId: string,
 	): StravaDescriptionActivity | null;
 	getConnection(userId: string): Promise<StravaConnectionInfo | null>;
-	getProfile(userId: string): { ftp: number | null; maxHr: number | null };
+	/**
+	 * The planned session's title, when this ride executed a plan workout. The
+	 * plan names the session; without it the label describes the ride itself.
+	 */
+	getPlannedFocus?(
+		userId: string,
+		startTime: string | null,
+	): Promise<string | null>;
 	getMode(userId: string): StravaDescriptionMode;
 	fetch: StravaFetch;
 	sleep(ms: number): Promise<void>;
@@ -214,15 +221,31 @@ export function createStravaDescriptionPublisher(
 		userId: string,
 		activity: StravaDescriptionActivity,
 		mode: StravaDescriptionMode,
+		plannedFocus: string | null = null,
 	) {
-		const profile = deps.getProfile(userId);
 		return renderDescriptionBlock({
 			summary: activity.summary,
 			intervals: activity.intervals,
-			ftp: profile.ftp,
-			maxHr: profile.maxHr,
+			plannedFocus,
 			mode: mode === "compact" ? "compact" : "detailed",
 		});
+	}
+
+	/**
+	 * The plan label for a ride. Never throws and never blocks the render for
+	 * long: a missing plan just means the label describes the ride instead.
+	 */
+	async function plannedFocusFor(
+		userId: string,
+		activity: StravaDescriptionActivity,
+	): Promise<string | null> {
+		if (!deps.getPlannedFocus) return null;
+		try {
+			return await deps.getPlannedFocus(userId, activity.startTime);
+		} catch (error) {
+			console.warn("[strava-description] Could not read the plan:", error);
+			return null;
+		}
 	}
 
 	function recordSkip(ctx: RecordContext, reason: string): void {
@@ -580,8 +603,16 @@ export function createStravaDescriptionPublisher(
 				? isAthleteEdited(remoteDescription, state.publishedText)
 				: false;
 
+		// The preview is where the athlete decides to publish, so it is worth
+		// waiting for the plan: it is what names the session.
+		const plannedFocus = await plannedFocusFor(userId, activity);
+		const rendered = plannedFocus
+			? render(userId, activity, deps.getMode(userId), plannedFocus).text
+			: state.renderedText;
+
 		return {
 			...state,
+			renderedText: rendered,
 			athleteEdited,
 			stravaActivityId,
 			connected: connection != null,
@@ -599,9 +630,18 @@ export function createStravaDescriptionPublisher(
 		const activity = deps.loadActivity(userId, activityId);
 		if (!activity) return { status: "not_found", error: "Activity not found" };
 
-		const rendered =
-			options.text?.trim() ||
-			render(userId, activity, deps.getMode(userId)).text;
+		// Text from the preview is already the render; only a fresh render needs
+		// the plan, and it is worth waiting for because it names the session.
+		let rendered = options.text?.trim();
+		if (!rendered) {
+			const plannedFocus = await plannedFocusFor(userId, activity);
+			rendered = render(
+				userId,
+				activity,
+				deps.getMode(userId),
+				plannedFocus,
+			).text;
+		}
 		// Text from the preview may have lost its markers; that would turn the
 		// managed block into unmanaged text we can never find again.
 		if (!hasAnyMarker(rendered)) return { status: "block_incomplete" };
@@ -839,10 +879,7 @@ export const stravaDescriptionPublisher = createStravaDescriptionPublisher({
 	repo: stravaDescriptionRepo,
 	loadActivity: loadActivityDefault,
 	getConnection: getConnectionDefault,
-	getProfile: (userId) => {
-		const profile = getAthleteProfile(userId);
-		return { ftp: profile.ftp, maxHr: profile.maxHr };
-	},
+	getPlannedFocus: getPlannedFocusForRide,
 	getMode: getStravaAutoDescription,
 	fetch: (url, init) => fetch(url, init),
 	sleep: defaultSleep,

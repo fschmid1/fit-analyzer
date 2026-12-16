@@ -29,10 +29,12 @@ export type StravaDescriptionRenderMode = "compact" | "detailed";
 export interface WorkoutLabelInput {
 	summary: ActivitySummary;
 	intervals: Interval[];
-	/** Athlete FTP in watts; without it the focus word falls back to HR. */
-	ftp: number | null;
-	/** Athlete max heart rate, used only when FTP is unknown. */
-	maxHr?: number | null;
+	/**
+	 * The planned session's title, when the ride executed a plan workout. The
+	 * plan knows what the session was; a zone guessed from average power does
+	 * not, which is why the plan wins.
+	 */
+	plannedFocus?: string | null;
 }
 
 export interface RenderedDescription {
@@ -100,37 +102,6 @@ function isSimilar(values: number[], tolerance: number): boolean {
 	return max - min <= max * tolerance;
 }
 
-/** Zone ceilings as a fraction of FTP, low to high; above the last is VO2max. */
-const POWER_ZONES: [number, string][] = [
-	[0.55, "Recovery"],
-	[0.75, "Endurance"],
-	[0.9, "Tempo"],
-	[1.05, "Threshold"],
-];
-
-/** Heart-rate ceilings as a fraction of max HR, low to high. */
-const HEART_RATE_ZONES: [number, string][] = [
-	[0.6, "Recovery"],
-	[0.7, "Endurance"],
-	[0.8, "Tempo"],
-	[0.9, "Threshold"],
-];
-
-function focusFromRatio(ratio: number, zones: [number, string][]): string {
-	for (const [ceiling, focus] of zones) {
-		if (ratio < ceiling) return focus;
-	}
-	return "VO2max";
-}
-
-function focusFromPower(watts: number, ftp: number): string {
-	return focusFromRatio(watts / ftp, POWER_ZONES);
-}
-
-function focusFromHeartRate(avgHr: number, maxHr: number): string {
-	return focusFromRatio(avgHr / maxHr, HEART_RATE_ZONES);
-}
-
 /**
  * A shape phrase for the intervals: `4×8 min` for a set of similar efforts,
  * `20 min` for one long effort, otherwise `steady`.
@@ -159,46 +130,35 @@ function deriveShape(intervals: Interval[]): string {
 }
 
 /**
- * `Threshold · 4×8 min @ 240 W`. The focus word is omitted when neither FTP nor
- * max heart rate is known: a guess is worse than a missing word.
+ * `Sweet Spot 3×12` for a planned ride, `4×8 min @ 240 W` for an unplanned one.
+ *
+ * A planned ride is named by the plan: it knows the session, while any word we
+ * derive from average power is a guess that mislabels a whole block of rides.
+ * Without a plan the label states what the intervals actually were, plus the
+ * power they were held at.
  */
 export function deriveWorkoutLabel(input: WorkoutLabelInput): string {
-	const { summary, intervals, ftp, maxHr } = input;
-	const shape = deriveShape(intervals);
+	const planned = input.plannedFocus?.trim();
+	if (planned) return planned;
 
-	const intervalPower = mean(
-		intervals
-			.map((interval) => interval.avgPower)
-			.filter((value): value is number => value != null),
-	);
-	const intervalHeartRate = mean(
-		intervals
-			.map((interval) => interval.avgHeartRate)
-			.filter((value): value is number => value != null),
-	);
-
-	const effortPower =
-		intervalPower ?? summary.normalizedPower ?? summary.avgPower ?? null;
-	const effortHeartRate = intervalHeartRate ?? summary.avgHeartRate ?? null;
-
-	let focus: string | null = null;
-	if (ftp != null && ftp > 0 && effortPower != null) {
-		focus = focusFromPower(effortPower, ftp);
-	} else if (maxHr != null && maxHr > 0 && effortHeartRate != null) {
-		focus = focusFromHeartRate(effortHeartRate, maxHr);
-	}
-
+	const { summary, intervals } = input;
 	// A steady ride reads better with normalized power; an interval set with
 	// its own average, which is what the athlete actually held.
 	const displayPower =
-		intervalPower ?? summary.normalizedPower ?? summary.avgPower ?? null;
+		mean(
+			intervals
+				.map((interval) => interval.avgPower)
+				.filter((value): value is number => value != null),
+		) ??
+		summary.normalizedPower ??
+		summary.avgPower ??
+		null;
 
-	const parts = focus ? [focus, shape] : [shape];
-	let label = parts.join(" · ");
+	const shape = deriveShape(intervals);
 	if (displayPower != null && displayPower > 0) {
-		label += ` @ ${roundPower(displayPower)} W`;
+		return `${shape} @ ${roundPower(displayPower)} W`;
 	}
-	return label;
+	return shape;
 }
 
 // ─── Render ──────────────────────────────────────────────────────────────────

@@ -48,6 +48,10 @@ _Avoid_: activity, workout, gym log, session (bare "session" is ambiguous)
 The plain-text block between `[fit-analyzer]` markers that the app writes into a Strava activity description. The athlete's and the uploader's text around it is never touched; a block the athlete edited is skipped unless they force a replace.
 _Avoid_: Strava description (the whole field), caption, note
 
+**Workout label**:
+The managed block's headline: the **Planned workout**'s title when the Activity executed one (same day, ride sport, closest planned start), otherwise the recorded intervals' shape and power (`4×8 min @ 240 W`). Never a training zone inferred from average power — that named every ride "Tempo".
+_Avoid_: focus, zone, ride type
+
 **Description sync**:
 The per-(athlete, Strava activity) record of the managed description block: rendered and last published text, hashes, status and error. Keyed by the Strava activity id because a re-import replaces the local activity row and its id.
 _Avoid_: description cache, publish state (bare "sync" is Plan sync or provider import)

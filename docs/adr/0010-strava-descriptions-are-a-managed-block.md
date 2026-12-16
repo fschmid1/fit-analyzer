@@ -8,9 +8,13 @@ our summary there could quietly delete either. We decided that fit-analyzer
 ## Decision
 
 - The block is plain text between `[fit-analyzer]` and `[/fit-analyzer]`, with
-  a workout headline and, in detailed mode, a metrics line. It is rendered
-  deterministically from the stored summary and intervals. No model call sees
-  Strava data (the AI coach-note variant was explicitly rejected).
+  a workout headline and, in detailed mode, a metrics line. The headline is the
+  planned workout's title when the ride executed one (same day, ride sport,
+  closest planned start); otherwise it states the ride's interval shape and
+  power. Nothing is rendered by inferring a training zone from average power —
+  that labelled every ride "Tempo". Everything is rendered deterministically
+  from stored data. No model call sees Strava data (the AI coach-note variant
+  was explicitly rejected).
 - **Merge, never replace.** Empty description → write the block. Our previous
   block still present → replace exactly that substring. Markers present but not
   matching what we last published → the athlete edited it; skip unless forced.
