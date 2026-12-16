@@ -9,6 +9,7 @@ function setup(options: {
 	linked?: boolean;
 	changed?: boolean;
 	enqueueThrows?: boolean;
+	missing?: boolean;
 }) {
 	const enqueued: { userId: string; activityId: string }[] = [];
 	const pending: { userId: string; activityId: string }[] = [];
@@ -23,9 +24,12 @@ function setup(options: {
 		queue,
 		markPending: (userId, activityId) => {
 			pending.push({ userId, activityId });
-			return options.changed ?? true;
+			if (options.missing) return null;
+			return {
+				linked: options.linked ?? true,
+				changed: options.changed ?? true,
+			};
 		},
-		resolveStravaActivityId: () => (options.linked ? "strava-1" : null),
 		isEnabled: () => options.enabled ?? true,
 	});
 	return { wiring, enqueued, pending };
@@ -52,13 +56,21 @@ describe("stravaDescriptionWiring", () => {
 		expect(enqueued).toHaveLength(0);
 	});
 
-	it("does nothing for a ride that did not come from Strava", () => {
+	it("enqueues a ride Strava has not been matched to yet", () => {
+		// The publish resolves the Strava side by start time and duration.
 		const { wiring, enqueued, pending } = setup({
 			enabled: true,
 			linked: false,
 		});
 		wiring.enqueue("user-1", "local-1");
-		expect(pending).toHaveLength(0);
+		expect(pending).toEqual([{ userId: "user-1", activityId: "local-1" }]);
+		expect(enqueued).toEqual([{ userId: "user-1", activityId: "local-1" }]);
+	});
+
+	it("does nothing when the activity is gone", () => {
+		const { wiring, enqueued, pending } = setup({ missing: true });
+		wiring.enqueue("user-1", "local-1");
+		expect(pending).toHaveLength(1);
 		expect(enqueued).toHaveLength(0);
 	});
 

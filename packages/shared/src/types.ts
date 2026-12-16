@@ -530,6 +530,22 @@ export interface StravaDescriptionListState {
 	publishedAt: string | null;
 }
 
+/**
+ * One activity from Strava's `GET /athlete/activities` (a summary, not the
+ * detail endpoint). Only the fields the matcher uses are typed.
+ */
+export interface StravaActivityCandidate {
+	id: number;
+	start_date?: string | null;
+	start_date_local?: string | null;
+	elapsed_time?: number | null;
+	moving_time?: number | null;
+	/** Metres, as Strava reports it. */
+	distance?: number | null;
+	sport_type?: string | null;
+	type?: string | null;
+}
+
 /** The managed-block state attached to GET /api/activities/:id. */
 export interface StravaDescriptionState {
 	/** True when the local activity has a Strava activity id. */

@@ -77,7 +77,7 @@ export function StravaDescriptionCard({
 
 	const statusLine = useMemo(() => {
 		if (!preview) return "";
-		if (!linked) return "Not linked to Strava";
+		if (!linked) return "Matches on Strava at publish";
 		if (preview.athleteEdited) return "Edited on Strava";
 		if (preview.publishedAt) return "Published";
 		return "Not published";
@@ -123,19 +123,10 @@ export function StravaDescriptionCard({
 		});
 	};
 
-	// A ride that did not come from Strava has nothing to manage here: say so
-	// rather than disappearing, so the athlete knows why the card is missing.
-	if (!loading && !linked && !preview?.renderedText) {
-		return (
-			<div className="mx-6 mb-6 px-4 py-3 rounded-2xl bg-[#0c0d10] border border-[rgba(255,255,255,0.08)]">
-				<p className="text-xs text-[#6b7280]">
-					No managed description block. This ride was not imported from Strava,
-					so there is no Strava description to update.
-				</p>
-			</div>
-		);
-	}
-
+	// Every ride gets the card. A ride that was not imported from Strava still
+	// exists there when the athlete uploaded it from a head unit, so publishing
+	// matches it by start time, duration and distance instead of refusing up
+	// front.
 	return (
 		<div className="mx-6 mb-6">
 			<div className="bg-[#0c0d10] border border-[rgba(255,255,255,0.10)] rounded-2xl overflow-hidden">

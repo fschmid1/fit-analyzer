@@ -52,6 +52,10 @@ _Avoid_: Strava description (the whole field), caption, note
 The per-(athlete, Strava activity) record of the managed description block: rendered and last published text, hashes, status and error. Keyed by the Strava activity id because a re-import replaces the local activity row and its id.
 _Avoid_: description cache, publish state (bare "sync" is Plan sync or provider import)
 
+**Strava match**:
+The Strava activity behind a local Activity that was not imported from Strava — same start time, duration and distance, uploaded from a head unit or MyWhoosh instead. A publish resolves the match before writing and stores the id on the activity, so the list button and later publishes reuse it without asking Strava again.
+_Avoid_: link, pairing, strava link
+
 ### Training state
 
 **Training state**:

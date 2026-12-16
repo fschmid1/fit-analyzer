@@ -53,6 +53,7 @@ export type {
 	StravaDescriptionStatus,
 	StravaDescriptionState,
 	StravaDescriptionListState,
+	StravaActivityCandidate,
 	StravaDescriptionPreview,
 	StravaDescriptionActionResult,
 	StravaDescriptionPublishResponse,

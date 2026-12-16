@@ -314,15 +314,13 @@ function SwipeableRow({
 					</div>
 				</button>
 
-				{/* Description shortcut — Strava-imported rides only */}
-				{activity.stravaActivityId && (
-					<div className="py-2 pl-1 sm:pl-2">
-						<StravaDescriptionButton
-							activityId={activity.id}
-							initial={activity.stravaDescription}
-						/>
-					</div>
-				)}
+				{/* Description shortcut — every ride, matched on Strava at publish */}
+				<div className="py-2 pl-1 sm:pl-2">
+					<StravaDescriptionButton
+						activityId={activity.id}
+						initial={activity.stravaDescription}
+					/>
+				</div>
 
 				{/* Desktop hover delete button */}
 				<AnimatedButton

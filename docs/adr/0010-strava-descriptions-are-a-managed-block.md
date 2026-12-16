@@ -17,6 +17,12 @@ our summary there could quietly delete either. We decided that fit-analyzer
   No markers → append after a blank line. Athlete and uploader text is never
   removed or reordered; removing our block collapses the blank lines it leaves
   behind but rewrites nothing else.
+- **A ride does not have to be imported from Strava to get a block.** The same
+  ride often reaches us from a head unit or Wahoo while Strava holds its own
+  copy. When the local row has no Strava id, the publish looks the athlete's
+  Strava activities up around the ride's start and matches on start time,
+  duration and distance, then stores the id. No match means `not_linked`, not a
+  write to a guessed activity.
 - **State is keyed by the Strava activity id**, not the local activity id. The
   importer deletes and re-inserts the activity row on every re-import, so the
   local id is not stable; the Strava id is. `strava_description_sync` records

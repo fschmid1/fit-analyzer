@@ -34,7 +34,10 @@ const getLocalIdStmt = db.prepare<{ id: string }, [string, string]>(
 	  LIMIT 1`,
 );
 
-/** The stable Strava id for a local activity; null for other uploaders. */
+/**
+ * The stable Strava id for a local activity; null until the ride has been
+ * matched to its Strava activity.
+ */
 export function resolveStravaActivityId(
 	userId: string,
 	activityId: string,
@@ -54,10 +57,15 @@ export function resolveActivityId(
 
 export interface StravaDescriptionWiringDeps {
 	queue: StravaDescriptionQueue;
-	/** Persist the pending render so a restart can recover the publish. */
-	markPending(userId: string, activityId: string): boolean;
-	/** The stable Strava id for a local activity, or null for other uploaders. */
-	resolveStravaActivityId(userId: string, activityId: string): string | null;
+	/**
+	 * Persist the pending render so a restart can recover the publish. Null when
+	 * there is no such activity; `linked` is false for a ride Strava has not
+	 * been matched to yet, which is still worth publishing.
+	 */
+	markPending(
+		userId: string,
+		activityId: string,
+	): { linked: boolean; changed: boolean } | null;
 	/** True when the athlete opted into automatic publishing. */
 	isEnabled(userId: string): boolean;
 }
@@ -67,15 +75,18 @@ export function createStravaDescriptionWiring(
 ) {
 	return {
 		/**
-		 * Ask the queue to publish this ride's description. A no-op for rides
-		 * that did not come from Strava or for athletes who kept the feature
-		 * off. Never throws: this runs inside the import path.
+		 * Ask the queue to publish this ride's description. A no-op for athletes
+		 * who kept the feature off. Never throws: this runs inside the import
+		 * path.
 		 */
 		enqueue(userId: string, activityId: string): void {
 			try {
 				if (!deps.isEnabled(userId)) return;
-				if (!deps.resolveStravaActivityId(userId, activityId)) return;
-				if (!deps.markPending(userId, activityId)) return;
+				const pending = deps.markPending(userId, activityId);
+				if (!pending) return;
+				// A linked ride whose render did not change has nothing to publish.
+				// An unlinked one does: the publish first looks it up on Strava.
+				if (pending.linked && !pending.changed) return;
 				deps.queue.enqueue(userId, activityId);
 			} catch (error) {
 				console.error(
@@ -118,7 +129,6 @@ const wiring = createStravaDescriptionWiring({
 	queue: stravaDescriptionQueue,
 	markPending: (userId, activityId) =>
 		stravaDescriptionPublisher.markPendingForActivity(userId, activityId),
-	resolveStravaActivityId,
 	isEnabled: isStravaAutoDescriptionEnabled,
 });
 

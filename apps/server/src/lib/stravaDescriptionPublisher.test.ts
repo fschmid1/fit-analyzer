@@ -110,6 +110,7 @@ function setup(
 	);
 
 	const sleeps: number[] = [];
+	const linked: { activityId: string; stravaActivityId: string }[] = [];
 	const deps: StravaDescriptionPublisherDeps = {
 		repo,
 		loadActivity: (userId, activityId) =>
@@ -124,6 +125,13 @@ function setup(
 		sleep: async (ms) => {
 			sleeps.push(ms);
 		},
+		linkActivity: (userId, activityId, stravaActivityId) => {
+			linked.push({ activityId, stravaActivityId });
+			const stored = activities.get(activityId);
+			if (stored && userId === USER) {
+				activities.set(activityId, { ...stored, stravaActivityId });
+			}
+		},
 		retryDelaysMs: [10, 20],
 	};
 
@@ -132,10 +140,13 @@ function setup(
 		repo,
 		calls,
 		sleeps,
+		linked,
 		activities,
 		currentRemote: () => remote,
 	};
 }
+
+const START_TIME = "2026-12-16T09:00:00.000Z";
 
 function activity(id = "local-1"): StravaDescriptionActivity {
 	return {
@@ -143,6 +154,7 @@ function activity(id = "local-1"): StravaDescriptionActivity {
 		stravaActivityId: STRAVA_ID,
 		summary: summary(),
 		intervals: intervals(),
+		startTime: START_TIME,
 	};
 }
 
@@ -159,9 +171,76 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 		expect(repo.get(USER, STRAVA_ID)?.publishedAt).not.toBeNull();
 	});
 
-	it("returns not_linked and makes no HTTP call without a Strava id", async () => {
-		const { publisher, calls } = setup({
+	it("returns not_linked when no Strava activity matches the ride", async () => {
+		const { publisher, calls, linked } = setup({
 			activities: [{ ...activity(), stravaActivityId: null }],
+			handler: () => json([]),
+		});
+		expect(await publisher.publishForActivity(USER, "local-1")).toEqual({
+			status: "not_linked",
+		});
+		expect(calls).toHaveLength(1);
+		expect(calls[0].url).toContain("/athlete/activities?");
+		expect(linked).toHaveLength(0);
+	});
+
+	it("matches a ride that was not imported from Strava and remembers the link", async () => {
+		const { publisher, repo, calls, linked } = setup({
+			activities: [{ ...activity(), stravaActivityId: null }],
+			handler: (call) => {
+				if (call.url.includes("/athlete/activities")) {
+					return json([
+						{
+							id: Number(STRAVA_ID),
+							start_date: START_TIME,
+							moving_time: 4500,
+							elapsed_time: 4500,
+						},
+					]);
+				}
+				if (call.method === "GET") return json({ id: 1, description: "" });
+				return json({ id: 1, description: call.body?.description ?? "" });
+			},
+		});
+		const result = await publisher.publishForActivity(USER, "local-1");
+
+		expect(result.status).toBe("published");
+		expect(calls.map((call) => call.method)).toEqual(["GET", "GET", "PUT"]);
+		expect(calls[0].url).toContain("/athlete/activities?");
+		expect(calls[2].url).toContain(`/activities/${STRAVA_ID}`);
+		expect(linked).toEqual([
+			{ activityId: "local-1", stravaActivityId: STRAVA_ID },
+		]);
+		expect(repo.get(USER, STRAVA_ID)?.status).toBe("published");
+	});
+
+	it("records nothing when the Strava lookup fails", async () => {
+		const { publisher, repo } = setup({
+			activities: [{ ...activity(), stravaActivityId: null }],
+			handler: () => json({}, 500),
+		});
+		expect(await publisher.publishForActivity(USER, "local-1")).toEqual({
+			status: "error",
+			error: "Strava API error: 500",
+		});
+		expect(repo.get(USER, "")).toBeNull();
+		expect(repo.listPending()).toHaveLength(0);
+	});
+
+	it("reports scope_missing when the lookup is refused", async () => {
+		const { publisher, repo } = setup({
+			activities: [{ ...activity(), stravaActivityId: null }],
+			handler: () => json({}, 401),
+		});
+		expect(await publisher.publishForActivity(USER, "local-1")).toEqual({
+			status: "scope_missing",
+		});
+		expect(repo.listPending()).toHaveLength(0);
+	});
+
+	it("does not publish when the ride start time is unknown", async () => {
+		const { publisher, calls } = setup({
+			activities: [{ ...activity(), stravaActivityId: null, startTime: null }],
 		});
 		expect(await publisher.publishForActivity(USER, "local-1")).toEqual({
 			status: "not_linked",
@@ -371,7 +450,10 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 describe("stravaDescriptionPublisher.markPendingForActivity", () => {
 	it("stores the render as pending without any HTTP call", () => {
 		const { publisher, repo, calls } = setup();
-		expect(publisher.markPendingForActivity(USER, "local-1")).toBe(true);
+		expect(publisher.markPendingForActivity(USER, "local-1")).toEqual({
+			linked: true,
+			changed: true,
+		});
 
 		const state = repo.get(USER, STRAVA_ID);
 		expect(state?.status).toBe("pending");
@@ -380,19 +462,28 @@ describe("stravaDescriptionPublisher.markPendingForActivity", () => {
 		expect(calls).toHaveLength(0);
 	});
 
-	it("does nothing for a ride that is not linked to Strava", () => {
+	it("cannot persist state for a ride Strava has not been matched to yet", () => {
 		const { publisher, repo, calls } = setup({
 			activities: [{ ...activity(), stravaActivityId: null }],
 		});
-		expect(publisher.markPendingForActivity(USER, "local-1")).toBe(false);
+		expect(publisher.markPendingForActivity(USER, "local-1")).toEqual({
+			linked: false,
+			changed: false,
+		});
 		expect(repo.get(USER, STRAVA_ID)).toBeNull();
 		expect(calls).toHaveLength(0);
 	});
 
-	it("returns false when a re-import did not change the render", () => {
+	it("reports no change when a re-import produces the same render", () => {
 		const { publisher, calls } = setup();
-		expect(publisher.markPendingForActivity(USER, "local-1")).toBe(true);
-		expect(publisher.markPendingForActivity(USER, "local-1")).toBe(false);
+		expect(publisher.markPendingForActivity(USER, "local-1")).toEqual({
+			linked: true,
+			changed: true,
+		});
+		expect(publisher.markPendingForActivity(USER, "local-1")).toEqual({
+			linked: true,
+			changed: false,
+		});
 		expect(calls).toHaveLength(0);
 	});
 });

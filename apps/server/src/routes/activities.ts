@@ -228,6 +228,7 @@ activities.get("/:id", (c) => {
 			stravaActivityId: row.stravaActivityId ?? null,
 			summary,
 			intervals,
+			startTime: records[0]?.timestamp ?? null,
 		}),
 	};
 

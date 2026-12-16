@@ -48,7 +48,10 @@ export function describeStravaDescriptionOutcome(
 				needsReconnect: true,
 			};
 		case "not_linked":
-			return { tone: "error", message: "This ride has no Strava activity." };
+			return {
+				tone: "error",
+				message: "No matching Strava activity was found for this ride.",
+			};
 		case "not_found":
 			return { tone: "error", message: "Strava no longer has this activity." };
 		case "too_long":

@@ -1,6 +1,7 @@
 import type {
 	ActivitySummary,
 	Interval,
+	StravaActivityCandidate,
 	StravaDescriptionActionResult,
 	StravaDescriptionMode,
 	StravaDescriptionPreview,
@@ -27,6 +28,7 @@ import {
 	type StravaDescriptionRepo,
 	stravaDescriptionRepo,
 } from "./stravaDescriptionRepo.js";
+import { matchStravaActivity } from "./stravaActivityMatcher.js";
 import { getStravaAutoDescription } from "./stravaDescriptionSettings.js";
 
 /**
@@ -56,6 +58,11 @@ export interface StravaDescriptionActivity {
 	stravaActivityId: string | null;
 	summary: ActivitySummary;
 	intervals: Interval[];
+	/**
+	 * ISO instant of the ride's first record. Used to find the matching Strava
+	 * activity when the ride was not imported from Strava.
+	 */
+	startTime: string | null;
 }
 
 export interface StravaConnectionInfo {
@@ -74,6 +81,15 @@ export interface StravaDescriptionPublisherDeps {
 	getMode(userId: string): StravaDescriptionMode;
 	fetch: StravaFetch;
 	sleep(ms: number): Promise<void>;
+	/**
+	 * Persist a Strava activity id discovered by matching, so later publishes
+	 * and the activity list see the link without asking Strava again.
+	 */
+	linkActivity(
+		userId: string,
+		activityId: string,
+		stravaActivityId: string,
+	): void;
 	/** Delays before retrying a network / 429 / 5xx response. */
 	retryDelaysMs?: number[];
 	/** Wait before re-reading an activity Strava still reports as processing. */
@@ -119,11 +135,18 @@ const getActivityStmt = db.prepare<
 		strava_activity_id: string | null;
 		summary: string;
 		intervals: string;
+		startTime: string | null;
 	},
 	[string, string]
 >(
-	`SELECT id, strava_activity_id, summary, intervals
+	`SELECT id, strava_activity_id, summary, intervals,
+	        json_extract(records, '$[0].timestamp') as startTime
 	   FROM activities WHERE id = ? AND user_id = ?`,
+);
+
+const linkActivityStmt = db.prepare(
+	`UPDATE activities SET strava_activity_id = ?
+	  WHERE id = ? AND user_id = ? AND strava_activity_id IS NULL`,
 );
 
 function loadActivityDefault(
@@ -147,6 +170,7 @@ function loadActivityDefault(
 		stravaActivityId: row.strava_activity_id,
 		summary,
 		intervals,
+		startTime: row.startTime ?? null,
 	};
 }
 
@@ -221,9 +245,9 @@ export function createStravaDescriptionPublisher(
 		userId: string,
 		activity: StravaDescriptionActivity,
 	): StravaDescriptionState {
-		const rendered = activity.stravaActivityId
-			? render(userId, activity, deps.getMode(userId)).text
-			: null;
+		// The block is rendered even for a ride we have not linked yet: the page
+		// can preview it, and the publish step resolves the Strava side.
+		const rendered = render(userId, activity, deps.getMode(userId)).text;
 		const row = activity.stravaActivityId
 			? deps.repo.get(userId, activity.stravaActivityId)
 			: null;
@@ -240,16 +264,29 @@ export function createStravaDescriptionPublisher(
 
 	/**
 	 * Record the render as waiting, before the debounced publish runs. This is
-	 * what lets the startup sweep recover a publish lost to a restart. Returns
-	 * false when the render has not changed, so a re-import does not re-publish.
+	 * what lets the startup sweep recover a publish lost to a restart.
+	 *
+	 * Returns null when the activity is gone. A ride Strava has not been linked
+	 * to yet cannot own a sync row, so it reports `linked: false` and the caller
+	 * still enqueues: the publish resolves the Strava side first. Such a ride is
+	 * also not recovered by the startup sweep — losing that publish costs the
+	 * athlete one click on the activity list.
 	 */
-	function markPendingForActivity(userId: string, activityId: string): boolean {
+	function markPendingForActivity(
+		userId: string,
+		activityId: string,
+	): { linked: boolean; changed: boolean } | null {
 		const activity = deps.loadActivity(userId, activityId);
-		if (!activity?.stravaActivityId) return false;
+		if (!activity) return null;
+		if (!activity.stravaActivityId) {
+			return { linked: false, changed: false };
+		}
 		const rendered = render(userId, activity, deps.getMode(userId)).text;
 		const renderedHash = hashDescription(rendered);
 		const previous = deps.repo.get(userId, activity.stravaActivityId);
-		if (previous?.renderedHash === renderedHash) return false;
+		if (previous?.renderedHash === renderedHash) {
+			return { linked: true, changed: false };
+		}
 		deps.repo.markPending({
 			userId,
 			stravaActivityId: activity.stravaActivityId,
@@ -257,7 +294,7 @@ export function createStravaDescriptionPublisher(
 			renderedText: rendered,
 			renderedHash,
 		});
-		return true;
+		return { linked: true, changed: true };
 	}
 
 	async function requestWithRetry(
@@ -307,6 +344,103 @@ export function createStravaDescriptionPublisher(
 			},
 			body: JSON.stringify({ description }),
 		});
+	}
+
+	/**
+	 * The Strava activity that is this ride.
+	 *
+	 * A ride that was not imported from Strava still exists there when the
+	 * athlete uploaded it from a head unit or MyWhoosh. We look the athlete's
+	 * activity list up around the ride's start and match on start time, duration
+	 * and distance, then remember the link so the activity list can show the
+	 * button and the next publish skips the lookup.
+	 *
+	 * Returns a result instead of an id when the lookup itself failed, so the
+	 * caller can report a reconnect prompt rather than "not on Strava".
+	 *
+	 * Nothing is recorded on a failed lookup: a sync row needs the Strava id
+	 * this lookup is still looking for. The caller reports the failure and the
+	 * athlete can try again.
+	 */
+	async function resolveStravaActivityId(
+		connection: StravaConnectionInfo,
+		userId: string,
+		activity: StravaDescriptionActivity,
+	): Promise<{ id: string } | { result: StravaDescriptionPublishResult }> {
+		if (activity.stravaActivityId) return { id: activity.stravaActivityId };
+		if (!activity.startTime) return { result: { status: "not_linked" } };
+
+		const start = Date.parse(activity.startTime);
+		if (!Number.isFinite(start)) return { result: { status: "not_linked" } };
+
+		// A ride cannot start outside this window; Strava filters on start time.
+		const after = Math.floor(start / 1000) - 12 * 60 * 60;
+		const before = Math.floor(start / 1000) + 12 * 60 * 60;
+		const url = `${API_BASE}/athlete/activities?after=${after}&before=${before}&per_page=100`;
+
+		let response: Response;
+		try {
+			response = await requestWithRetry(url, {
+				headers: { Authorization: `Bearer ${connection.accessToken}` },
+			});
+		} catch (error) {
+			return {
+				result: {
+					status: "error",
+					error: error instanceof Error ? error.message : "Lookup failed",
+				},
+			};
+		}
+
+		if (response.status === 401 || response.status === 403) {
+			return { result: { status: "scope_missing" } };
+		}
+		if (!response.ok) {
+			return {
+				result: {
+					status: "error",
+					error: `Strava API error: ${response.status}`,
+				},
+			};
+		}
+
+		let candidates: StravaActivityCandidate[];
+		try {
+			candidates = (await response.json()) as StravaActivityCandidate[];
+		} catch (error) {
+			return {
+				result: {
+					status: "error",
+					error: error instanceof Error ? error.message : "Lookup failed",
+				},
+			};
+		}
+		if (!Array.isArray(candidates)) {
+			return { result: { status: "not_linked" } };
+		}
+
+		const match = matchStravaActivity(
+			{
+				startTime: activity.startTime,
+				durationSeconds: activity.summary.totalTimerTime,
+				distanceKm: activity.summary.totalDistanceKm ?? 0,
+			},
+			candidates,
+		);
+		if (!match) return { result: { status: "not_linked" } };
+
+		const id = String(match.id);
+		try {
+			deps.linkActivity(userId, activity.id, id);
+		} catch (error) {
+			// A second local row may already hold this Strava id. The publish can
+			// still proceed; only the shortcut on the list stays absent.
+			console.warn(
+				`[strava-description] Could not link ${activity.id} to ${id}:`,
+				error,
+			);
+		}
+		return { id };
 	}
 
 	/** The result for a failed Strava response, or null when it succeeded. */
@@ -432,25 +566,14 @@ export function createStravaDescriptionPublisher(
 	): Promise<StravaDescriptionPublishResult> {
 		const activity = deps.loadActivity(userId, activityId);
 		if (!activity) return { status: "not_found", error: "Activity not found" };
-		const stravaActivityId = activity.stravaActivityId;
-		if (!stravaActivityId) return { status: "not_linked" };
 
-		const key: StravaDescriptionKey = {
-			userId,
-			stravaActivityId,
-			activityId: activity.id,
-		};
 		const rendered =
 			options.text?.trim() ||
 			render(userId, activity, deps.getMode(userId)).text;
 		// Text from the preview may have lost its markers; that would turn the
 		// managed block into unmanaged text we can never find again.
 		if (!hasAnyMarker(rendered)) return { status: "block_incomplete" };
-		const ctx: RecordContext = {
-			key,
-			renderedText: rendered,
-			renderedHash: hashDescription(rendered),
-		};
+		const renderedHash = hashDescription(rendered);
 
 		let connection: StravaConnectionInfo | null = null;
 		try {
@@ -462,10 +585,42 @@ export function createStravaDescriptionPublisher(
 			};
 		}
 		if (!connection) return { status: "not_connected" };
+
 		if (!hasStravaWriteScope(connection.scope)) {
-			recordSkip(ctx, "scope_missing");
+			// Only a known Strava id can carry a sync row; an unmatched ride has
+			// no place to record the skip.
+			const linkedId = activity.stravaActivityId;
+			if (linkedId) {
+				recordSkip(
+					{
+						key: {
+							userId,
+							stravaActivityId: linkedId,
+							activityId: activity.id,
+						},
+						renderedText: rendered,
+						renderedHash,
+					},
+					"scope_missing",
+				);
+			}
 			return { status: "scope_missing" };
 		}
+
+		const resolved = await resolveStravaActivityId(
+			connection,
+			userId,
+			activity,
+		);
+		if ("result" in resolved) return resolved.result;
+
+		const stravaActivityId = resolved.id;
+		const key: StravaDescriptionKey = {
+			userId,
+			stravaActivityId,
+			activityId: activity.id,
+		};
+		const ctx: RecordContext = { key, renderedText: rendered, renderedHash };
 
 		const remote = await readRemote(connection, stravaActivityId, ctx);
 		if (!remote.ok) return remote.result;
@@ -474,7 +629,7 @@ export function createStravaDescriptionPublisher(
 		const state = deps.repo.get(userId, stravaActivityId);
 		const unchanged =
 			state?.publishedText != null &&
-			state.renderedHash === ctx.renderedHash &&
+			state.renderedHash === renderedHash &&
 			normalizeLineEndings(current).includes(
 				normalizeLineEndings(state.publishedText),
 			);
@@ -483,7 +638,7 @@ export function createStravaDescriptionPublisher(
 				...key,
 				renderedText: rendered,
 				publishedText: state.publishedText,
-				renderedHash: ctx.renderedHash ?? "",
+				renderedHash,
 			});
 			return { status: "unchanged", text: rendered };
 		}
@@ -504,7 +659,7 @@ export function createStravaDescriptionPublisher(
 				...key,
 				renderedText: rendered,
 				publishedText: rendered,
-				renderedHash: ctx.renderedHash ?? "",
+				renderedHash,
 			});
 			return { status: "unchanged", text: rendered };
 		}
@@ -526,7 +681,7 @@ export function createStravaDescriptionPublisher(
 			...key,
 			renderedText: rendered,
 			publishedText: rendered,
-			renderedHash: ctx.renderedHash ?? "",
+			renderedHash,
 		});
 		return { status: "published", text: rendered };
 	}
@@ -538,19 +693,6 @@ export function createStravaDescriptionPublisher(
 	): Promise<StravaDescriptionPublishResult> {
 		const activity = deps.loadActivity(userId, activityId);
 		if (!activity) return { status: "not_found", error: "Activity not found" };
-		const stravaActivityId = activity.stravaActivityId;
-		if (!stravaActivityId) return { status: "not_linked" };
-
-		const key: StravaDescriptionKey = {
-			userId,
-			stravaActivityId,
-			activityId: activity.id,
-		};
-		const ctx: RecordContext = { key };
-		const state = deps.repo.get(userId, stravaActivityId);
-		if (!state?.publishedText && !state?.renderedText) {
-			return { status: "not_found" };
-		}
 
 		let connection: StravaConnectionInfo | null = null;
 		try {
@@ -563,8 +705,28 @@ export function createStravaDescriptionPublisher(
 		}
 		if (!connection) return { status: "not_connected" };
 		if (!hasStravaWriteScope(connection.scope)) {
-			recordSkip(ctx, "scope_missing");
 			return { status: "scope_missing" };
+		}
+
+		// A re-import can replace the local row and lose the stored link, so the
+		// Strava side is resolved again before looking for anything to remove.
+		const resolved = await resolveStravaActivityId(
+			connection,
+			userId,
+			activity,
+		);
+		if ("result" in resolved) return resolved.result;
+
+		const stravaActivityId = resolved.id;
+		const key: StravaDescriptionKey = {
+			userId,
+			stravaActivityId,
+			activityId: activity.id,
+		};
+		const ctx: RecordContext = { key };
+		const state = deps.repo.get(userId, stravaActivityId);
+		if (!state?.publishedText && !state?.renderedText) {
+			return { status: "not_found" };
 		}
 
 		const remote = await readRemote(connection, stravaActivityId, ctx, {
@@ -633,4 +795,7 @@ export const stravaDescriptionPublisher = createStravaDescriptionPublisher({
 	getMode: getStravaAutoDescription,
 	fetch: (url, init) => fetch(url, init),
 	sleep: defaultSleep,
+	linkActivity: (userId, activityId, stravaActivityId) => {
+		linkActivityStmt.run(stravaActivityId, activityId, userId);
+	},
 });

@@ -295,8 +295,13 @@ remote still contains `lastPublished`, do nothing. No PUT, no webhook noise.
 
 `publishForActivity(userId, activityId, { force, text })`:
 
-1. Load the activity row. If it has no `strava_activity_id`, return
-   `not_linked` (FIT uploads, Wahoo-only rides, intervals.icu-only rides).
+1. Load the activity row. If it has no `strava_activity_id`, find the ride on
+   Strava: `GET /athlete/activities?after=<start - 12 h>&before=<start + 12 h>`
+   and match on start time (±5 min), duration (±5% or 3 min) and distance
+   (±5% or 0.5 km). A match is stored as the activity's `strava_activity_id`,
+   so later publishes and the activity list reuse the link. No match, or no
+   start time → `not_linked`. This is what lets a ride uploaded here from a
+   head unit get a description even though it was not imported from Strava.
 2. Load the token. If the scope lacks `activity:write`, return
    `scope_missing` without calling Strava.
 3. `GET /activities/{id}` to read the current `description` (and `name` only
@@ -368,9 +373,9 @@ line. Default `off`; the athlete opts in.
 - **Activity page:** a `StravaDescriptionCard` below `ActivityAnalysis`, using
   the existing panel/card styling. It shows the preview in a textarea (editable
   before publishing), a primary "Publish to Strava" / "Update on Strava"
-  button, a secondary "Remove", and a status line. If not linked, it says so
-  and links to the upload source; if write scope is missing, it shows
-  "Reconnect Strava".
+  button, a secondary "Remove", and a status line. Every ride gets the card;
+  when it is not linked yet the status line says the Strava activity is matched
+  at publish. If write scope is missing, it shows "Reconnect Strava".
 - **Settings → Strava:** a "Ride descriptions" fieldset with Off / Workout
   label / Label + metrics. A short note: "Plain text written by fit-analyzer.
   Existing description text is kept." The card also shows the write-scope
@@ -382,7 +387,7 @@ line. Default `off`; the athlete opts in.
 
 | Failure | Behavior |
 | --- | --- |
-| No Strava link | `not_linked`; UI explains the ride was not imported from Strava |
+| No matching Strava activity | `not_linked`; UI says no ride on Strava matched |
 | Token lacks write | `scope_missing`; UI offers reconnect |
 | Activity still processing | one retry after a short delay, then `error` |
 | Description edited by athlete | `athlete_edited`; do not overwrite unless force |
@@ -493,6 +498,11 @@ second PR.
 
 - A ride that exists on Strava and is linked to the local activity can receive a
   description without any manual copying.
+- A ride that was uploaded here from a head unit, Wahoo or intervals.icu gets the
+  block too: publishing finds its Strava activity by start time, duration and
+  distance and stores the link, so the list button reports the state afterwards.
+- A ride with no Strava counterpart writes nothing and reports "no matching
+  Strava activity".
 - The description matches the screenshot's shape: a focus/shape label and one
   metrics line, not the full analysis.
 - Existing description text (from restortrain, MyWhoosh or the athlete) is never

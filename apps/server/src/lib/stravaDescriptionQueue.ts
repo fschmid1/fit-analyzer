@@ -87,8 +87,8 @@ export function createStravaDescriptionQueue(deps: StravaDescriptionQueueDeps) {
 
 	function keyFor(userId: string, activityId: string): string {
 		const stravaId = deps.resolveStravaActivityId(userId, activityId);
-		// An unlinked ride has no Strava id; its publish returns not_linked
-		// without I/O. Serialize it anyway so it cannot race a re-import.
+		// A ride Strava has not been matched to yet is keyed by its local id;
+		// the publish looks the Strava side up and links it afterwards.
 		return stravaId
 			? `strava:${userId}:${stravaId}`
 			: `activity:${userId}:${activityId}`;
