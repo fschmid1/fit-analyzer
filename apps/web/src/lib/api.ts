@@ -28,6 +28,10 @@ import {
 	type CreateTrainingNoteBody,
 	type UpdateTrainingNoteBody,
 	type StravaClubEvent,
+	type StravaDescriptionMode,
+	type StravaDescriptionPreview,
+	type StravaDescriptionPublishResponse,
+	type StravaDescriptionState,
 	type StartIntervalsIcuBackfillBody,
 	type StoredRecord,
 	type ToolStreamChunk,
@@ -63,6 +67,7 @@ export interface UserSettingsResponse {
 	planRefresh: PlanRefreshSettings;
 	healthAutoExport: HealthAutoExportSettings;
 	athleteProfile: AthleteProfile;
+	stravaAutoDescription: StravaDescriptionMode;
 }
 
 export interface AthleteEstimatesResponse {
@@ -709,6 +714,8 @@ export interface StravaStatus {
 	connected: boolean;
 	athleteId?: number;
 	scope?: string;
+	/** True when the stored token may write activity descriptions. */
+	canWrite?: boolean;
 }
 
 export async function fetchStravaStatus(): Promise<StravaStatus> {
@@ -734,8 +741,90 @@ export async function disconnectStrava(): Promise<void> {
 	await fetch(`${API_BASE}/strava/disconnect`, { method: "DELETE" });
 }
 
-export function connectStrava(): void {
-	window.location.href = `${API_BASE}/strava/connect`;
+export function connectStrava(options: { reauthorize?: boolean } = {}): void {
+	const query = options.reauthorize ? "?reauthorize=1" : "";
+	window.location.href = `${API_BASE}/strava/connect${query}`;
+}
+
+// ─── Strava activity descriptions ─────────────────────────────────────────────
+
+export async function fetchStravaDescriptionPreview(
+	activityId: string,
+): Promise<StravaDescriptionPreview> {
+	const res = await fetch(
+		`${API_BASE}/activities/${activityId}/strava-description`,
+	);
+	if (!res.ok) throw new Error("Failed to load Strava description");
+	return res.json();
+}
+
+/**
+ * POST/DELETE a description action. The server answers with a result object even
+ * for non-2xx statuses (409 for a reconnect, 404 for a missing ride), so only a
+ * body without a `status` is a transport failure worth throwing.
+ */
+async function stravaDescriptionAction(
+	activityId: string,
+	init: { method: "POST" | "DELETE"; body?: string; query?: string },
+): Promise<StravaDescriptionPublishResponse> {
+	const res = await fetch(
+		`${API_BASE}/activities/${activityId}/strava-description${init.query ?? ""}`,
+		{
+			method: init.method,
+			headers: { "Content-Type": "application/json" },
+			body: init.body,
+		},
+	);
+	const data = (await res
+		.json()
+		.catch(() => ({ status: "error", error: "Strava request failed" }))) as
+		| StravaDescriptionPublishResponse
+		| { error?: string };
+	if (!res.ok && !("status" in data)) {
+		throw new Error(
+			(data as { error?: string }).error ?? "Strava request failed",
+		);
+	}
+	return data as StravaDescriptionPublishResponse;
+}
+
+export function publishStravaDescription(
+	activityId: string,
+	input: { text?: string; force?: boolean } = {},
+): Promise<StravaDescriptionPublishResponse> {
+	return stravaDescriptionAction(activityId, {
+		method: "POST",
+		body: JSON.stringify(input),
+	});
+}
+
+export function removeStravaDescription(
+	activityId: string,
+	input: { force?: boolean } = {},
+): Promise<StravaDescriptionPublishResponse> {
+	return stravaDescriptionAction(activityId, {
+		method: "DELETE",
+		query: input.force ? "?force=1" : undefined,
+	});
+}
+
+export async function updateStravaAutoDescription(
+	mode: StravaDescriptionMode,
+): Promise<StravaDescriptionMode> {
+	const res = await fetch(`${API_BASE}/me/settings`, {
+		method: "PATCH",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ stravaAutoDescription: mode }),
+	});
+	const data = await res
+		.json()
+		.catch(() => ({ error: "Failed to update settings" }));
+	if (!res.ok) {
+		throw new Error(
+			(data as { error?: string }).error ?? "Failed to update settings",
+		);
+	}
+	return (data as UserSettingsResponse).stravaAutoDescription;
 }
 
 export async function registerStravaWebhook(): Promise<{ id: number }> {

@@ -1,5 +1,6 @@
 import { Database } from "bun:sqlite";
 import { env } from "./env.js";
+import { STRAVA_DESCRIPTION_SCHEMA } from "./lib/stravaDescriptionSchema.js";
 
 const DB_PATH = env.DB_PATH;
 const DB_PATH_ABS = Bun.fileURLToPath(
@@ -282,6 +283,11 @@ db.exec(`
   )
 `);
 
+// Managed description state for one Strava activity (ADR-0010). Keyed by the
+// stable Strava id rather than the local activity id, which the importer
+// replaces on every re-import.
+db.exec(STRAVA_DESCRIPTION_SCHEMA);
+
 // Wahoo OAuth token storage
 db.exec(`
   CREATE TABLE IF NOT EXISTS wahoo_tokens (
@@ -370,7 +376,8 @@ db.exec(`
     plan_refresh_status TEXT,
     plan_refresh_error TEXT,
     plan_refresh_attempts INTEGER NOT NULL DEFAULT 0,
-    plan_refresh_attempt_week TEXT
+    plan_refresh_attempt_week TEXT,
+    strava_auto_description TEXT NOT NULL DEFAULT 'off'
   )
 `);
 
@@ -473,6 +480,16 @@ try {
 try {
 	db.exec(
 		"ALTER TABLE user_settings ADD COLUMN plan_refresh_attempt_week TEXT",
+	);
+} catch {
+	/* column already exists */
+}
+
+// Migration: opt-in auto-publish mode for the managed Strava description block.
+// Off by default: writing to an athlete's Strava account is never implicit.
+try {
+	db.exec(
+		"ALTER TABLE user_settings ADD COLUMN strava_auto_description TEXT NOT NULL DEFAULT 'off'",
 	);
 } catch {
 	/* column already exists */

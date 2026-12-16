@@ -9,6 +9,7 @@ import { getAthleteProfile, updateAthleteProfile } from "./athleteProfile.js";
 import { inferLocationFromActivities } from "./athleteStats.js";
 import { wallClockMs } from "./wallClock.js";
 import { queueActivityAnalysis } from "./activityAnalysis.js";
+import { enqueueStravaDescription } from "./stravaDescriptionWiring.js";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -64,12 +65,18 @@ export interface ImportSideEffects {
 	 * opens the ride. Failures are logged and never change the import result.
 	 */
 	queueAnalysis: (userId: string, activityId: string) => void;
+	/**
+	 * Called after commit to debounce a Strava description publish. A no-op
+	 * for non-Strava rides and for athletes who did not opt in. Best-effort.
+	 */
+	queueDescription: (userId: string, activityId: string) => void;
 }
 
 const defaultSideEffects: ImportSideEffects = {
 	notifyWaxedChain: handleNewActivityForWaxedChainReminder,
 	maybeUpdateAthleteLocation: maybeUpdateAthleteLocationDefault,
 	queueAnalysis: queueActivityAnalysis,
+	queueDescription: enqueueStravaDescription,
 };
 
 /**
@@ -401,6 +408,14 @@ export async function importActivity(
 	} catch (err) {
 		console.error(
 			`[activityImporter] queueAnalysis failed for activity ${id}:`,
+			err,
+		);
+	}
+	try {
+		sideEffects.queueDescription(userId, id);
+	} catch (err) {
+		console.error(
+			`[activityImporter] queueDescription failed for activity ${id}:`,
 			err,
 		);
 	}

@@ -6,16 +6,20 @@ import {
 	RefreshCw,
 	Webhook,
 	WebhookOff,
+	ShieldAlert,
 } from "lucide-react";
 import {
 	fetchStravaStatus,
+	fetchUserSettings,
 	syncStravaActivities,
 	disconnectStrava,
 	connectStrava,
 	registerStravaWebhook,
 	unregisterStravaWebhook,
+	updateStravaAutoDescription,
 	type StravaStatus,
 } from "../lib/api";
+import type { StravaDescriptionMode } from "@fit-analyzer/shared";
 import { AnimatedButton } from "./AnimatedButton";
 import { ConnectCard } from "./ConnectCard";
 import { SettingsBanner } from "../pages/settings/settingsShared";
@@ -36,6 +40,9 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 		null,
 	);
 	const [daysBack, setDaysBack] = useState<DaysBack>("all");
+	const [descriptionMode, setDescriptionMode] =
+		useState<StravaDescriptionMode>("off");
+	const [savingDescriptionMode, setSavingDescriptionMode] = useState(false);
 	const [notification, setNotification] = useState<{
 		type: "success" | "error";
 		message: string;
@@ -68,7 +75,43 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 		fetchStravaStatus()
 			.then(setStatus)
 			.finally(() => setLoading(false));
+
+		fetchUserSettings()
+			.then((settings) => setDescriptionMode(settings.stravaAutoDescription))
+			.catch(() => {
+				// The setting is optional chrome; status still works without it.
+			});
 	}, []);
+
+	const handleReauthorize = () => {
+		connectStrava({ reauthorize: true });
+	};
+
+	const handleDescriptionModeChange = async (mode: StravaDescriptionMode) => {
+		const previous = descriptionMode;
+		setDescriptionMode(mode);
+		setSavingDescriptionMode(true);
+		setNotification(null);
+		try {
+			const saved = await updateStravaAutoDescription(mode);
+			setDescriptionMode(saved);
+			setNotification({
+				type: "success",
+				message:
+					saved === "off"
+						? "Automatic Strava descriptions turned off."
+						: `New rides get a ${saved} description automatically.`,
+			});
+		} catch (err) {
+			setDescriptionMode(previous);
+			setNotification({
+				type: "error",
+				message: (err as Error).message ?? "Failed to save setting.",
+			});
+		} finally {
+			setSavingDescriptionMode(false);
+		}
+	};
 
 	// Auto-dismiss notifications after 5s
 	useEffect(() => {
@@ -265,6 +308,54 @@ export function StravaConnect({ onSynced }: StravaConnectProps) {
 									{webhookRegistered ? "Disable" : "Enable"}
 								</AnimatedButton>
 							</div>
+						</div>
+
+						{/* Managed description */}
+						<div className="pt-2 border-t border-[rgba(255,255,255,0.08)] flex flex-col gap-2">
+							<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+								<div>
+									<p className="text-xs font-medium text-[#f3f4f6]">
+										Automatic managed description block
+									</p>
+									<p className="text-xs text-[#9ca1ab] mt-0.5">
+										Writes a short workout block into the Strava description.
+										Your own text is never removed.
+									</p>
+								</div>
+								<select
+									value={descriptionMode}
+									onChange={(e) =>
+										void handleDescriptionModeChange(
+											e.target.value as StravaDescriptionMode,
+										)
+									}
+									disabled={savingDescriptionMode}
+									className="px-3 py-1.5 text-xs bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-lg focus:outline-none focus:border-[rgba(255,255,255,0.25)] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 sm:ml-3"
+								>
+									<option value="off">Off</option>
+									<option value="compact">Workout label</option>
+									<option value="detailed">Label + metrics</option>
+								</select>
+							</div>
+
+							{status?.canWrite === false && (
+								<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
+									<div className="flex items-start gap-2">
+										<ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+										<p className="text-xs text-amber-200/90">
+											Strava has not granted write access. Reconnect to enable
+											descriptions.
+										</p>
+									</div>
+									<AnimatedButton
+										onClick={handleReauthorize}
+										className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg transition-colors duration-200 cursor-pointer shrink-0"
+									>
+										<Link2 className="w-3.5 h-3.5" />
+										Reconnect
+									</AnimatedButton>
+								</div>
+							)}
 						</div>
 
 						{/* Disconnect */}

@@ -44,6 +44,14 @@ _Avoid_: ride summary, ride report, AI analysis, review (the summary is the reco
 A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu as a summary: date, sport, duration, heart rate, training load, kilograms lifted, notes and tags. The coach reads it as load and scheduling context and never analyses it like an **Activity**, which is a recorded ride. Distinct from a **Planned workout**, which is prescribed.
 _Avoid_: activity, workout, gym log, session (bare "session" is ambiguous)
 
+**Managed description block**:
+The plain-text block between `[fit-analyzer]` markers that the app writes into a Strava activity description. The athlete's and the uploader's text around it is never touched; a block the athlete edited is skipped unless they force a replace.
+_Avoid_: Strava description (the whole field), caption, note
+
+**Description sync**:
+The per-(athlete, Strava activity) record of the managed description block: rendered and last published text, hashes, status and error. Keyed by the Strava activity id because a re-import replaces the local activity row and its id.
+_Avoid_: description cache, publish state (bare "sync" is Plan sync or provider import)
+
 ### Training state
 
 **Training state**:

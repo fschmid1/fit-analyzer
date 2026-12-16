@@ -117,6 +117,10 @@ export interface StoredActivity {
 	analysisStatus?: AnalysisStatus;
 	/** Why the last analysis attempt failed; set only while `analysisStatus` is `error`. */
 	analysisError?: string | null;
+	/** Stable Strava activity id when the ride was imported from Strava. */
+	stravaActivityId?: string | null;
+	/** Managed-description state; null when the ride is not linked to Strava. */
+	stravaDescription?: StravaDescriptionState | null;
 }
 
 /**
@@ -502,6 +506,62 @@ export interface SaveTrainerHistoryBody {
 	messages: TrainerMessage[];
 }
 
+// --- Strava activity descriptions ---
+
+/** How much of the ride the managed description block carries. */
+export type StravaDescriptionMode = "off" | "compact" | "detailed";
+
+/** Lifecycle of the managed block on one Strava activity. */
+export type StravaDescriptionStatus =
+	| "pending"
+	| "published"
+	| "skipped"
+	| "error";
+
+/** The managed-block state attached to GET /api/activities/:id. */
+export interface StravaDescriptionState {
+	/** True when the local activity has a Strava activity id. */
+	linked: boolean;
+	status: StravaDescriptionStatus | "idle";
+	renderedText: string | null;
+	publishedText: string | null;
+	publishedAt: string | null;
+	/** Skip reason or publish error, when there is one. */
+	error: string | null;
+}
+
+/** Preview returned by GET /api/activities/:id/strava-description. */
+export interface StravaDescriptionPreview extends StravaDescriptionState {
+	stravaActivityId: string | null;
+	connected: boolean;
+	canWrite: boolean;
+	mode: StravaDescriptionMode;
+	remoteDescription: string | null;
+	/** True when the remote block no longer matches what we published. */
+	athleteEdited: boolean;
+}
+
+/** Outcome shared by publish and remove. */
+export type StravaDescriptionActionResult =
+	| "published"
+	| "removed"
+	| "unchanged"
+	| "not_linked"
+	| "not_connected"
+	| "scope_missing"
+	| "not_found"
+	| "athlete_edited"
+	| "block_incomplete"
+	| "too_long"
+	| "error";
+
+export interface StravaDescriptionPublishResponse {
+	status: StravaDescriptionActionResult;
+	text?: string;
+	error?: string;
+}
+
+/** PATCH /api/me/settings body for the auto-publish mode. */
 // --- Strava clubs & events types ---
 
 export interface StravaClub {

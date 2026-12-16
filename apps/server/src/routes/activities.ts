@@ -6,14 +6,18 @@ import type {
 	StoredActivity,
 	StoredRecord,
 	CreateActivityBody,
+	StravaDescriptionActionResult,
 	UpdateIntervalsBody,
 	UIToolCall,
+	Interval,
 } from "@fit-analyzer/shared";
 import { recomputeSummaryPeakPowers } from "../lib/tools/activityUtils.js";
 import { computeDistanceKm } from "../lib/waxedChainReminders.js";
 import { importActivity } from "../lib/activityImporter.js";
 import { getUserId } from "../lib/getUserId.js";
 import { resolveAnalysisStatus } from "../lib/activityAnalysisRepo.js";
+import { stravaDescriptionPublisher } from "../lib/stravaDescriptionPublisher.js";
+import { stravaDescriptionQueue } from "../lib/stravaDescriptionWiring.js";
 
 const activities = new Hono();
 
@@ -26,7 +30,7 @@ const listStmt = db.prepare(
 );
 
 const getStmt = db.prepare(
-	`SELECT id, date, summary, records, laps, intervals, interval_minutes, custom_ranges, created_at as createdAt, analysis, analysis_tool_calls as analysisToolCalls, analysis_status as analysisStatus, analysis_error as analysisError
+	`SELECT id, date, summary, records, laps, intervals, interval_minutes, custom_ranges, created_at as createdAt, analysis, analysis_tool_calls as analysisToolCalls, analysis_status as analysisStatus, analysis_error as analysisError, strava_activity_id as stravaActivityId
    FROM activities
    WHERE id = ? AND user_id = ?`,
 );
@@ -147,6 +151,7 @@ activities.get("/:id", (c) => {
 		analysisToolCalls: string | null;
 		analysisStatus: string | null;
 		analysisError: string | null;
+		stravaActivityId: string | null;
 	} | null;
 
 	if (!row) {
@@ -183,13 +188,15 @@ activities.get("/:id", (c) => {
 		analysis_error: row.analysisError,
 	});
 
+	const intervals = JSON.parse(row.intervals || "[]") as Interval[];
+
 	const activity: StoredActivity = {
 		id: row.id,
 		date: row.date,
 		summary,
 		records,
 		laps: JSON.parse(row.laps),
-		intervals: JSON.parse(row.intervals || "[]"),
+		intervals,
 		intervalMinutes: row.interval_minutes || "",
 		customRanges: JSON.parse(row.custom_ranges || "[]"),
 		createdAt: row.createdAt,
@@ -197,10 +204,106 @@ activities.get("/:id", (c) => {
 		analysisToolCalls,
 		analysisStatus: analysisState.status,
 		analysisError: analysisState.error,
+		stravaActivityId: row.stravaActivityId ?? null,
+		stravaDescription: stravaDescriptionPublisher.stateFor(userId, {
+			id: row.id,
+			stravaActivityId: row.stravaActivityId ?? null,
+			summary,
+			intervals,
+		}),
 	};
 
 	return c.json(activity);
 });
+
+// GET /activities/:id/strava-description — preview the managed block
+activities.get("/:id/strava-description", async (c) => {
+	let userId: string;
+	try {
+		userId = getUserId(c);
+	} catch {
+		return c.json(
+			{ error: "Unauthorized: missing X-authentik-username header" },
+			401,
+		);
+	}
+
+	const preview = await stravaDescriptionPublisher.previewForActivity(
+		userId,
+		c.req.param("id"),
+	);
+	if (!preview) return c.json({ error: "Activity not found" }, 404);
+	return c.json(preview);
+});
+
+// POST /activities/:id/strava-description/publish — write the managed block
+activities.post("/:id/strava-description/publish", async (c) => {
+	let userId: string;
+	try {
+		userId = getUserId(c);
+	} catch {
+		return c.json(
+			{ error: "Unauthorized: missing X-authentik-username header" },
+			401,
+		);
+	}
+
+	let body: { text?: string; force?: boolean } = {};
+	try {
+		body = await c.req.json();
+	} catch {
+		// An empty body publishes the fresh render.
+	}
+
+	// Through the queue so a manual publish cannot interleave with an automatic
+	// one for the same ride. `manual` skips the auto-off guard.
+	const result = await stravaDescriptionQueue.publishNow(
+		userId,
+		c.req.param("id"),
+		{ text: body.text, force: body.force, manual: true },
+	);
+	return c.json(result, descriptionActionStatus(result.status));
+});
+
+// DELETE /activities/:id/strava-description — remove only our block
+activities.delete("/:id/strava-description", async (c) => {
+	let userId: string;
+	try {
+		userId = getUserId(c);
+	} catch {
+		return c.json(
+			{ error: "Unauthorized: missing X-authentik-username header" },
+			401,
+		);
+	}
+
+	const result = await stravaDescriptionQueue.removeNow(
+		userId,
+		c.req.param("id"),
+		{
+			force: c.req.query("force") === "1",
+		},
+	);
+	return c.json(result, descriptionActionStatus(result.status));
+});
+
+/** HTTP status for a description action: only transport-ish failures are errors. */
+function descriptionActionStatus(
+	status: StravaDescriptionActionResult,
+): 200 | 404 | 409 | 502 {
+	switch (status) {
+		case "not_found":
+		case "not_linked":
+			return 404;
+		case "scope_missing":
+		case "not_connected":
+			return 409;
+		case "error":
+			return 502;
+		default:
+			return 200;
+	}
+}
 
 // POST /activities — save a new activity for the current user
 activities.post("/", async (c) => {

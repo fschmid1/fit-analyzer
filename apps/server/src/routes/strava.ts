@@ -12,23 +12,15 @@ import {
 import { getUserId } from "../lib/getUserId.js";
 import { oauthStateStore } from "../lib/oauthStateStore.js";
 import {
-	type OAuth2Provider,
-	type OAuth2TokenStore,
-	type StoredToken,
-	OAuth2Flow,
-} from "../lib/oauth2.js";
+	hasStravaWriteScope,
+	stravaFlow,
+	stravaProvider,
+	stravaTokenStore,
+} from "../lib/stravaConnection.js";
 
 const strava = new Hono();
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-interface StravaTokenResponse {
-	access_token: string;
-	refresh_token: string;
-	expires_at: number;
-	athlete: { id: number };
-	scope?: string;
-}
 
 interface StravaWebhookEvent {
 	object_type: string; // "activity" | "athlete"
@@ -39,100 +31,6 @@ interface StravaWebhookEvent {
 	event_time: number;
 	updates?: Record<string, string>;
 }
-
-// ─── OAuth2 provider + token store ────────────────────────────────────────────
-
-interface StravaTokenRow {
-	user_id: string;
-	access_token: string;
-	refresh_token: string;
-	expires_at: number;
-	athlete_id: number;
-	scope: string;
-}
-
-function rowToToken(row: StravaTokenRow): StoredToken {
-	return {
-		userId: row.user_id,
-		accessToken: row.access_token,
-		refreshToken: row.refresh_token,
-		expiresAt: row.expires_at,
-		providerUserId: row.athlete_id,
-		scope: row.scope,
-	};
-}
-
-const stravaProvider: OAuth2Provider = {
-	name: "strava",
-	authorizeUrl: "https://www.strava.com/oauth/authorize",
-	tokenUrl: "https://www.strava.com/oauth/token",
-	clientId: env.STRAVA_CLIENT_ID ?? "",
-	clientSecret: env.STRAVA_CLIENT_SECRET ?? "",
-	redirectUri: env.STRAVA_REDIRECT_URI ?? "",
-	scope: "activity:read_all,read",
-	extraAuthorizeParams: { approval_prompt: "auto" },
-	parseTokenResponse: (body) => {
-		const b = body as StravaTokenResponse;
-		return {
-			accessToken: b.access_token,
-			refreshToken: b.refresh_token,
-			expiresAt: b.expires_at,
-			providerUserId: b.athlete?.id ?? null,
-			scope: b.scope ?? "",
-		};
-	},
-};
-
-const getTokenStmt = db.prepare<StravaTokenRow, [string]>(
-	`SELECT user_id, access_token, refresh_token, expires_at, athlete_id, scope
-   FROM strava_tokens WHERE user_id = ?`,
-);
-
-const getTokenByAthleteStmt = db.prepare<StravaTokenRow, [number]>(
-	`SELECT user_id, access_token, refresh_token, expires_at, athlete_id, scope
-   FROM strava_tokens WHERE athlete_id = ?`,
-);
-
-const upsertTokenStmt = db.prepare(
-	`INSERT OR REPLACE INTO strava_tokens
-     (user_id, access_token, refresh_token, expires_at, athlete_id, scope, updated_at)
-   VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
-);
-
-const updateTokenStmt = db.prepare(
-	`UPDATE strava_tokens
-   SET access_token = ?, refresh_token = ?, expires_at = ?, updated_at = datetime('now')
-   WHERE user_id = ?`,
-);
-
-const stravaTokenStore: OAuth2TokenStore = {
-	get: (userId) => {
-		const row = getTokenStmt.get(userId);
-		return row ? rowToToken(row) : null;
-	},
-	getByProviderUserId: (athleteId) => {
-		const row = getTokenByAthleteStmt.get(athleteId);
-		return row ? rowToToken(row) : null;
-	},
-	upsert: (token) => {
-		upsertTokenStmt.run(
-			token.userId,
-			token.accessToken,
-			token.refreshToken,
-			token.expiresAt,
-			token.providerUserId ?? 0,
-			token.scope,
-		);
-	},
-	updateTokens: (userId, accessToken, refreshToken, expiresAt) => {
-		updateTokenStmt.run(accessToken, refreshToken, expiresAt, userId);
-	},
-	delete: (userId) => {
-		db.prepare("DELETE FROM strava_tokens WHERE user_id = ?").run(userId);
-	},
-};
-
-const stravaFlow = new OAuth2Flow(stravaProvider, stravaTokenStore);
 
 /**
  * Fetch a single Strava activity by ID and insert it into the activities table.
@@ -165,7 +63,7 @@ async function importSingleActivity(
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
-/** GET /api/strava/connect — redirect to Strava OAuth */
+/** GET /api/strava/connect — redirect to Strava OAuth. `?reauthorize=1` forces the approval prompt to grant a new scope. */
 strava.get("/connect", (c) => {
 	console.log("[strava] /connect requested");
 	if (!env.STRAVA_CLIENT_ID || !env.STRAVA_CLIENT_SECRET) {
@@ -192,10 +90,18 @@ strava.get("/connect", (c) => {
 		return c.json({ error: "Unauthorized" }, 401);
 	}
 
+	const reauthorize = c.req.query("reauthorize") === "1";
 	const state = oauthStateStore.create(stravaProvider.name, userId);
 	console.log(`[strava] Created OAuth state ${state} for user ${userId}`);
-	console.log(`[strava] Initiating OAuth for user ${userId}`);
-	return c.redirect(stravaFlow.buildAuthorizeUrl(state));
+	console.log(
+		`[strava] Initiating OAuth for user ${userId}${reauthorize ? " (reauthorize)" : ""}`,
+	);
+	return c.redirect(
+		stravaFlow.buildAuthorizeUrl(
+			state,
+			reauthorize ? { approval_prompt: "force" } : {},
+		),
+	);
 });
 
 /** GET /api/strava/callback — exchange code for tokens */
@@ -266,6 +172,8 @@ strava.get("/status", (c) => {
 		connected: true,
 		athleteId: token.providerUserId,
 		scope: token.scope,
+		/** True when the token may write activity descriptions. */
+		canWrite: hasStravaWriteScope(token.scope),
 	});
 });
 

@@ -7,6 +7,7 @@ import type {
 } from "@fit-analyzer/shared";
 import { ActivityChart } from "./ActivityChart";
 import { ActivityAnalysis } from "./ActivityAnalysis";
+import { StravaDescriptionCard } from "./StravaDescriptionCard";
 import { CopyBox } from "./CopyBox";
 import { IntervalList } from "./IntervalList";
 import { RouteMap } from "./RouteMap";
@@ -114,6 +115,8 @@ export function AnalysisView({
 				onSendToTrainer={onSendAnalysisToTrainer}
 				isSendingToTrainer={isSendingToTrainer}
 			/>
+
+			<StravaDescriptionCard activityId={activityId} />
 
 			<IntervalList
 				records={activity.records}

@@ -88,8 +88,15 @@ export class OAuth2Flow {
 		private readonly tokenStore: OAuth2TokenStore,
 	) {}
 
-	/** Build the full authorize URL with the given CSRF state. */
-	buildAuthorizeUrl(state: string): string {
+	/**
+	 * Build the full authorize URL with the given CSRF state. `overrides` win
+	 * over the provider defaults — used to force Strava's approval prompt when
+	 * a reconnect must grant a new scope.
+	 */
+	buildAuthorizeUrl(
+		state: string,
+		overrides: Record<string, string> = {},
+	): string {
 		const params = new URLSearchParams({
 			client_id: this.provider.clientId,
 			redirect_uri: this.provider.redirectUri,
@@ -97,6 +104,7 @@ export class OAuth2Flow {
 			scope: this.provider.scope,
 			state,
 			...this.provider.extraAuthorizeParams,
+			...overrides,
 		});
 		return `${this.provider.authorizeUrl}?${params.toString()}`;
 	}

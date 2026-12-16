@@ -146,6 +146,17 @@ describe("OAuth2Flow.buildAuthorizeUrl", () => {
 		const url = new URL(flow.buildAuthorizeUrl("s"));
 		expect(url.searchParams.get("approval_prompt")).toBe("auto");
 	});
+
+	it("lets callers override authorize params, e.g. to force approval", () => {
+		const provider = makeProvider({});
+		provider.extraAuthorizeParams = { approval_prompt: "auto" };
+		const flow = new OAuth2Flow(provider, makeTokenStore());
+		const url = new URL(
+			flow.buildAuthorizeUrl("s", { approval_prompt: "force" }),
+		);
+		expect(url.searchParams.get("approval_prompt")).toBe("force");
+		expect(url.searchParams.get("state")).toBe("s");
+	});
 });
 
 describe("OAuth2Flow.exchangeCode", () => {

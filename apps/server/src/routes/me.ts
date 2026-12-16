@@ -39,6 +39,12 @@ import {
 	updatePlanRefreshEnabled,
 } from "../lib/planRefreshSettings.js";
 import { getNtfyTopic, updateNtfyTopic } from "../lib/notificationSettings.js";
+import {
+	getStravaAutoDescription,
+	isStravaDescriptionMode,
+	updateStravaAutoDescription,
+} from "../lib/stravaDescriptionSettings.js";
+import { stravaDescriptionRepo } from "../lib/stravaDescriptionRepo.js";
 import { sendNtfy } from "../lib/ntfy.js";
 import {
 	getAthleteProfile,
@@ -273,6 +279,7 @@ me.get("/settings", async (c) => {
 			lastSyncAt: haeLastSyncAt,
 		},
 		athleteProfile: profile,
+		stravaAutoDescription: getStravaAutoDescription(userId),
 	});
 });
 
@@ -296,6 +303,7 @@ me.patch("/settings", async (c) => {
 				healthSource?: string;
 				ntfyTopic?: string;
 				planRefreshEnabled?: boolean;
+				stravaAutoDescription?: string;
 			}
 	>();
 
@@ -462,6 +470,20 @@ me.patch("/settings", async (c) => {
 		});
 	}
 
+	if (body.stravaAutoDescription !== undefined) {
+		if (!isStravaDescriptionMode(body.stravaAutoDescription)) {
+			return c.json(
+				{ error: "stravaAutoDescription must be off, compact or detailed" },
+				400,
+			);
+		}
+		updateStravaAutoDescription(userId, body.stravaAutoDescription);
+		// Turning it off cancels publishes already waiting in the debounce.
+		if (body.stravaAutoDescription === "off") {
+			stravaDescriptionRepo.clearPendingForUser(userId);
+		}
+	}
+
 	const haeConfigured = hasHaeToken(userId);
 	const haeLastSyncAt = getHaeLastSync(userId);
 	const sourceRow = db
@@ -488,6 +510,7 @@ me.patch("/settings", async (c) => {
 			lastSyncAt: haeLastSyncAt,
 		},
 		athleteProfile: patchProfile,
+		stravaAutoDescription: getStravaAutoDescription(userId),
 	});
 });
 

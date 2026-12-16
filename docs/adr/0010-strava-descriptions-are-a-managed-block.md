@@ -1,0 +1,44 @@
+# Strava descriptions are a managed block
+
+Strava shows whatever the uploader (MyWhoosh, Garmin, restortrain) wrote as the
+activity description, and athletes often add their own note below it. Writing
+our summary there could quietly delete either. We decided that fit-analyzer
+**never owns the whole description**. It owns one marked block inside it.
+
+## Decision
+
+- The block is plain text between `[fit-analyzer]` and `[/fit-analyzer]`, with
+  a workout headline and, in detailed mode, a metrics line. It is rendered
+  deterministically from the stored summary and intervals. No model call sees
+  Strava data (the AI coach-note variant was explicitly rejected).
+- **Merge, never replace.** Empty description → write the block. Our previous
+  block still present → replace exactly that substring. Markers present but not
+  matching what we last published → the athlete edited it; skip unless forced.
+  No markers → append after a blank line. Athlete and uploader text is never
+  removed or reordered; removing our block collapses the blank lines it leaves
+  behind but rewrites nothing else.
+- **State is keyed by the Strava activity id**, not the local activity id. The
+  importer deletes and re-inserts the activity row on every re-import, so the
+  local id is not stable; the Strava id is. `strava_description_sync` records
+  the rendered and last published text, hashes, status and error.
+- **Writing requires `activity:write`.** The app asks for it at connect time;
+  a token without it is reported as `canWrite: false` and the UI prompts a
+  reconnect instead of attempting a write that Strava would reject.
+- **Automatic publishing is opt-in** (`off` by default, `compact` or
+  `detailed`). The activity page can publish manually regardless.
+- **The queue debounces and serializes per Strava activity.** A webhook can
+  arrive before the uploader has written its own description, and two events
+  for the same ride must not interleave read-modify-write. Failures are retried
+  with backoff and recorded; a description failure never fails a ride import.
+
+## Consequences
+
+- The block is identifiable and removable without touching athlete text, which
+  is what makes an automatic writer acceptable on a shared field.
+- Re-imports do not duplicate the block, because the state follows the ride,
+  not the row.
+- A ride with a long description may get the compact block (metrics dropped) or
+  no block at all rather than a truncated one. Markers are never cut.
+- Strava data still never leaves the server for a model. The renderer is pure
+  and unit-tested, so what gets written is reviewable in code, not sampled from
+  a prompt.
