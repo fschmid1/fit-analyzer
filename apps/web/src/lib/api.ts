@@ -705,10 +705,15 @@ export async function fetchStravaDescriptionPreview(
  */
 async function stravaDescriptionAction(
 	activityId: string,
-	init: { method: "POST" | "DELETE"; body?: string; query?: string },
+	init: {
+		method: "POST" | "DELETE";
+		path?: string;
+		body?: string;
+		query?: string;
+	},
 ): Promise<StravaDescriptionPublishResponse> {
 	const res = await fetch(
-		`${API_BASE}/activities/${activityId}/strava-description${init.query ?? ""}`,
+		`${API_BASE}/activities/${activityId}/strava-description${init.path ?? ""}${init.query ?? ""}`,
 		{
 			method: init.method,
 			headers: { "Content-Type": "application/json" },
@@ -734,6 +739,7 @@ export function publishStravaDescription(
 ): Promise<StravaDescriptionPublishResponse> {
 	return stravaDescriptionAction(activityId, {
 		method: "POST",
+		path: "/publish",
 		body: JSON.stringify(input),
 	});
 }
