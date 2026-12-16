@@ -111,6 +111,7 @@ function setup(
 
 	const sleeps: number[] = [];
 	const linked: { activityId: string; stravaActivityId: string }[] = [];
+	const unlinked: string[] = [];
 	const deps: StravaDescriptionPublisherDeps = {
 		repo,
 		loadActivity: (userId, activityId) =>
@@ -132,6 +133,13 @@ function setup(
 				activities.set(activityId, { ...stored, stravaActivityId });
 			}
 		},
+		unlinkActivity: (userId, activityId) => {
+			unlinked.push(activityId);
+			const stored = activities.get(activityId);
+			if (stored && userId === USER) {
+				activities.set(activityId, { ...stored, stravaActivityId: null });
+			}
+		},
 		retryDelaysMs: [10, 20],
 	};
 
@@ -141,6 +149,7 @@ function setup(
 		calls,
 		sleeps,
 		linked,
+		unlinked,
 		activities,
 		currentRemote: () => remote,
 	};
@@ -211,6 +220,55 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 			{ activityId: "local-1", stravaActivityId: STRAVA_ID },
 		]);
 		expect(repo.get(USER, STRAVA_ID)?.status).toBe("published");
+	});
+
+	it("drops a stored link that points at a different ride", async () => {
+		const { publisher, calls, unlinked } = setup({
+			handler: (call) => {
+				if (call.url.includes("/athlete/activities")) return json([]);
+				return json({
+					id: 1,
+					description: "",
+					start_date: "2026-12-16T10:00:00.000Z",
+				});
+			},
+		});
+		expect(await publisher.publishForActivity(USER, "local-1")).toEqual({
+			status: "not_linked",
+		});
+		expect(unlinked).toEqual(["local-1"]);
+		expect(calls.some((call) => call.method === "PUT")).toBe(false);
+	});
+
+	it("replaces a stale link with the ride that matches", async () => {
+		const { publisher, calls, unlinked, linked, repo } = setup({
+			handler: (call) => {
+				if (call.url.includes("/athlete/activities")) {
+					return json([{ id: 555, start_date: START_TIME, type: "Ride" }]);
+				}
+				if (call.url.includes("/activities/555")) {
+					if (call.method === "PUT") {
+						return json({ id: 555, description: call.body?.description });
+					}
+					return json({ id: 555, description: "", start_date: START_TIME });
+				}
+				// The stored link: a ride that started an hour later.
+				return json({
+					id: Number(STRAVA_ID),
+					description: "",
+					start_date: "2026-12-16T10:00:00.000Z",
+				});
+			},
+		});
+		const result = await publisher.publishForActivity(USER, "local-1");
+
+		expect(result.status).toBe("published");
+		expect(unlinked).toEqual(["local-1"]);
+		expect(linked).toEqual([
+			{ activityId: "local-1", stravaActivityId: "555" },
+		]);
+		expect(calls.at(-1)?.url).toContain("/activities/555");
+		expect(repo.get(USER, "555")?.status).toBe("published");
 	});
 
 	it("records nothing when the Strava lookup fails", async () => {

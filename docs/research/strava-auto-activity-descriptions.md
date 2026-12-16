@@ -303,7 +303,10 @@ remote still contains `lastPublished`, do nothing. No PUT, no webhook noise.
    activity's `strava_activity_id`, so later publishes and the activity list
    reuse the link. No match, or no start time → `not_linked`. This is what lets
    a ride uploaded here from a head unit get a description even though it was
-   not imported from Strava.
+   not imported from Strava. A stored link is verified against the fetched
+   activity's `start_date` before writing: if it is off by more than a minute it
+   is dropped and matched again, so a link written by an earlier, looser rule
+   cannot keep updating the wrong ride.
 2. Load the token. If the scope lacks `activity:write`, return
    `scope_missing` without calling Strava. Parse the stored scope on both
    separators: the token endpoint returns `"read activity:read_all

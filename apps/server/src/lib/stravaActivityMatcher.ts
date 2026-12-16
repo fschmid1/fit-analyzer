@@ -17,8 +17,11 @@ import { RIDE_TYPES } from "./stravaImportAdapter.js";
  * deliberately not used: they are what made a neighbouring ride match.
  */
 
-/** How far a Strava start time may differ from the local one. */
-const START_TOLERANCE_MS = 60_000;
+/**
+ * How far a Strava start time may differ from the local one. Shared with the
+ * publisher, which drops a stored link that falls outside it.
+ */
+export const START_TOLERANCE_MS = 60_000;
 
 /**
  * True for a Strava activity type we can call this ride. The local store holds

@@ -23,7 +23,9 @@ our summary there could quietly delete either. We decided that fit-analyzer
   Strava activities up around the ride's start and matches on the start instant
   — within a minute, same ride type — then stores the id. Duration and distance
   are not used: they let a neighbouring ride match. No match means `not_linked`,
-  never a write to a guessed activity.
+  never a write to a guessed activity. A stored link is checked against the
+  Strava activity's own start date before writing; if it points at a different
+  ride the link is dropped and matched again.
 - **State is keyed by the Strava activity id**, not the local activity id. The
   importer deletes and re-inserts the activity row on every re-import, so the
   local id is not stable; the Strava id is. `strava_description_sync` records

@@ -28,7 +28,10 @@ import {
 	type StravaDescriptionRepo,
 	stravaDescriptionRepo,
 } from "./stravaDescriptionRepo.js";
-import { matchStravaActivity } from "./stravaActivityMatcher.js";
+import {
+	matchStravaActivity,
+	START_TOLERANCE_MS,
+} from "./stravaActivityMatcher.js";
 import { getStravaAutoDescription } from "./stravaDescriptionSettings.js";
 
 /**
@@ -90,6 +93,8 @@ export interface StravaDescriptionPublisherDeps {
 		activityId: string,
 		stravaActivityId: string,
 	): void;
+	/** Drop a link that points at a different ride, so a match can replace it. */
+	unlinkActivity(userId: string, activityId: string): void;
 	/** Delays before retrying a network / 429 / 5xx response. */
 	retryDelaysMs?: number[];
 	/** Wait before re-reading an activity Strava still reports as processing. */
@@ -114,6 +119,7 @@ interface StravaRemoteActivity {
 	name?: string | null;
 	description?: string | null;
 	resource_state?: number;
+	start_date?: string | null;
 }
 
 /** What every recorded outcome needs: the row key and the text we rendered. */
@@ -124,7 +130,7 @@ interface RecordContext {
 }
 
 type RemoteRead =
-	| { ok: true; description: string }
+	| { ok: true; description: string; startDate: string | null }
 	| { ok: false; result: StravaDescriptionPublishResult };
 
 // ─── Default dependencies ────────────────────────────────────────────────────
@@ -147,6 +153,11 @@ const getActivityStmt = db.prepare<
 const linkActivityStmt = db.prepare(
 	`UPDATE activities SET strava_activity_id = ?
 	  WHERE id = ? AND user_id = ? AND strava_activity_id IS NULL`,
+);
+
+const unlinkActivityStmt = db.prepare(
+	`UPDATE activities SET strava_activity_id = NULL
+	  WHERE id = ? AND user_id = ?`,
 );
 
 function loadActivityDefault(
@@ -366,8 +377,12 @@ export function createStravaDescriptionPublisher(
 		connection: StravaConnectionInfo,
 		userId: string,
 		activity: StravaDescriptionActivity,
-	): Promise<{ id: string } | { result: StravaDescriptionPublishResult }> {
-		if (activity.stravaActivityId) return { id: activity.stravaActivityId };
+	): Promise<
+		{ id: string; stored: boolean } | { result: StravaDescriptionPublishResult }
+	> {
+		if (activity.stravaActivityId) {
+			return { id: activity.stravaActivityId, stored: true };
+		}
 		if (!activity.startTime) return { result: { status: "not_linked" } };
 
 		const start = Date.parse(activity.startTime);
@@ -437,7 +452,23 @@ export function createStravaDescriptionPublisher(
 				error,
 			);
 		}
-		return { id };
+		return { id, stored: false };
+	}
+
+	/**
+	 * True when a stored link points at an activity that started at a different
+	 * time, which means it is not this ride: an earlier, looser match wrote it.
+	 * An activity without a start date cannot be judged and is trusted.
+	 */
+	function isDifferentRide(
+		activity: StravaDescriptionActivity,
+		remoteStartDate: string | null,
+	): boolean {
+		if (!activity.startTime || !remoteStartDate) return false;
+		const local = Date.parse(activity.startTime);
+		const remote = Date.parse(remoteStartDate);
+		if (!Number.isFinite(local) || !Number.isFinite(remote)) return false;
+		return Math.abs(remote - local) > START_TOLERANCE_MS;
 	}
 
 	/** The result for a failed Strava response, or null when it succeeded. */
@@ -506,7 +537,11 @@ export function createStravaDescriptionPublisher(
 			}
 		}
 
-		return { ok: true, description: remote.description ?? "" };
+		return {
+			ok: true,
+			description: remote.description ?? "",
+			startDate: remote.start_date ?? null,
+		};
 	}
 
 	/** Preview: rendered block plus connection, scope and stored state. */
@@ -611,16 +646,35 @@ export function createStravaDescriptionPublisher(
 		);
 		if ("result" in resolved) return resolved.result;
 
-		const stravaActivityId = resolved.id;
-		const key: StravaDescriptionKey = {
+		let stravaActivityId = resolved.id;
+		let key: StravaDescriptionKey = {
 			userId,
 			stravaActivityId,
 			activityId: activity.id,
 		};
-		const ctx: RecordContext = { key, renderedText: rendered, renderedHash };
+		let ctx: RecordContext = { key, renderedText: rendered, renderedHash };
 
-		const remote = await readRemote(connection, stravaActivityId, ctx);
+		let remote = await readRemote(connection, stravaActivityId, ctx);
 		if (!remote.ok) return remote.result;
+
+		// A link stored by an earlier, looser match can point at a neighbouring
+		// ride. The remote start date tells us; drop the link and match again
+		// rather than keep updating the wrong ride.
+		if (resolved.stored && isDifferentRide(activity, remote.startDate)) {
+			deps.unlinkActivity(userId, activity.id);
+			const rematched = await resolveStravaActivityId(connection, userId, {
+				...activity,
+				stravaActivityId: null,
+			});
+			if ("result" in rematched) return rematched.result;
+
+			stravaActivityId = rematched.id;
+			key = { userId, stravaActivityId, activityId: activity.id };
+			ctx = { key, renderedText: rendered, renderedHash };
+			remote = await readRemote(connection, stravaActivityId, ctx);
+			if (!remote.ok) return remote.result;
+		}
+
 		const current = remote.description;
 
 		const state = deps.repo.get(userId, stravaActivityId);
@@ -794,5 +848,8 @@ export const stravaDescriptionPublisher = createStravaDescriptionPublisher({
 	sleep: defaultSleep,
 	linkActivity: (userId, activityId, stravaActivityId) => {
 		linkActivityStmt.run(stravaActivityId, activityId, userId);
+	},
+	unlinkActivity: (userId, activityId) => {
+		unlinkActivityStmt.run(activityId, userId);
 	},
 });
