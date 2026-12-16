@@ -3,6 +3,7 @@ import type { ParsedActivity, ActivityRecord } from "@fit-analyzer/shared";
 const ACTIVITY_KEY = "fit-analyzer:activity";
 const CUSTOM_INTERVALS_KEY = "fit-analyzer:customIntervals";
 const INTERVAL_MINUTES_KEY = "fit-analyzer:intervalMinutes";
+const HISTORY_VARIANT_KEY = "fit-analyzer:historyVariant";
 
 // --- Activity ---
 
@@ -102,4 +103,22 @@ export function loadIntervalMinutes(): string {
 
 export function clearIntervalMinutes(): void {
 	localStorage.removeItem(INTERVAL_MINUTES_KEY);
+}
+
+// --- Activity history layout ---
+
+export function saveHistoryVariant(variant: string): void {
+	try {
+		localStorage.setItem(HISTORY_VARIANT_KEY, variant);
+	} catch {
+		// ignore
+	}
+}
+
+export function loadHistoryVariant(): string | null {
+	try {
+		return localStorage.getItem(HISTORY_VARIANT_KEY);
+	} catch {
+		return null;
+	}
 }
