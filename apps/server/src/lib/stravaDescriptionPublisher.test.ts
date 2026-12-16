@@ -193,8 +193,7 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 						{
 							id: Number(STRAVA_ID),
 							start_date: START_TIME,
-							moving_time: 4500,
-							elapsed_time: 4500,
+							type: "Ride",
 						},
 					]);
 				}

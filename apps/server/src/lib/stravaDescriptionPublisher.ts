@@ -351,9 +351,9 @@ export function createStravaDescriptionPublisher(
 	 *
 	 * A ride that was not imported from Strava still exists there when the
 	 * athlete uploaded it from a head unit or MyWhoosh. We look the athlete's
-	 * activity list up around the ride's start and match on start time, duration
-	 * and distance, then remember the link so the activity list can show the
-	 * button and the next publish skips the lookup.
+	 * activity list up around the ride's start and match on the start instant,
+	 * then remember the link so the activity list can show the button and the
+	 * next publish skips the lookup.
 	 *
 	 * Returns a result instead of an id when the lookup itself failed, so the
 	 * caller can report a reconnect prompt rather than "not on Strava".
@@ -373,10 +373,11 @@ export function createStravaDescriptionPublisher(
 		const start = Date.parse(activity.startTime);
 		if (!Number.isFinite(start)) return { result: { status: "not_linked" } };
 
-		// A ride cannot start outside this window; Strava filters on start time.
-		const after = Math.floor(start / 1000) - 12 * 60 * 60;
-		const before = Math.floor(start / 1000) + 12 * 60 * 60;
-		const url = `${API_BASE}/athlete/activities?after=${after}&before=${before}&per_page=100`;
+		// The match is the start instant itself, so an hour each way is plenty;
+		// a wider window only drags unrelated rides into the comparison.
+		const after = Math.floor(start / 1000) - 60 * 60;
+		const before = Math.floor(start / 1000) + 60 * 60;
+		const url = `${API_BASE}/athlete/activities?after=${after}&before=${before}&per_page=50`;
 
 		let response: Response;
 		try {
@@ -420,11 +421,7 @@ export function createStravaDescriptionPublisher(
 		}
 
 		const match = matchStravaActivity(
-			{
-				startTime: activity.startTime,
-				durationSeconds: activity.summary.totalTimerTime,
-				distanceKm: activity.summary.totalDistanceKm ?? 0,
-			},
+			{ startTime: activity.startTime },
 			candidates,
 		);
 		if (!match) return { result: { status: "not_linked" } };

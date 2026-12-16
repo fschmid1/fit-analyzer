@@ -53,7 +53,7 @@ The per-(athlete, Strava activity) record of the managed description block: rend
 _Avoid_: description cache, publish state (bare "sync" is Plan sync or provider import)
 
 **Strava match**:
-The Strava activity behind a local Activity that was not imported from Strava — same start time, duration and distance, uploaded from a head unit or MyWhoosh instead. A publish resolves the match before writing and stores the id on the activity, so the list button and later publishes reuse it without asking Strava again.
+The Strava activity behind a local Activity that was not imported from Strava — same start date and time, and a ride type, uploaded from a head unit or MyWhoosh instead. A publish resolves the match before writing and stores the id on the activity, so the list button and later publishes reuse it without asking Strava again. Duration and distance are not match keys; they used to pick a neighbouring ride.
 _Avoid_: link, pairing, strava link
 
 ### Training state

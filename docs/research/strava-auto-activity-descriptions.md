@@ -296,12 +296,14 @@ remote still contains `lastPublished`, do nothing. No PUT, no webhook noise.
 `publishForActivity(userId, activityId, { force, text })`:
 
 1. Load the activity row. If it has no `strava_activity_id`, find the ride on
-   Strava: `GET /athlete/activities?after=<start - 12 h>&before=<start + 12 h>`
-   and match on start time (±5 min), duration (±5% or 3 min) and distance
-   (±5% or 0.5 km). A match is stored as the activity's `strava_activity_id`,
-   so later publishes and the activity list reuse the link. No match, or no
-   start time → `not_linked`. This is what lets a ride uploaded here from a
-   head unit get a description even though it was not imported from Strava.
+   Strava: `GET /athlete/activities?after=<start - 1 h>&before=<start + 1 h>`
+   and match on the start instant (±1 min, same ride type, closest start wins).
+   Duration and distance are not used — they let a neighbouring ride match, and
+   a description on the wrong ride is worse than none. A match is stored as the
+   activity's `strava_activity_id`, so later publishes and the activity list
+   reuse the link. No match, or no start time → `not_linked`. This is what lets
+   a ride uploaded here from a head unit get a description even though it was
+   not imported from Strava.
 2. Load the token. If the scope lacks `activity:write`, return
    `scope_missing` without calling Strava. Parse the stored scope on both
    separators: the token endpoint returns `"read activity:read_all
@@ -501,8 +503,10 @@ second PR.
 - A ride that exists on Strava and is linked to the local activity can receive a
   description without any manual copying.
 - A ride that was uploaded here from a head unit, Wahoo or intervals.icu gets the
-  block too: publishing finds its Strava activity by start time, duration and
-  distance and stores the link, so the list button reports the state afterwards.
+  block too: publishing finds its Strava activity by start date and time and
+  stores the link, so the list button reports the state afterwards.
+- A ride whose start time matches no Strava activity of the same type is never
+  written to a candidate that merely started nearby.
 - A ride with no Strava counterpart writes nothing and reports "no matching
   Strava activity".
 - The description matches the screenshot's shape: a focus/shape label and one

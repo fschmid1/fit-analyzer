@@ -537,11 +537,6 @@ export interface StravaDescriptionListState {
 export interface StravaActivityCandidate {
 	id: number;
 	start_date?: string | null;
-	start_date_local?: string | null;
-	elapsed_time?: number | null;
-	moving_time?: number | null;
-	/** Metres, as Strava reports it. */
-	distance?: number | null;
 	sport_type?: string | null;
 	type?: string | null;
 }
