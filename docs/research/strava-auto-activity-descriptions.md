@@ -379,7 +379,9 @@ line. Default `off`; the athlete opts in.
   before publishing), a primary "Publish to Strava" / "Update on Strava"
   button, a secondary "Remove", and a status line. Every ride gets the card;
   when it is not linked yet the status line says the Strava activity is matched
-  at publish. If write scope is missing, it shows "Reconnect Strava".
+  at publish. The preview hides the marker lines — they are wire format, not
+  content — and says so; editing shows the raw block because that is what gets
+  sent. If write scope is missing, it shows "Reconnect Strava".
 - **Settings → Strava:** a "Ride descriptions" fieldset with Off / Workout
   label / Label + metrics. A short note: "Plain text written by fit-analyzer.
   Existing description text is kept." The card also shows the write-scope

@@ -21,6 +21,7 @@ import {
 	publishStravaDescription,
 	removeStravaDescription,
 } from "../lib/api";
+import { displayDescriptionBlock } from "../lib/stravaDescriptionDisplay";
 import {
 	type StravaDescriptionOutcome,
 	describeStravaDescriptionOutcome,
@@ -221,17 +222,34 @@ export function StravaDescriptionCard({
 								)}
 
 								{editing ? (
-									<textarea
-										value={draft}
-										onChange={(e) => setDraft(e.target.value)}
-										rows={5}
-										spellCheck={false}
-										className="w-full px-3 py-2 text-xs font-mono bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-lg focus:outline-none focus:border-[rgba(255,255,255,0.25)] resize-y"
-									/>
+									<>
+										<textarea
+											value={draft}
+											onChange={(e) => setDraft(e.target.value)}
+											rows={5}
+											spellCheck={false}
+											className="w-full px-3 py-2 text-xs font-mono bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-lg focus:outline-none focus:border-[rgba(255,255,255,0.25)] resize-y"
+										/>
+										<p className="text-[11px] text-[#6b7280]">
+											Keep the [fit-analyzer] lines: they are how the block is
+											found and updated later.
+										</p>
+									</>
 								) : (
-									<pre className="px-3 py-2 text-xs font-mono whitespace-pre-wrap break-words bg-[#101114] border border-[rgba(255,255,255,0.08)] text-[#c8ccd4] rounded-lg">
-										{preview?.renderedText ?? "(nothing to render yet)"}
-									</pre>
+									<>
+										<pre className="px-3 py-2 text-xs font-mono whitespace-pre-wrap break-words bg-[#101114] border border-[rgba(255,255,255,0.08)] text-[#c8ccd4] rounded-lg">
+											{preview?.renderedText
+												? displayDescriptionBlock(preview.renderedText)
+												: "(nothing to render yet)"}
+										</pre>
+										{preview?.renderedText && (
+											<p className="text-[11px] text-[#6b7280]">
+												Strava gets these lines wrapped in fit-analyzer markers,
+												which is how the block is updated without touching your
+												text.
+											</p>
+										)}
+									</>
 								)}
 
 								<div className="flex flex-wrap items-center gap-2">
