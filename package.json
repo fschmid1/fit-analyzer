@@ -5,6 +5,7 @@
 	"scripts": {
 		"postinstall": "find apps/*/node_modules packages/*/node_modules -type l ! -exec test -e {} \\; -delete 2>/dev/null || true",
 		"dev": "turbo dev",
+		"dev:mock": "bun run scripts/dev-mock.ts",
 		"build": "turbo build",
 		"preview": "turbo preview",
 		"fmt": "biome format --write .",
