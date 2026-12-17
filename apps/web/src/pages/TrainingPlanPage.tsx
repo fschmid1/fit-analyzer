@@ -16,6 +16,7 @@ import type { PlanWorkout, TrainingPlanResponse } from "@fit-analyzer/shared";
 import { planTargetLabel, planWeekFor } from "@fit-analyzer/shared";
 import { formatDay, formatMinutes } from "../lib/formatters";
 import { fetchTrainingPlan, refreshTrainingPlan } from "../lib/api";
+import { useFtp } from "../lib/useFtp";
 import { AnimatedButton } from "../components/AnimatedButton";
 import { MetricCard } from "../components/MetricCard";
 import { TrainingStatePanel } from "../components/TrainingStatePanel";
@@ -49,6 +50,7 @@ export function TrainingPlanPage() {
 	const [notice, setNotice] = useState<string | null>(null);
 	const [trainingStateReloadKey, setTrainingStateReloadKey] = useState(0);
 	const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
+	const ftp = useFtp();
 
 	const load = useCallback(async () => {
 		setLoading(true);
@@ -303,7 +305,11 @@ export function TrainingPlanPage() {
 						)}
 
 						{activeWeek && (
-							<PlanWeekCalendar week={activeWeek} today={plan.today} />
+							<PlanWeekCalendar
+								week={activeWeek}
+								today={plan.today}
+								ftp={ftp}
+							/>
 						)}
 					</>
 				)}

@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	formatWorkoutTargetWatts,
 	normalizeWorkoutSteps,
 	renderWorkoutSteps,
 	totalWorkoutMinutes,
@@ -117,6 +118,33 @@ describe("totalWorkoutMinutes", () => {
 			},
 		];
 		expect(totalWorkoutMinutes(steps)).toBe(10 + 4 * 12);
+	});
+});
+
+describe("formatWorkoutTargetWatts", () => {
+	test("resolves a single percentage to watts", () => {
+		expect(
+			formatWorkoutTargetWatts({ metric: "power", pct: 60, range: null }, 250),
+		).toBe("150 W");
+	});
+
+	test("resolves a range to watts", () => {
+		expect(
+			formatWorkoutTargetWatts(
+				{ metric: "power", pct: 68, range: { low: 65, high: 72 } },
+				250,
+			),
+		).toBe("163–180 W");
+	});
+
+	test("returns null without FTP or for non-power targets", () => {
+		const target = { metric: "power" as const, pct: 80, range: null };
+		expect(formatWorkoutTargetWatts(target, null)).toBeNull();
+		expect(formatWorkoutTargetWatts(target, 0)).toBeNull();
+		expect(
+			formatWorkoutTargetWatts({ metric: "hr", pct: 80, range: null }, 250),
+		).toBeNull();
+		expect(formatWorkoutTargetWatts(null, 250)).toBeNull();
 	});
 });
 

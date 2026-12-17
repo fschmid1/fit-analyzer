@@ -19,6 +19,7 @@ import type {
 import {
 	addDays,
 	formatWorkoutTarget,
+	formatWorkoutTargetWatts,
 	isWorkoutRepeat,
 	totalWorkoutMinutes,
 } from "@fit-analyzer/shared";
@@ -66,16 +67,21 @@ interface BarSegment {
 	label: string;
 }
 
-function buildBarSegments(items: WorkoutStepItem[]): BarSegment[] {
+function buildBarSegments(
+	items: WorkoutStepItem[],
+	ftp: number | null,
+): BarSegment[] {
 	const segments: BarSegment[] = [];
 	const pushStep = (step: WorkoutStep, scale: number) => {
 		const meta = STEP_KIND_META[step.kind];
 		const target = formatWorkoutTarget(step.target);
+		const watts = formatWorkoutTargetWatts(step.target, ftp);
+		const targetLabel = target ? `${target}${watts ? ` (${watts})` : ""}` : "";
 		segments.push({
 			key: `segment-${segments.length}`,
 			minutes: step.durationMinutes * scale,
 			color: meta.color,
-			label: `${step.durationMinutes} min${target ? ` @ ${target}` : ""} (${meta.label})`,
+			label: `${step.durationMinutes} min${targetLabel ? ` @ ${targetLabel}` : ""} (${meta.label})`,
 		});
 	};
 	for (const item of items) {
@@ -93,8 +99,14 @@ function buildBarSegments(items: WorkoutStepItem[]): BarSegment[] {
 	return segments;
 }
 
-function IntensityBar({ steps }: { steps: WorkoutStepItem[] }) {
-	const segments = buildBarSegments(steps);
+function IntensityBar({
+	steps,
+	ftp,
+}: {
+	steps: WorkoutStepItem[];
+	ftp: number | null;
+}) {
+	const segments = buildBarSegments(steps, ftp);
 	if (segments.length === 0) return null;
 	return (
 		<div
@@ -117,9 +129,16 @@ function IntensityBar({ steps }: { steps: WorkoutStepItem[] }) {
 	);
 }
 
-function StepRow({ step }: { step: WorkoutStep }) {
+function StepRow({
+	step,
+	ftp,
+}: {
+	step: WorkoutStep;
+	ftp: number | null;
+}) {
 	const meta = STEP_KIND_META[step.kind];
 	const target = formatWorkoutTarget(step.target);
+	const watts = formatWorkoutTargetWatts(step.target, ftp);
 	return (
 		<div className="flex items-start gap-2 text-[11px]">
 			<span
@@ -131,7 +150,12 @@ function StepRow({ step }: { step: WorkoutStep }) {
 					<span className="font-mono font-medium text-[#e8eaee]">
 						{step.durationMinutes} min
 					</span>
-					{target && <span className="text-[#b6d2ff]">{target}</span>}
+					{target && (
+						<span className="text-[#b6d2ff]">
+							{target}
+							{watts && <span className="text-[#8a8f99]"> · {watts}</span>}
+						</span>
+					)}
 					{step.kind !== "interval" && (
 						<span className="text-[#8a8f99]">{meta.label}</span>
 					)}
@@ -170,7 +194,13 @@ function keyedByContent<T>(
 	});
 }
 
-function StepList({ items }: { items: WorkoutStepItem[] }) {
+function StepList({
+	items,
+	ftp,
+}: {
+	items: WorkoutStepItem[];
+	ftp: number | null;
+}) {
 	const keyedItems = keyedByContent(items, (item) =>
 		isWorkoutRepeat(item)
 			? `repeat-${item.repeat}-${item.steps.map(stepSignature).join("|")}`
@@ -192,19 +222,25 @@ function StepList({ items }: { items: WorkoutStepItem[] }) {
 							</div>
 							<div className="space-y-1.5">
 								{keyedSteps.map(({ item: step, key: stepKey }) => (
-									<StepRow key={stepKey} step={step} />
+									<StepRow key={stepKey} step={step} ftp={ftp} />
 								))}
 							</div>
 						</div>
 					);
 				}
-				return <StepRow key={key} step={item} />;
+				return <StepRow key={key} step={item} ftp={ftp} />;
 			})}
 		</div>
 	);
 }
 
-function WorkoutCard({ workout }: { workout: PlanWorkout }) {
+function WorkoutCard({
+	workout,
+	ftp,
+}: {
+	workout: PlanWorkout;
+	ftp: number | null;
+}) {
 	const [expanded, setExpanded] = useState(false);
 	const sport = SPORT_META[workout.sport] ?? SPORT_META.Ride;
 	const SportIcon = sport.icon;
@@ -265,7 +301,7 @@ function WorkoutCard({ workout }: { workout: PlanWorkout }) {
 				</div>
 				{workout.steps.length > 0 && (
 					<div className="mt-2">
-						<IntensityBar steps={workout.steps} />
+						<IntensityBar steps={workout.steps} ftp={ftp} />
 					</div>
 				)}
 			</button>
@@ -276,7 +312,9 @@ function WorkoutCard({ workout }: { workout: PlanWorkout }) {
 							{workout.description}
 						</p>
 					)}
-					{workout.steps.length > 0 && <StepList items={workout.steps} />}
+					{workout.steps.length > 0 && (
+						<StepList items={workout.steps} ftp={ftp} />
+					)}
 				</div>
 			)}
 		</article>
@@ -286,9 +324,11 @@ function WorkoutCard({ workout }: { workout: PlanWorkout }) {
 export function PlanWeekCalendar({
 	week,
 	today,
+	ftp,
 }: {
 	week: PlanWeekGroup;
 	today: string | null;
+	ftp: number | null;
 }) {
 	const byDate = new Map<string, PlanWorkout[]>();
 	for (const workout of week.workouts) {
@@ -364,7 +404,7 @@ export function PlanWeekCalendar({
 							</header>
 							{hasWorkouts ? (
 								day.workouts.map((workout) => (
-									<WorkoutCard key={workout.id} workout={workout} />
+									<WorkoutCard key={workout.id} workout={workout} ftp={ftp} />
 								))
 							) : (
 								<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed border-[rgba(255,255,255,0.08)] py-3 text-[10px] uppercase tracking-wider text-[#484c55]">

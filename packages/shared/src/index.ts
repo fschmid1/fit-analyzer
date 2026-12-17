@@ -122,6 +122,7 @@ export {
 	STRUCTURED_PLANNED_SPORTS,
 	DEFAULT_START_TIME,
 	formatWorkoutTarget,
+	formatWorkoutTargetWatts,
 	isPlannedSport,
 	isWorkoutRepeat,
 	normalizePlannedSport,
