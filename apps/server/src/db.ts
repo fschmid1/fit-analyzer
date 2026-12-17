@@ -1,3 +1,4 @@
+import { GENERAL_ACTIVITY_ID } from "@fit-analyzer/shared";
 import { Database } from "bun:sqlite";
 import { env } from "./env.js";
 import { STRAVA_DESCRIPTION_SCHEMA } from "./lib/stravaDescriptionSchema.js";
@@ -465,6 +466,23 @@ try {
 	);
 } catch {
 	/* column already exists */
+}
+
+// Migration: remember that the athlete has completed the one-time Coach setup.
+// Coach threads are throwaway and expire after 24h, so their absence must not
+// bring the setup screen back. Backfill athletes who still have a Coach thread.
+addColumn("user_settings", "coach_onboarded INTEGER NOT NULL DEFAULT 0");
+try {
+	db.prepare(
+		`UPDATE user_settings
+		    SET coach_onboarded = 1
+		  WHERE coach_onboarded = 0
+		    AND user_id IN (
+		      SELECT DISTINCT user_id FROM trainer_chats WHERE activity_id = ?
+		    )`,
+	).run(GENERAL_ACTIVITY_ID);
+} catch {
+	/* trainer_chats may not exist on very old databases */
 }
 
 // Migration: add analysis column to activities

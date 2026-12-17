@@ -96,6 +96,7 @@ export interface UserSettingsResponse {
 	coachModel: CoachModelSettings;
 	coachVerbosity: CoachVerbosity;
 	coachInstructions: string;
+	coachOnboarded: boolean;
 	favoriteModels: string[];
 	openwearables: OpenwearablesSettings;
 	planRefresh: PlanRefreshSettings;

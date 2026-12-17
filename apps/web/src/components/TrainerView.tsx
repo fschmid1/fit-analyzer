@@ -75,12 +75,14 @@ export function TrainerView({
 		...AVAILABLE_MODELS,
 	]);
 	const [favorites, setFavorites] = useState<string[]>([]);
+	const [coachOnboarded, setCoachOnboarded] = useState<boolean | null>(null);
 	const [autoSend, setAutoSend] = useState(false);
 	const [compactingThreadId, setCompactingThreadId] = useState<string | null>(
 		null,
 	);
 	const compactionAbortRef = useRef<AbortController | null>(null);
 	const threadsLoaded = useRef(false);
+	const settingsPromiseRef = useRef<Promise<boolean> | null>(null);
 	const threadCache = useRef<
 		Record<
 			string,
@@ -95,20 +97,52 @@ export function TrainerView({
 		>
 	>({});
 
+	const loadSettings = useCallback(() => {
+		if (!settingsPromiseRef.current) {
+			settingsPromiseRef.current = fetchUserSettings()
+				.then((data) => {
+					const id = data.coachModel?.coachModel;
+					if (id) setDefaultModel(id);
+					if (Array.isArray(data.favoriteModels)) {
+						setFavorites(data.favoriteModels);
+					}
+					const onboarded = data.coachOnboarded === true;
+					setCoachOnboarded(onboarded);
+					return onboarded;
+				})
+				.catch(() => {
+					// If settings cannot be read, prefer a fresh chat over showing the
+					// one-time setup screen again.
+					setCoachOnboarded(true);
+					return true;
+				});
+		}
+		return settingsPromiseRef.current;
+	}, []);
+
+	const markOnboardedLocally = useCallback(() => {
+		setCoachOnboarded(true);
+		settingsPromiseRef.current = Promise.resolve(true);
+	}, []);
+
 	// Load threads for this activity and keep the active thread in sync with
 	// the URL. Opening Coach without a thread id starts a fresh chat instead of
-	// reopening the newest old thread.
+	// reopening the newest old thread. The setup screen is only shown when the
+	// athlete has never completed it; threads are throwaway and expire.
 	const loadThreads = useCallback(async () => {
 		if (!threadsLoaded.current) setThreadsLoading(true);
 		try {
-			const list = await fetchThreads(activityId);
+			const [list, onboarded] = await Promise.all([
+				fetchThreads(activityId),
+				loadSettings(),
+			]);
 			threadsLoaded.current = true;
 			setThreads(list);
 			if (urlThreadId) {
 				setActiveThreadId(urlThreadId);
 				return;
 			}
-			if (list.length === 0) {
+			if (list.length === 0 && !onboarded) {
 				setActiveThreadId(null);
 				return;
 			}
@@ -121,6 +155,7 @@ export function TrainerView({
 				return;
 			}
 			const thread = await createThread(activityId, nextThreadName(list));
+			markOnboardedLocally();
 			threadCache.current[thread.id] = {
 				messages: [],
 				nextCursor: null,
@@ -140,25 +175,11 @@ export function TrainerView({
 		} finally {
 			setThreadsLoading(false);
 		}
-	}, [activityId, urlThreadId, navigate]);
+	}, [activityId, urlThreadId, navigate, loadSettings, markOnboardedLocally]);
 
 	useEffect(() => {
 		loadThreads();
 	}, [loadThreads]);
-
-	useEffect(() => {
-		fetchUserSettings()
-			.then((data) => {
-				const id = data.coachModel?.coachModel;
-				if (id) setDefaultModel(id);
-				if (Array.isArray(data.favoriteModels)) {
-					setFavorites(data.favoriteModels);
-				}
-			})
-			.catch(() => {
-				/* ignore */
-			});
-	}, []);
 
 	useEffect(() => {
 		fetchAvailableModels()
@@ -246,6 +267,7 @@ export function TrainerView({
 			clearTrainerDraft(activeThreadId);
 		}
 		const thread = await createThread(activityId, nextThreadName(threads));
+		markOnboardedLocally();
 		threadCache.current[thread.id] = {
 			messages: [],
 			nextCursor: null,
@@ -262,7 +284,7 @@ export function TrainerView({
 		setAutoSend(false);
 		setChatKey((k) => k + 1);
 		navigate(`/trainer/${thread.id}`, { replace: true });
-	}, [activeThreadId, activityId, threads, navigate]);
+	}, [activeThreadId, activityId, threads, navigate, markOnboardedLocally]);
 
 	const handleRenameThread = useCallback(
 		async (threadId: string, name: string) => {
@@ -420,7 +442,10 @@ export function TrainerView({
 	// ── render ──────────────────────────────────────────────────────────────────
 
 	const chatArea = (() => {
-		if (threadsLoading) {
+		if (
+			threadsLoading ||
+			(activeThreadId === null && coachOnboarded !== false)
+		) {
 			return (
 				<div className="flex-1 flex items-center justify-center">
 					<span className="flex gap-1.5">
@@ -441,6 +466,7 @@ export function TrainerView({
 							GENERAL_THREAD_NAME,
 							coachModel ?? undefined,
 						);
+						markOnboardedLocally();
 						setThreads((prev) => [...prev, thread]);
 						setActiveThreadId(thread.id);
 						setCurrentInitialInput(prompt);

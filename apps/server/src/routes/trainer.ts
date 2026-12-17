@@ -2,7 +2,11 @@ import type {
 	SaveTrainerHistoryBody,
 	TrainerMessage,
 } from "@fit-analyzer/shared";
-import { AVAILABLE_MODELS, isKnownTextOnlyModel } from "@fit-analyzer/shared";
+import {
+	AVAILABLE_MODELS,
+	GENERAL_ACTIVITY_ID,
+	isKnownTextOnlyModel,
+} from "@fit-analyzer/shared";
 import { convertMessagesToModelMessages } from "@tanstack/ai";
 import { Hono } from "hono";
 import { db } from "../db.js";
@@ -12,6 +16,7 @@ import {
 	hydrateAttachmentSources,
 	stripImageParts,
 } from "../lib/attachmentPayload.js";
+import { markCoachOnboarded } from "../lib/coachSettings.js";
 import { buildCoachSystemPrompt } from "../lib/coachSystemPrompt.js";
 import {
 	persistCoachReply,
@@ -300,6 +305,7 @@ trainer.post("/threads/:activityId", async (c) => {
 			(await getOllamaModels()).some((m) => m.id === model));
 	const coachModel = known ? model : null;
 	const thread = threadRepo.create(userId, activityId, name, coachModel);
+	if (activityId === GENERAL_ACTIVITY_ID) markCoachOnboarded(userId);
 	return c.json({ thread });
 });
 
@@ -486,6 +492,9 @@ trainer.post("/compact/:threadId", async (c) => {
 			messageRepo.insertMany(forkId, result.messages);
 		});
 
+		if (sourceThread.activityId === GENERAL_ACTIVITY_ID) {
+			markCoachOnboarded(userId);
+		}
 		const forkThread = threadRepo.getById(userId, forkId);
 		if (!forkThread) throw new Error("Compaction fork thread vanished");
 
@@ -540,6 +549,9 @@ trainer.post("/fork/:threadId", async (c) => {
 		messageRepo.insertMany(forkId, newMessages);
 	});
 
+	if (sourceThread.activityId === GENERAL_ACTIVITY_ID) {
+		markCoachOnboarded(userId);
+	}
 	const forkThread = threadRepo.getById(userId, forkId);
 	if (!forkThread) throw new Error("Fork thread vanished");
 

@@ -16,6 +16,7 @@ import {
 import {
 	getCoachInstructionsSettings,
 	getCoachModelSettings,
+	getCoachOnboardedSettings,
 	getCoachVerbositySettings,
 	updateCoachInstructionsSettings,
 	updateCoachModelSettings,
@@ -266,6 +267,7 @@ me.get("/settings", async (c) => {
 		coachModel: await getCoachModelSettings(userId),
 		coachVerbosity: getCoachVerbositySettings(userId),
 		coachInstructions: getCoachInstructionsSettings(userId),
+		coachOnboarded: getCoachOnboardedSettings(userId),
 		favoriteModels: getFavoriteModels(userId),
 		openwearables: { owUserId: getOwUserId(userId) },
 		planRefresh: getPlanRefreshSettings(userId),
@@ -497,6 +499,7 @@ me.patch("/settings", async (c) => {
 		coachModel: await getCoachModelSettings(userId),
 		coachVerbosity: getCoachVerbositySettings(userId),
 		coachInstructions: getCoachInstructionsSettings(userId),
+		coachOnboarded: getCoachOnboardedSettings(userId),
 		favoriteModels: getFavoriteModels(userId),
 		openwearables: { owUserId: getOwUserId(userId) },
 		planRefresh: getPlanRefreshSettings(userId),

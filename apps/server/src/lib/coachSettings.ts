@@ -21,10 +21,11 @@ interface UserSettingsRow {
 	coach_model: string | null;
 	coach_verbosity: string | null;
 	coach_instructions: string | null;
+	coach_onboarded: number | null;
 }
 
 const getSettingsStmt = db.prepare<UserSettingsRow, [string]>(
-	"SELECT coach_model, coach_verbosity, coach_instructions FROM user_settings WHERE user_id = ?",
+	"SELECT coach_model, coach_verbosity, coach_instructions, coach_onboarded FROM user_settings WHERE user_id = ?",
 );
 
 const upsertModelStmt = db.prepare(
@@ -40,6 +41,11 @@ const upsertVerbosityStmt = db.prepare(
 const upsertInstructionsStmt = db.prepare(
 	`INSERT INTO user_settings (user_id, coach_instructions) VALUES (?, ?)
    ON CONFLICT(user_id) DO UPDATE SET coach_instructions = excluded.coach_instructions`,
+);
+
+const upsertOnboardedStmt = db.prepare(
+	`INSERT INTO user_settings (user_id, coach_onboarded) VALUES (?, 1)
+   ON CONFLICT(user_id) DO UPDATE SET coach_onboarded = 1`,
 );
 
 async function sanitizeCoachModel(
@@ -96,4 +102,15 @@ export function updateCoachInstructionsSettings(
 	const next = normalizeCoachInstructions(instructions);
 	upsertInstructionsStmt.run(userId, next);
 	return next;
+}
+
+/** Whether the athlete has finished the one-time Coach setup. */
+export function getCoachOnboardedSettings(userId: string): boolean {
+	const row = getSettingsStmt.get(userId) ?? null;
+	return row?.coach_onboarded === 1;
+}
+
+/** Mark the one-time Coach setup as finished. Idempotent. */
+export function markCoachOnboarded(userId: string): void {
+	upsertOnboardedStmt.run(userId);
 }
