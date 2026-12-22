@@ -3,13 +3,12 @@ import {
 	deriveCheckinPresentation,
 	isQuietHours,
 	isPushStale,
-	localDateInTimezone,
-	localTimeInTimezone,
 	plainTextExcerpt,
 	pushSkipReason,
 	READINESS_PUSH_BODY,
 	remainingPushCap,
 } from "./proactivePolicy.js";
+import { localDateInTimezone, localTimeInTimezone } from "./wallClock.js";
 
 const baseSettings = {
 	enabled: true,

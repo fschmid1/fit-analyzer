@@ -82,5 +82,5 @@ export function createCoachTriggerQueue(deps: CoachTriggerQueueDeps) {
 
 export const coachTriggerQueue = createCoachTriggerQueue({
 	triggerRepo: coachTriggerRepo,
-	run: proactiveRunner.run,
+	run: proactiveRunner.runTrigger,
 });

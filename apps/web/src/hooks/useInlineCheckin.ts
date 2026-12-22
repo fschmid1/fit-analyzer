@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import type { CoachCheckin } from "@fit-analyzer/shared";
 import { type CheckinQuery, fetchCheckins } from "../lib/api";
 
@@ -13,17 +13,16 @@ export function useInlineCheckin(
 ): CoachCheckin | null {
 	const { refreshKey = null, pollMs = 15_000 } = options;
 	const [checkin, setCheckin] = useState<CoachCheckin | null>(null);
-	const queryRef = useRef(query);
-	queryRef.current = query;
-	const queryKey = query ? JSON.stringify(query) : null;
+	const queryKey = query ? JSON.stringify(query) : "";
+	const loadKey = `${queryKey}\u0000${refreshKey ?? ""}`;
 
 	useEffect(() => {
-		void refreshKey;
-		const activeQuery = queryRef.current;
-		if (!activeQuery || !queryKey) {
+		const encodedQuery = loadKey.split("\u0000")[0];
+		if (!encodedQuery) {
 			setCheckin(null);
 			return;
 		}
+		const activeQuery = JSON.parse(encodedQuery) as CheckinQuery;
 		let cancelled = false;
 		const load = async () => {
 			try {
@@ -47,7 +46,7 @@ export function useInlineCheckin(
 			document.removeEventListener("visibilitychange", onVisibility);
 			window.clearInterval(timer);
 		};
-	}, [queryKey, refreshKey, pollMs]);
+	}, [loadKey, pollMs]);
 
 	return checkin;
 }

@@ -3,8 +3,6 @@ import type {
 	CheckinSubject,
 	ProactiveSettings,
 } from "@fit-analyzer/shared";
-import { localDateInTimezone, wallClockMinute } from "./wallClock.js";
-export { localDateInTimezone } from "./wallClock.js";
 
 /** How long a pending push remains worth sending. */
 export const PENDING_PUSH_STALE_MS = 12 * 60 * 60 * 1000;
@@ -24,19 +22,6 @@ export function isQuietHours(
 		return time >= quietStart && time < quietEnd;
 	}
 	return time >= quietStart || time < quietEnd;
-}
-
-/** Local wall-clock "HH:MM" in the training timezone, with UTC fallback. */
-export function localTimeInTimezone(
-	now: Date,
-	timezone: string | null,
-): string {
-	const tz = timezone?.trim() || "UTC";
-	try {
-		return wallClockMinute(now, tz).slice(11, 16);
-	} catch {
-		return wallClockMinute(now, "UTC").slice(11, 16);
-	}
 }
 
 /** How many check-ins may still be pushed today given the per-day cap. */

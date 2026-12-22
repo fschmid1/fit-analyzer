@@ -327,15 +327,27 @@ export function createProactiveSettingsRepo(database: Database) {
 			setWatermarkStmt.run(userId, date);
 		},
 
+		/** One candidate query snapshot for a scheduler tick. */
+		listCandidateSnapshot(): {
+			all: ProactiveCandidate[];
+			missed: ProactiveCandidate[];
+		} {
+			const all = listAll();
+			return {
+				all,
+				missed: all.filter(
+					(candidate) => candidate.hasPlanTarget && candidate.timezone !== null,
+				),
+			};
+		},
+
 		listCandidates(): ProactiveCandidate[] {
 			return listAll();
 		},
 
 		/** Missed-workout candidate query: excludes users without target + tz. */
 		listMissedCandidates(): ProactiveCandidate[] {
-			return listAll().filter(
-				(candidate) => candidate.hasPlanTarget && candidate.timezone !== null,
-			);
+			return this.listCandidateSnapshot().missed;
 		},
 	};
 }

@@ -4,7 +4,7 @@ import { addDays } from "@fit-analyzer/shared";
 import { db } from "../db.js";
 import { coachTriggerRepo, type CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { hasHealthForLocalDate } from "./athleteHealthContext.js";
-import { localDateInTimezone } from "./proactivePolicy.js";
+import { localDateInTimezone } from "./wallClock.js";
 import { rideReferenceFromSourceColumns } from "./rideReference.js";
 import { rideWallClock } from "./proactiveMatching.js";
 import {
@@ -58,7 +58,9 @@ export function maybeEnqueueRideDebrief(
 	const records = JSON.parse(row.records) as StoredRecord[];
 	const summary = JSON.parse(row.summary) as ActivitySummary;
 	const timezone =
-		(deps.getTimezone?.(userId) ?? getTrainingTimezone(userId)) || "UTC";
+		(deps.getTimezone
+			? deps.getTimezone(userId)
+			: getTrainingTimezone(userId)) || "UTC";
 	const wallClock = rideWallClock(records, timezone);
 	if (!wallClock) return false;
 	const rideDate = wallClock.slice(0, 10);
@@ -113,7 +115,9 @@ export function enqueueReadiness(
 	const settings = settingsRepo.get(userId);
 	if (!settings.enabled || !settings.kinds.readiness) return false;
 	const timezone =
-		(deps.getTimezone?.(userId) ?? getTrainingTimezone(userId)) || "UTC";
+		(deps.getTimezone
+			? deps.getTimezone(userId)
+			: getTrainingTimezone(userId)) || "UTC";
 	const now = deps.now ?? new Date();
 	const today = localDateInTimezone(now, timezone);
 	const hasHealth = deps.hasHealth ?? hasHealthForLocalDate;

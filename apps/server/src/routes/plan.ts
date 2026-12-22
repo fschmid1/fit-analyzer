@@ -13,7 +13,7 @@ import {
 import { readTrainingPlan } from "../lib/trainingPlan.js";
 import { getTrainingTimezone } from "../lib/trainingTimezone.js";
 import { addDays } from "@fit-analyzer/shared";
-import { wallClockMinute } from "../lib/wallClock.js";
+import { localDateInTimezone } from "../lib/wallClock.js";
 
 /**
  * Plan routes, independent of any one target (ADR-0005): the plan is read back
@@ -39,18 +39,18 @@ plan.get("/", async (c) => {
 
 	try {
 		if (dateParam) {
-			const timezone = getTrainingTimezone(userId);
-			const today = timezone
-				? wallClockMinute(new Date(), timezone).slice(0, 10)
-				: new Date().toISOString().slice(0, 10);
-			const oldest = [
-				addDays(dateParam, -1),
-				addDays(today, -1),
-			].sort()[0] as string;
-			const newest = [
-				addDays(today, 120),
-				addDays(dateParam, 7),
-			].sort()[1] as string;
+			const today = localDateInTimezone(
+				new Date(),
+				getTrainingTimezone(userId),
+			);
+			const requestedOldest = addDays(dateParam, -1);
+			const todayOldest = addDays(today, -1);
+			const oldest =
+				requestedOldest < todayOldest ? requestedOldest : todayOldest;
+			const todayNewest = addDays(today, 120);
+			const requestedNewest = addDays(dateParam, 7);
+			const newest =
+				todayNewest > requestedNewest ? todayNewest : requestedNewest;
 			return c.json(
 				await readTrainingPlan(userId, {
 					includeStarted: true,

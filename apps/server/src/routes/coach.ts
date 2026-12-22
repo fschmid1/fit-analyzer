@@ -4,17 +4,15 @@ import type {
 	CoachCheckinsResponse,
 } from "@fit-analyzer/shared";
 import { isCheckinKind } from "@fit-analyzer/shared";
-import { Hono, type Context } from "hono";
+import { Hono } from "hono";
 import {
 	coachCheckinRepo,
 	type CoachCheckinRecord,
 	type CoachCheckinRepo,
 } from "../lib/coachCheckinRepo.js";
-import { getUserId } from "../lib/getUserId.js";
-import {
-	deriveCheckinPresentation,
-	localDateInTimezone,
-} from "../lib/proactivePolicy.js";
+import { type AuthentikContext, getUserId } from "../lib/getUserId.js";
+import { deriveCheckinPresentation } from "../lib/proactivePolicy.js";
+import { localDateInTimezone } from "../lib/wallClock.js";
 import {
 	resolveActivityIdsByRideKeys,
 	resolveRideKeyForActivity,

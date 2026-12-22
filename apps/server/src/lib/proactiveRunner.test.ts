@@ -99,6 +99,7 @@ interface HarnessOptions {
 	) => Promise<ServerCoachRunResult>;
 	hasHealth?: boolean;
 	healthFormatted?: string;
+	resolveHealth?: ProactiveRunnerDeps["resolveHealth"];
 	topic?: string;
 	intervalsConnected?: boolean;
 }
@@ -130,24 +131,26 @@ function harness(options: HarnessOptions = {}) {
 		getTopic: () => options.topic ?? "topic",
 		readPlan: async () => plan,
 		hasHealth: () => options.hasHealth ?? true,
-		resolveHealth: async () => ({
-			context:
-				options.hasHealth === false
-					? null
-					: {
-							rhr: null,
-							hrv: null,
-							respiratoryRate: null,
-							spo2: null,
-							temperature: null,
-							morningHeartRate: null,
-							sleep: null,
-							bodyComposition: null,
-						},
-			sourceLabel: "OpenWearables",
-			formatted: options.healthFormatted ?? "- Last Night's Sleep: 7h 00m",
-			newestRelevantDate: "2026-12-16",
-		}),
+		resolveHealth:
+			options.resolveHealth ??
+			(async () => ({
+				context:
+					options.hasHealth === false
+						? null
+						: {
+								rhr: null,
+								hrv: null,
+								respiratoryRate: null,
+								spo2: null,
+								temperature: null,
+								morningHeartRate: null,
+								sleep: null,
+								bodyComposition: null,
+							},
+				sourceLabel: "OpenWearables",
+				formatted: options.healthFormatted ?? "- Last Night's Sleep: 7h 00m",
+				newestRelevantDate: "2026-12-16",
+			})),
 		loadActivityByRideKey: async (_userId, rideKey) =>
 			rideKey === "strava:1" ? (activities[0] ?? null) : null,
 		loadActivitiesInWindow: () => activities,
@@ -622,26 +625,6 @@ describe("proactiveRunner", () => {
 				},
 			},
 			hasHealth: true,
-		});
-		const original = h.runner;
-		// Replace the fake resolver through a fresh runner with stale date.
-		const staleRunner = createProactiveRunner({
-			triggerRepo: h.triggerRepo,
-			settingsRepo: h.settingsRepo,
-			getTimezone: () => "UTC",
-			getTopic: () => "topic",
-			readPlan: async () => ({
-				ok: true,
-				plan: {
-					connected: true,
-					timezone: "UTC",
-					today: "2026-12-16",
-					primary: "intervalsIcu",
-					targets: [],
-					workouts: [workout({ startTime: "18:00" })],
-				},
-			}),
-			hasHealth: () => true,
 			resolveHealth: async () => ({
 				context: {
 					rhr: null,
@@ -657,23 +640,11 @@ describe("proactiveRunner", () => {
 				formatted: "stale health",
 				newestRelevantDate: "2026-12-15",
 			}),
-			loadActivityByRideKey: async () => null,
-			loadActivitiesInWindow: () => [],
-			loadSessionsInWindow: () => [],
-			isIntervalsIcuConnected: () => false,
-			getTools: () => [],
-			buildSystemPrompt: () => "system",
-			runCoach: async () => {
-				throw new Error("should not call model");
-			},
-			flushPushes: async () => {},
-			now: () => NOW,
 		});
-		expect(original).toBeDefined();
 		const trigger = h.claim("readiness", "readiness:2026-12-16", {
 			date: "2026-12-16",
 		});
-		await staleRunner.runTrigger(trigger);
+		await h.runner.runTrigger(trigger);
 		expect(h.triggerRepo.getById(trigger.id)?.outcome).toBe("no_health");
 	});
 

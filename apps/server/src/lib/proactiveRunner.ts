@@ -25,10 +25,8 @@ import type { CoachTrigger, CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { coachTriggerRepo } from "./coachTriggerRepo.js";
 
 import { getNtfyTopic } from "./notificationSettings.js";
-import {
-	deriveCheckinPresentation,
-	localDateInTimezone,
-} from "./proactivePolicy.js";
+import { deriveCheckinPresentation } from "./proactivePolicy.js";
+import { localDateInTimezone } from "./wallClock.js";
 import {
 	buildMissedWorkoutUserMessage,
 	buildProactiveSystemPrompt,
@@ -429,7 +427,6 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 
 	async function runTrigger(trigger: CoachTrigger): Promise<void> {
 		const nowDate = now();
-		const nowIso = nowDate.toISOString();
 		const skip = (outcome: string) => {
 			deps.triggerRepo.markSkipped(trigger.id, outcome, now().toISOString());
 			console.log(
@@ -593,7 +590,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		}
 	}
 
-	return { runTrigger: run, run };
+	return { runTrigger: run };
 }
 
 function defaultLoadActivityByRideKey(

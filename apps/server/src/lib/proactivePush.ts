@@ -6,11 +6,10 @@ import {
 import { env } from "../env.js";
 import type { CoachCheckinRepo } from "./coachCheckinRepo.js";
 import { coachCheckinRepo } from "./coachCheckinRepo.js";
+import { localDateInTimezone, localTimeInTimezone } from "./wallClock.js";
 import {
 	deriveCheckinPresentation,
 	isQuietHours,
-	localDateInTimezone,
-	localTimeInTimezone,
 	plainTextExcerpt,
 	READINESS_PUSH_BODY,
 	remainingPushCap,
