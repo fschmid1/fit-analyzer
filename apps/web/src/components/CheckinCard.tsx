@@ -1,20 +1,8 @@
 import { Link } from "react-router-dom";
-import { Bike, CalendarX, HeartPulse, MessageSquare, X } from "lucide-react";
-import type { CheckinKind, CoachCheckin } from "@fit-analyzer/shared";
+import { MessageSquare, X } from "lucide-react";
+import type { CoachCheckin } from "@fit-analyzer/shared";
+import { PROACTIVE_KIND_META } from "../lib/proactiveCopy";
 import { CheckinBody } from "./CheckinBody";
-
-const KIND_META: Record<
-	CheckinKind,
-	{ label: string; icon: typeof Bike; color: string }
-> = {
-	ride_debrief: { label: "Ride debrief", icon: Bike, color: "#6aa6ff" },
-	readiness: { label: "Readiness", icon: HeartPulse, color: "#f472b6" },
-	missed_workout: {
-		label: "Missed session",
-		icon: CalendarX,
-		color: "#f59e0b",
-	},
-};
 
 interface CheckinCardProps {
 	checkin: CoachCheckin;
@@ -29,7 +17,7 @@ export function CheckinCard({
 	onRead,
 	onDismiss,
 }: CheckinCardProps) {
-	const meta = KIND_META[checkin.kind];
+	const meta = PROACTIVE_KIND_META[checkin.kind];
 	const Icon = meta.icon;
 	const isUnread = checkin.status === "unread";
 

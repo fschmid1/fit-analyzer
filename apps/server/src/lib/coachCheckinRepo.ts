@@ -204,6 +204,11 @@ export function createCoachCheckinRepo(database: Database) {
 		  WHERE status IN ('done', 'skipped', 'failed') AND created_at < ?`,
 	);
 
+	const getById = (userId: string, id: string): CoachCheckinRecord | null => {
+		const row = getByIdStmt.get(id, userId) as CheckinRow | undefined;
+		return row ? rowToRecord(row) : null;
+	};
+
 	return {
 		insert(input: InsertCheckinInput): CoachCheckinRecord {
 			const id = input.id ?? crypto.randomUUID();
@@ -224,10 +229,7 @@ export function createCoachCheckinRepo(database: Database) {
 			return rowToRecord(getByIdStmt.get(id, input.userId) as CheckinRow);
 		},
 
-		getById(userId: string, id: string): CoachCheckinRecord | null {
-			const row = getByIdStmt.get(id, userId) as CheckinRow | undefined;
-			return row ? rowToRecord(row) : null;
-		},
+		getById,
 
 		list(
 			userId: string,
@@ -278,12 +280,12 @@ export function createCoachCheckinRepo(database: Database) {
 
 		markRead(userId: string, id: string): CoachCheckinRecord | null {
 			markReadStmt.run(id, userId);
-			return this.getById(userId, id);
+			return getById(userId, id);
 		},
 
 		markDismissed(userId: string, id: string): CoachCheckinRecord | null {
 			markDismissedStmt.run(id, userId);
-			return this.getById(userId, id);
+			return getById(userId, id);
 		},
 
 		markAllRead(userId: string): number {
