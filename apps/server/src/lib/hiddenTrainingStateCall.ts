@@ -19,8 +19,6 @@ export interface HiddenTrainingStateCallOptions {
 	maxToolRounds: number;
 	/** Fallback message when the tool loop yields RUN_ERROR without one. */
 	failureMessage: string;
-	/** Optional deadline override for tests. */
-	timeoutMs?: number;
 	/** Trim profile-write/narrative guidance for read-only filing calls. */
 	readOnly?: boolean;
 	/**
@@ -56,7 +54,6 @@ export async function runHiddenTrainingStateCall(
 		allowedToolNames: [recordTrainingNoteDefinition.name],
 		maxToolRounds: options.maxToolRounds,
 		includeReasoning: false,
-		timeoutMs: options.timeoutMs,
 	});
 
 	if (!result.ok) {
