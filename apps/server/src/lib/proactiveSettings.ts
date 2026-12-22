@@ -12,6 +12,7 @@ import type { Database } from "bun:sqlite";
 import { addDays } from "@fit-analyzer/shared";
 import { db } from "../db.js";
 import { wallClockMinute } from "./wallClock.js";
+import { resolveTrainingTimezone } from "./trainingTimezone.js";
 
 interface SettingsRow {
 	proactive_enabled: number | null;
@@ -187,6 +188,16 @@ export interface ProactiveCandidate {
 	healthSource: "openwearables" | "health_auto_export" | "auto";
 }
 
+export type MissedCandidate = ProactiveCandidate & {
+	timezone: string;
+	hasPlanTarget: true;
+};
+
+export interface ProactiveCandidateSnapshot {
+	all: ProactiveCandidate[];
+	missed: MissedCandidate[];
+}
+
 export type ProactiveSettingsRepo = ReturnType<
 	typeof createProactiveSettingsRepo
 >;
@@ -194,15 +205,6 @@ export type ProactiveSettingsRepo = ReturnType<
 export function createProactiveSettingsRepo(database: Database) {
 	const getStmt = database.prepare<SettingsRow, [string]>(
 		`SELECT ${SETTINGS_COLUMNS} FROM user_settings WHERE user_id = ?`,
-	);
-	const getTimezoneStmt = database.prepare<
-		{ tz: string | null },
-		[string, string]
-	>(
-		`SELECT COALESCE(
-		   (SELECT training_timezone FROM user_settings WHERE user_id = ?),
-		   (SELECT tz FROM google_tokens WHERE user_id = ?)
-		 ) AS tz`,
 	);
 	const getWatermarkStmt = database.prepare<
 		{ proactive_missed_check_date: string | null },
@@ -302,7 +304,7 @@ export function createProactiveSettingsRepo(database: Database) {
 				!current.kinds.missedWorkout;
 			let watermark = row?.proactive_missed_check_date ?? null;
 			if (enablingProactive || enablingMissed) {
-				const tz = getTimezoneStmt.get(userId, userId)?.tz?.trim() || "UTC";
+				const tz = resolveTrainingTimezone(database, userId)?.trim() || "UTC";
 				const today = wallClockMinute(now, tz).slice(0, 10);
 				watermark = addDays(today, -1);
 			}
@@ -328,26 +330,15 @@ export function createProactiveSettingsRepo(database: Database) {
 		},
 
 		/** One candidate query snapshot for a scheduler tick. */
-		listCandidateSnapshot(): {
-			all: ProactiveCandidate[];
-			missed: ProactiveCandidate[];
-		} {
+		listCandidateSnapshot(): ProactiveCandidateSnapshot {
 			const all = listAll();
 			return {
 				all,
 				missed: all.filter(
-					(candidate) => candidate.hasPlanTarget && candidate.timezone !== null,
+					(candidate): candidate is MissedCandidate =>
+						candidate.hasPlanTarget && candidate.timezone !== null,
 				),
 			};
-		},
-
-		listCandidates(): ProactiveCandidate[] {
-			return listAll();
-		},
-
-		/** Missed-workout candidate query: excludes users without target + tz. */
-		listMissedCandidates(): ProactiveCandidate[] {
-			return this.listCandidateSnapshot().missed;
 		},
 	};
 }

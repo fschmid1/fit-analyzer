@@ -5,6 +5,7 @@ import type {
 } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
+import { prepareCheckinInsert } from "./coachCheckinRepo.js";
 
 export type CoachTriggerStatus =
 	| "pending"
@@ -158,12 +159,7 @@ export function createCoachTriggerRepo(database: Database) {
 		    SET status = 'pending', processed_at = NULL
 		  WHERE status = 'running'`,
 	);
-	const insertCheckinStmt = database.prepare(
-		`INSERT INTO coach_checkins
-		   (id, user_id, trigger_id, kind, title, body, tool_calls, subject,
-		    status, push_status, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'unread', ?, ?)`,
-	);
+	const insertCheckinStmt = prepareCheckinInsert(database);
 	const getCapStmt = database.prepare<
 		{
 			proactive_processed_date: string | null;
@@ -305,6 +301,7 @@ export function createCoachTriggerRepo(database: Database) {
 					checkin.body,
 					JSON.stringify(checkin.toolCalls),
 					JSON.stringify(checkin.subject),
+					"unread",
 					checkin.pushStatus,
 					checkin.createdAt,
 				);

@@ -101,22 +101,22 @@ describe("proactive settings repo", () => {
 		db.prepare(
 			"INSERT INTO google_tokens (user_id, calendar_id, tz) VALUES ('u1', 'cal-1', 'Europe/Zurich')",
 		).run();
-		const candidates = repo.listCandidates();
-		expect(candidates).toHaveLength(1);
-		expect(candidates[0]).toMatchObject({
+		const snapshot = repo.listCandidateSnapshot();
+		expect(snapshot.all).toHaveLength(1);
+		expect(snapshot.all[0]).toMatchObject({
 			userId: "u1",
 			timezone: "Europe/Zurich",
 			hasPlanTarget: true,
 		});
+		expect(snapshot.missed.map((candidate) => candidate.userId)).toEqual([
+			"u1",
+		]);
 
 		repo.update("u2", { enabled: true }, new Date("2026-12-16T10:00:00.000Z"));
-		const u2 = repo.listCandidates().find((c) => c.userId === "u2");
+		const u2 = repo.listCandidateSnapshot().all.find((c) => c.userId === "u2");
 		expect(u2?.timezone).toBeNull();
 		expect(u2?.scheduleTimezone).toBe("UTC");
 		expect(u2?.hasPlanTarget).toBe(false);
-		expect(
-			repo.listMissedCandidates().map((candidate) => candidate.userId),
-		).toEqual(["u1"]);
 	});
 });
 

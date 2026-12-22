@@ -1,3 +1,4 @@
+import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
 
 /**
@@ -11,19 +12,26 @@ import { db } from "../db.js";
  * disagree while they are migrated.
  */
 
-export function getTrainingTimezone(userId: string): string | null {
-	const row = db
+export function resolveTrainingTimezone(
+	database: Database,
+	userId: string,
+): string | null {
+	const row = database
 		.prepare<{ timezone: string | null }, [string]>(
 			"SELECT training_timezone as timezone FROM user_settings WHERE user_id = ?",
 		)
 		.get(userId);
 	if (row?.timezone) return row.timezone;
-	const google = db
+	const google = database
 		.prepare<{ tz: string | null }, [string]>(
 			"SELECT tz FROM google_tokens WHERE user_id = ?",
 		)
 		.get(userId);
 	return google?.tz ?? null;
+}
+
+export function getTrainingTimezone(userId: string): string | null {
+	return resolveTrainingTimezone(db, userId);
 }
 
 export function setTrainingTimezone(userId: string, timezone: string): void {

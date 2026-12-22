@@ -43,12 +43,20 @@ plan.get("/", async (c) => {
 				new Date(),
 				getTrainingTimezone(userId),
 			);
-			const requestedOldest = addDays(dateParam, -1);
+			const earliest = addDays(today, -31);
+			const latest = addDays(today, 120);
+			const clampedDate =
+				dateParam < earliest
+					? earliest
+					: dateParam > latest
+						? latest
+						: dateParam;
+			const requestedOldest = addDays(clampedDate, -7);
 			const todayOldest = addDays(today, -1);
 			const oldest =
 				requestedOldest < todayOldest ? requestedOldest : todayOldest;
 			const todayNewest = addDays(today, 120);
-			const requestedNewest = addDays(dateParam, 7);
+			const requestedNewest = addDays(clampedDate, 7);
 			const newest =
 				todayNewest > requestedNewest ? todayNewest : requestedNewest;
 			return c.json(

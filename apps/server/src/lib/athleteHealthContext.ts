@@ -113,6 +113,49 @@ export function formatHealthContext(
 	return parts.join("\n");
 }
 
+type HealthSourceName = "health_auto_export" | "openwearables";
+
+interface HealthSourcePolicy {
+	setting: "health_auto_export" | "openwearables" | "auto";
+	/** True when HAE has snapshots inside its live 8-day context window. */
+	haeHasHistory: boolean;
+	/** Sources that can satisfy freshness for the active setting. */
+	freshnessSources: HealthSourceName[];
+}
+
+function healthSourcePolicy(
+	userId: string,
+	database: Database,
+	now = new Date(),
+): HealthSourcePolicy {
+	const row = database
+		.prepare("SELECT health_source FROM user_settings WHERE user_id = ?")
+		.get(userId) as { health_source: string | null } | undefined;
+	const raw = row?.health_source;
+	const setting =
+		raw === "health_auto_export" || raw === "auto" ? raw : "openwearables";
+	const haeWindow = healthHistoryDateRange(HEALTH_CONTEXT_DAYS + 1, now);
+	const haeHasHistory =
+		setting !== "openwearables" &&
+		database
+			.prepare(
+				`SELECT 1 AS present FROM health_daily_history
+				  WHERE user_id = ? AND source = 'health_auto_export'
+				    AND date >= ? AND date <= ?
+				  LIMIT 1`,
+			)
+			.get(userId, haeWindow.startDate, haeWindow.endDate) != null;
+	const freshnessSources: HealthSourceName[] =
+		setting === "auto"
+			? ["health_auto_export", "openwearables"]
+			: setting === "health_auto_export"
+				? haeHasHistory
+					? ["health_auto_export"]
+					: ["openwearables"]
+				: ["openwearables"];
+	return { setting, haeHasHistory, freshnessSources };
+}
+
 export type HealthSourceResolved = {
 	context: HealthContext | null;
 	sourceLabel: string;
@@ -126,13 +169,7 @@ export async function resolveActiveHealthContext(
 	userId: string,
 	options: { freshDate?: string } = {},
 ): Promise<HealthSourceResolved> {
-	const getHealthSourceStmt = db.prepare(
-		"SELECT health_source FROM user_settings WHERE user_id = ?",
-	);
-	const row = getHealthSourceStmt.get(userId);
-	const healthSource =
-		(row as { health_source: string } | undefined)?.health_source ??
-		"openwearables";
+	const policy = healthSourcePolicy(userId, db);
 
 	const tryHae = async (): Promise<HealthContext | null> => {
 		try {
@@ -166,7 +203,7 @@ export async function resolveActiveHealthContext(
 			: null,
 	});
 
-	if (healthSource === "health_auto_export") {
+	if (policy.setting === "health_auto_export") {
 		const haeCtx = await tryHae();
 		if (haeCtx) {
 			return finish(haeCtx, "Health Auto Export", "health_auto_export");
@@ -175,7 +212,7 @@ export async function resolveActiveHealthContext(
 		if (owCtx) return finish(owCtx, "OpenWearables", "openwearables");
 		return finish(null, "OpenWearables", "openwearables");
 	}
-	if (healthSource === "auto") {
+	if (policy.setting === "auto") {
 		const haeCtx = await tryHae();
 		if (haeCtx) {
 			const resolved = await finish(
@@ -265,14 +302,20 @@ export function newestRelevantHealthDateForSource(
 	database: Database = db,
 	maxDate?: string,
 ): string | null {
+	const anchor = maxDate ?? new Date().toISOString().slice(0, 10);
+	const window = healthHistoryDateRange(
+		HEALTH_CONTEXT_DAYS + 1,
+		new Date(`${anchor}T12:00:00Z`),
+	);
+	const upper = maxDate ?? window.endDate;
 	const rows = database
 		.prepare(
 			`SELECT date, data FROM health_daily_history
 			  WHERE user_id = ? AND source = ?
-			    AND (? IS NULL OR date <= ?)
+			    AND date >= ? AND date <= ?
 			  ORDER BY date DESC`,
 		)
-		.all(userId, source, maxDate ?? null, maxDate ?? null) as Array<{
+		.all(userId, source, window.startDate, upper) as Array<{
 		date: string;
 		data: string;
 	}>;
@@ -299,32 +342,11 @@ export function hasHealthForLocalDate(
 	_timezone?: string | null,
 	database: Database = db,
 ): boolean {
-	const sourceRow = database
-		.prepare("SELECT health_source FROM user_settings WHERE user_id = ?")
-		.get(userId) as { health_source: string | null } | undefined;
-	const healthSource = sourceRow?.health_source ?? "openwearables";
-	const haeWindow = healthHistoryDateRange(
-		HEALTH_CONTEXT_DAYS + 1,
+	const sources = healthSourcePolicy(
+		userId,
+		database,
 		new Date(`${localDate}T12:00:00Z`),
-	);
-	const hasHaeHistory =
-		healthSource === "health_auto_export" &&
-		database
-			.prepare(
-				`SELECT 1 AS present FROM health_daily_history
-				  WHERE user_id = ? AND source = 'health_auto_export'
-				    AND date >= ? AND date <= ?
-				  LIMIT 1`,
-			)
-			.get(userId, haeWindow.startDate, haeWindow.endDate) != null;
-	const sources: Array<"health_auto_export" | "openwearables"> =
-		healthSource === "auto"
-			? ["health_auto_export", "openwearables"]
-			: healthSource === "health_auto_export"
-				? hasHaeHistory
-					? ["health_auto_export"]
-					: ["openwearables"]
-				: ["openwearables"];
+	).freshnessSources;
 	const rows = database
 		.prepare(
 			`SELECT source, data FROM health_daily_history

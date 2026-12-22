@@ -19,8 +19,10 @@ import {
 import { readProactivePlan } from "./proactivePlanContext.js";
 import { flushAllPendingPushes } from "./proactivePush.js";
 import {
-	proactiveSettingsRepo,
+	type MissedCandidate,
+	type ProactiveCandidate,
 	type ProactiveSettingsRepo,
+	proactiveSettingsRepo,
 } from "./proactiveSettings.js";
 import { enqueueReadiness } from "./proactiveTriggers.js";
 import { wallClockMinute, wallClockToInstant } from "./wallClock.js";
@@ -58,7 +60,7 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 	const now = () => deps.now?.() ?? new Date();
 
 	async function runReadiness(
-		candidate: ReturnType<ProactiveSettingsRepo["listCandidates"]>[number],
+		candidate: ProactiveCandidate,
 		nowDate: Date,
 		today: string,
 	): Promise<void> {
@@ -99,7 +101,7 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 	}
 
 	async function runMissedWorkoutCheck(
-		candidate: ReturnType<ProactiveSettingsRepo["listCandidates"]>[number],
+		candidate: MissedCandidate,
 		nowDate: Date,
 		today: string,
 		yesterday: string,
@@ -107,11 +109,6 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 		if (!candidate.kinds.missedWorkout) return;
 		const watermark = deps.settingsRepo.getMissedCheckDate(candidate.userId);
 		if (watermark != null && watermark >= yesterday) return;
-		if (!candidate.hasPlanTarget || !candidate.timezone) {
-			// Runtime skip: advance for the day so it does not retry every tick.
-			deps.settingsRepo.setMissedCheckDate(candidate.userId, yesterday);
-			return;
-		}
 		const timezone = candidate.timezone;
 
 		const planRead = await deps.readPlan(
@@ -176,15 +173,12 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 		);
 	}
 
-	async function forEachCandidate(
-		candidates: ReturnType<ProactiveSettingsRepo["listCandidates"]>,
+	async function forEachCandidate<TCandidate extends ProactiveCandidate>(
+		candidates: TCandidate[],
 		nowDate: Date,
 		minLocalTime: string,
 		label: string,
-		run: (
-			candidate: ReturnType<ProactiveSettingsRepo["listCandidates"]>[number],
-			today: string,
-		) => Promise<void>,
+		run: (candidate: TCandidate, today: string) => Promise<void>,
 	): Promise<void> {
 		for (const candidate of candidates) {
 			try {

@@ -124,6 +124,16 @@ export function decodeCheckinCursor(
 	};
 }
 
+/** Shared INSERT statement so trigger and check-in repos share one column list. */
+export function prepareCheckinInsert(database: Database) {
+	return database.prepare(
+		`INSERT INTO coach_checkins
+		   (id, user_id, trigger_id, kind, title, body, tool_calls, subject,
+		    status, push_status, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	);
+}
+
 export type CoachCheckinRepo = ReturnType<typeof createCoachCheckinRepo>;
 
 export function createCoachCheckinRepo(database: Database) {
@@ -131,17 +141,12 @@ export function createCoachCheckinRepo(database: Database) {
 		`SELECT ${CHECKIN_COLUMNS} FROM coach_checkins
 		  WHERE id = ? AND user_id = ?`,
 	);
-	const insertStmt = database.prepare(
-		`INSERT INTO coach_checkins
-		   (id, user_id, trigger_id, kind, title, body, tool_calls, subject,
-		    status, push_status, created_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-	);
+	const insertStmt = prepareCheckinInsert(database);
 	const unreadCountStmt = database.prepare<{ c: number }, [string]>(
 		"SELECT COUNT(*) AS c FROM coach_checkins WHERE user_id = ? AND status = 'unread'",
 	);
 	const markReadStmt = database.prepare(
-		"UPDATE coach_checkins SET status = 'read' WHERE id = ? AND user_id = ?",
+		"UPDATE coach_checkins SET status = 'read' WHERE id = ? AND user_id = ? AND status = 'unread'",
 	);
 	const markDismissedStmt = database.prepare(
 		"UPDATE coach_checkins SET status = 'dismissed' WHERE id = ? AND user_id = ?",
