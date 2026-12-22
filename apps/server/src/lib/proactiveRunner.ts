@@ -431,7 +431,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		const nowDate = now();
 		const nowIso = nowDate.toISOString();
 		const skip = (outcome: string) => {
-			deps.triggerRepo.markSkipped(trigger.id, outcome, nowIso);
+			deps.triggerRepo.markSkipped(trigger.id, outcome, now().toISOString());
 			console.log(
 				`[proactive] Skipped ${trigger.kind} trigger ${trigger.id} for ${trigger.userId}: ${outcome}`,
 			);

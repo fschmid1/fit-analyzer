@@ -3,7 +3,8 @@ import type {
 	CheckinSubject,
 	ProactiveSettings,
 } from "@fit-analyzer/shared";
-import { wallClockMinute } from "./wallClock.js";
+import { localDateInTimezone, wallClockMinute } from "./wallClock.js";
+export { localDateInTimezone } from "./wallClock.js";
 
 /** How long a pending push remains worth sending. */
 export const PENDING_PUSH_STALE_MS = 12 * 60 * 60 * 1000;
@@ -35,19 +36,6 @@ export function localTimeInTimezone(
 		return wallClockMinute(now, tz).slice(11, 16);
 	} catch {
 		return wallClockMinute(now, "UTC").slice(11, 16);
-	}
-}
-
-/** Local date "YYYY-MM-DD" in the training timezone, with UTC fallback. */
-export function localDateInTimezone(
-	now: Date,
-	timezone: string | null,
-): string {
-	const tz = timezone?.trim() || "UTC";
-	try {
-		return wallClockMinute(now, tz).slice(0, 10);
-	} catch {
-		return wallClockMinute(now, "UTC").slice(0, 10);
 	}
 }
 

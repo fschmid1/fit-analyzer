@@ -14,6 +14,7 @@ import {
 import { useSettings } from "../lib/settingsContext";
 import { AnimatedButton } from "./AnimatedButton";
 import { SettingsCard } from "./SettingsCard";
+import { SettingsToggle } from "./SettingsToggle";
 import {
 	SettingsBanner,
 	useAutoNotification,
@@ -23,49 +24,6 @@ const PUSH_CAP_OPTIONS = [0, 1, 2, 3, 4, 5] as const;
 
 const inputClass =
 	"px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-xl text-[#f3f4f6] outline-none focus:border-[#6aa6ff]/40";
-
-function Toggle({
-	label,
-	description,
-	checked,
-	onChange,
-	disabled,
-}: {
-	label: string;
-	description?: string;
-	checked: boolean;
-	onChange: (next: boolean) => void;
-	disabled?: boolean;
-}) {
-	const id = `proactive-${label.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
-	return (
-		<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3">
-			<div id={`${id}-label`}>
-				<p className="text-sm font-medium text-[#f3f4f6]">{label}</p>
-				{description && (
-					<p className="mt-0.5 text-xs text-[#9ca1ab]">{description}</p>
-				)}
-			</div>
-			<button
-				type="button"
-				role="switch"
-				aria-checked={checked}
-				aria-labelledby={`${id}-label`}
-				disabled={disabled}
-				onClick={() => onChange(!checked)}
-				className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 ${
-					disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer"
-				} ${checked ? "bg-emerald-500/70" : "bg-[#272a31]"}`}
-			>
-				<span
-					className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-200 ${
-						checked ? "translate-x-6" : "translate-x-1"
-					}`}
-				/>
-			</button>
-		</div>
-	);
-}
 
 export function ProactiveCoachSettings() {
 	const { data, loading, error, refresh } = useSettings();
@@ -172,7 +130,7 @@ export function ProactiveCoachSettings() {
 			>
 				{settings && (
 					<>
-						<Toggle
+						<SettingsToggle
 							label="Enable proactive coach"
 							description="Opt-in — each enabled trigger can cost a model call."
 							checked={settings.enabled}
@@ -187,21 +145,21 @@ export function ProactiveCoachSettings() {
 							<p className="text-xs font-semibold uppercase tracking-wider text-[#8a8f99]">
 								Check-in kinds
 							</p>
-							<Toggle
+							<SettingsToggle
 								label="Ride debriefs"
 								description={PROACTIVE_KIND_BLURBS.ride_debrief}
 								checked={settings.kinds.rideDebrief}
 								disabled={disabled || !settings.enabled}
 								onChange={(value) => updateKind("rideDebrief", value)}
 							/>
-							<Toggle
+							<SettingsToggle
 								label="Readiness"
 								description={PROACTIVE_KIND_BLURBS.readiness}
 								checked={settings.kinds.readiness}
 								disabled={disabled || !settings.enabled}
 								onChange={(value) => updateKind("readiness", value)}
 							/>
-							<Toggle
+							<SettingsToggle
 								label="Missed workouts"
 								description={PROACTIVE_KIND_BLURBS.missed_workout}
 								checked={settings.kinds.missedWorkout}
@@ -210,7 +168,7 @@ export function ProactiveCoachSettings() {
 							/>
 						</div>
 
-						<Toggle
+						<SettingsToggle
 							label="Push via ntfy"
 							description="Uses the shared topic below; with no topic, check-ins stay in-app."
 							checked={settings.push}

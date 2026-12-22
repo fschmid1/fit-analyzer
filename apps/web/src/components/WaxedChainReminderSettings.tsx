@@ -9,6 +9,7 @@ import {
 import { useSettings } from "../lib/settingsContext";
 import { AnimatedButton } from "./AnimatedButton";
 import { SettingsCard } from "./SettingsCard";
+import { SettingsToggle } from "./SettingsToggle";
 
 function formatLastNotifiedAt(value: string | null): string {
 	if (!value) return "No reminder sent yet";
@@ -167,32 +168,12 @@ export function WaxedChainReminderSettings() {
 			>
 				{!loading && (
 					<>
-						<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3">
-							<div id="waxed-chain-reminders-label">
-								<p className="text-sm font-medium text-[#f3f4f6]">
-									Enable reminders
-								</p>
-								<p className="text-xs text-[#9ca1ab] mt-0.5">
-									Track distance from newly imported or uploaded activities.
-								</p>
-							</div>
-							<button
-								type="button"
-								role="switch"
-								aria-checked={enabled}
-								aria-labelledby="waxed-chain-reminders-label"
-								onClick={() => setEnabled((value) => !value)}
-								className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 cursor-pointer shrink-0 ${
-									enabled ? "bg-emerald-500/70" : "bg-[#272a31]"
-								}`}
-							>
-								<span
-									className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-200 ${
-										enabled ? "translate-x-6" : "translate-x-1"
-									}`}
-								/>
-							</button>
-						</div>
+						<SettingsToggle
+							label="Enable reminders"
+							description="Track distance from newly imported or uploaded activities."
+							checked={enabled}
+							onChange={(next) => setEnabled(next)}
+						/>
 
 						<div className="grid gap-3 sm:grid-cols-2">
 							<label className="flex flex-col gap-1.5">
