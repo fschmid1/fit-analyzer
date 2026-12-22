@@ -21,73 +21,109 @@ const FILTERS: Array<{ value: CheckinKind | "all"; label: string }> = [
 	{ value: "missed_workout", label: PROACTIVE_KIND_LABELS.missed_workout },
 ];
 
+function sortCheckins(list: CoachCheckin[]): CoachCheckin[] {
+	return [...list].sort(
+		(a, b) =>
+			b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+	);
+}
+
+function mergeCheckins(
+	existing: CoachCheckin[],
+	incoming: CoachCheckin[],
+): CoachCheckin[] {
+	const byId = new Map(existing.map((c) => [c.id, c]));
+	for (const checkin of incoming) byId.set(checkin.id, checkin);
+	return sortCheckins([...byId.values()]);
+}
+
 export function InboxPage() {
 	const [searchParams] = useSearchParams();
 	const deepLinkId = searchParams.get("checkin");
 	const [checkins, setCheckins] = useState<CoachCheckin[]>([]);
 	const [unreadCount, setUnreadCount] = useState(0);
+	const [nextCursor, setNextCursor] = useState<string | null>(null);
+	const [loadingMore, setLoadingMore] = useState(false);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 	const [filter, setFilter] = useState<CheckinKind | "all">("all");
 	const [highlightedId, setHighlightedId] = useState<string | null>(null);
+	const [consumedDeepLink, setConsumedDeepLink] = useState<string | null>(null);
 
-	const load = useCallback(async (kind: CheckinKind | "all") => {
-		setLoading(true);
-		setError(null);
-		try {
-			const data = await fetchCheckins({
-				limit: 100,
-				kind: kind === "all" ? null : kind,
-			});
-			setCheckins(data.checkins);
-			setUnreadCount(data.unreadCount);
-		} catch (err) {
-			setError(err instanceof Error ? err.message : "Failed to load inbox");
-		} finally {
-			setLoading(false);
-		}
-	}, []);
-
+	// Load the list, then consume a deep link sequentially so a stale initial
+	// list response cannot overwrite the deep link's read state or unread count.
 	useEffect(() => {
-		void load(filter);
-	}, [load, filter]);
-
-	// Deep link ?checkin=<id>: fetch by id, show it, scroll to it and mark read.
-	useEffect(() => {
-		if (!deepLinkId) return;
 		let cancelled = false;
-		fetchCheckin(deepLinkId)
-			.then(async (checkin) => {
-				if (cancelled) return;
-				setCheckins((prev) => {
-					const exists = prev.some((c) => c.id === checkin.id);
-					return exists
-						? prev.map((c) => (c.id === checkin.id ? checkin : c))
-						: [checkin, ...prev];
+		async function run() {
+			setLoading(true);
+			setError(null);
+			try {
+				const data = await fetchCheckins({
+					limit: 100,
+					kind: filter === "all" ? null : filter,
 				});
-				setHighlightedId(checkin.id);
-				if (checkin.status === "unread") {
-					const updated = await markCheckinRead(checkin.id);
-					if (cancelled) return;
-					setCheckins((prev) =>
-						prev.map((c) => (c.id === updated.id ? updated : c)),
-					);
-					setUnreadCount((count) => Math.max(0, count - 1));
-					notifyCheckinsChanged();
+				if (cancelled) return;
+				let list = data.checkins;
+				let unread = data.unreadCount;
+				const cursor = data.nextCursor;
+				if (deepLinkId && consumedDeepLink !== deepLinkId) {
+					setConsumedDeepLink(deepLinkId);
+					try {
+						let checkin = await fetchCheckin(deepLinkId);
+						if (cancelled) return;
+						if (checkin.status === "unread") {
+							checkin = await markCheckinRead(deepLinkId);
+							if (cancelled) return;
+							unread = Math.max(0, unread - 1);
+							notifyCheckinsChanged();
+						}
+						list = mergeCheckins(list, [checkin]);
+						setHighlightedId(checkin.id);
+						window.setTimeout(() => {
+							document
+								.getElementById(`checkin-${checkin.id}`)
+								?.scrollIntoView({ behavior: "smooth", block: "center" });
+						}, 50);
+					} catch {
+						if (!cancelled) setError("Check-in not found");
+					}
 				}
-				window.setTimeout(() => {
-					document
-						.getElementById(`checkin-${checkin.id}`)
-						?.scrollIntoView({ behavior: "smooth", block: "center" });
-				}, 50);
-			})
-			.catch(() => {
-				if (!cancelled) setError("Check-in not found");
-			});
+				if (cancelled) return;
+				setCheckins(sortCheckins(list));
+				setUnreadCount(unread);
+				setNextCursor(cursor);
+			} catch (err) {
+				if (!cancelled) {
+					setError(err instanceof Error ? err.message : "Failed to load inbox");
+				}
+			} finally {
+				if (!cancelled) setLoading(false);
+			}
+		}
+		void run();
 		return () => {
 			cancelled = true;
 		};
-	}, [deepLinkId]);
+	}, [filter, deepLinkId, consumedDeepLink]);
+
+	const handleLoadMore = useCallback(async () => {
+		if (!nextCursor || loadingMore) return;
+		setLoadingMore(true);
+		try {
+			const data = await fetchCheckins({
+				limit: 100,
+				before: nextCursor,
+				kind: filter === "all" ? null : filter,
+			});
+			setCheckins((prev) => mergeCheckins(prev, data.checkins));
+			setUnreadCount(data.unreadCount);
+			setNextCursor(data.nextCursor);
+		} catch (err) {
+			console.error("Failed to load older check-ins:", err);
+		} finally {
+			setLoadingMore(false);
+		}
+	}, [filter, loadingMore, nextCursor]);
 
 	const visible = useMemo(
 		() => checkins.filter((c) => c.status !== "dismissed"),
@@ -161,7 +197,7 @@ export function InboxPage() {
 						<h2 className="text-2xl font-bold text-[#f3f4f6]">Inbox</h2>
 						<p className="mt-1 text-sm text-[#9ca1ab]">
 							Proactive coach check-ins from your rides, readiness and missed
-							sessions.
+							workouts.
 						</p>
 					</div>
 					{unreadCount > 0 && (
@@ -212,7 +248,7 @@ export function InboxPage() {
 						<p className="max-w-sm text-sm text-[#9ca1ab]">
 							No check-ins yet. Enable the proactive coach in Settings to get
 							short debriefs after planned rides, readiness guidance on training
-							days and a nudge after a missed session.
+							days and a nudge after a missed workout.
 						</p>
 					</div>
 				) : (
@@ -239,6 +275,21 @@ export function InboxPage() {
 								</div>
 							</section>
 						))}
+						{nextCursor && (
+							<div className="flex justify-center">
+								<button
+									type="button"
+									onClick={handleLoadMore}
+									disabled={loadingMore}
+									className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[rgba(255,255,255,0.10)] px-3 py-2 text-xs font-medium text-[#9ca1ab] transition-colors hover:border-[rgba(255,255,255,0.18)] hover:text-[#f3f4f6] disabled:cursor-not-allowed disabled:opacity-50"
+								>
+									{loadingMore && (
+										<Loader2 className="h-3.5 w-3.5 animate-spin" />
+									)}
+									Load older check-ins
+								</button>
+							</div>
+						)}
 					</div>
 				)}
 			</div>

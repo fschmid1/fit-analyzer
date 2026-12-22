@@ -143,12 +143,13 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 					checkins: [],
 					unreadCount: deps.checkinRepo.unreadCount(userId),
 					timezone,
+					nextCursor: null,
 				};
 				return c.json(response);
 			}
 		}
 
-		const { items } = deps.checkinRepo.list(userId, {
+		const { items, nextCursor } = deps.checkinRepo.list(userId, {
 			limit,
 			before,
 			kind,
@@ -168,6 +169,7 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 			checkins,
 			unreadCount: deps.checkinRepo.unreadCount(userId),
 			timezone,
+			nextCursor,
 		};
 		return c.json(response);
 	});

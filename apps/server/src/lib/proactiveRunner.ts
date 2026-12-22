@@ -285,7 +285,15 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		const today = localDateInTimezone(nowDate, tz);
 		if (date !== today) return { ok: false, outcome: "stale" };
 		const planRead = await deps.readPlan(trigger.userId, today, today);
-		if (!planRead.ok) return { ok: false, outcome: "plan_unavailable" };
+		if (!planRead.ok) {
+			return {
+				ok: false,
+				outcome:
+					planRead.reason === "provider_error"
+						? "plan_provider_error"
+						: "plan_unavailable",
+			};
+		}
 		const todayWorkouts = planRead.plan.workouts.filter(
 			(w) => w.date === today,
 		);
@@ -347,7 +355,15 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			date,
 			addDays(date, 1),
 		);
-		if (!planRead.ok) return { ok: false, outcome: "plan_unavailable" };
+		if (!planRead.ok) {
+			return {
+				ok: false,
+				outcome:
+					planRead.reason === "provider_error"
+						? "plan_provider_error"
+						: "plan_unavailable",
+			};
+		}
 		const workout = planRead.plan.workouts.find(
 			(w) => w.date === date && proactiveWorkoutKey(w) === workoutKey,
 		);
@@ -460,7 +476,12 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		} else {
 			prepared = await prepareMissedWorkout(trigger, nowDate, timezone);
 		}
-		if (!prepared.ok) return skip(prepared.outcome);
+		if (!prepared.ok) {
+			if (prepared.outcome === "plan_provider_error") {
+				return retryOrFail("plan_provider_error");
+			}
+			return skip(prepared.outcome);
+		}
 
 		const systemPrompt = deps.buildSystemPrompt(trigger.userId, {
 			kind: prepared.kind,
@@ -510,7 +531,12 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		}
 		if (prepared.beforeStore) {
 			const recheck = await prepared.beforeStore();
-			if (!recheck.ok) return skip(recheck.outcome);
+			if (!recheck.ok) {
+				if (recheck.outcome === "plan_provider_error") {
+					return retryOrFail("plan_provider_error");
+				}
+				return skip(recheck.outcome);
+			}
 		}
 
 		const toolCalls = result.toolCalls.filter(

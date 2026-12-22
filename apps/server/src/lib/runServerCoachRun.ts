@@ -20,6 +20,8 @@ export type ServerCoachRunResult =
 				| "aborted"
 				| "daily_cap";
 			error: string;
+			/** Set when reason is missing_api_key. */
+			apiKeyEnvName?: string;
 	  };
 
 export interface ServerCoachRunOptions {
@@ -79,6 +81,7 @@ export async function runServerCoachRun(
 			ok: false,
 			reason: "missing_api_key",
 			error: `${providerConfig.apiKeyEnvName} is not configured`,
+			apiKeyEnvName: providerConfig.apiKeyEnvName,
 		};
 	}
 	if (options.beforeProvider && !options.beforeProvider()) {

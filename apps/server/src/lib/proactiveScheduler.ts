@@ -180,25 +180,41 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 	}
 
 	async function runTick(nowDate = now()): Promise<void> {
-		const candidates = deps.settingsRepo.listCandidates();
-		for (const candidate of candidates) {
+		for (const candidate of deps.settingsRepo.listCandidates()) {
 			try {
 				const timezone =
 					candidate.timezone ?? candidate.scheduleTimezone ?? "UTC";
 				const wall = wallClockMinute(nowDate, timezone);
 				const today = wall.slice(0, 10);
 				const localTime = wall.slice(11, 16);
-				const yesterday = addDays(today, -1);
-
 				if (localTime >= "07:00") {
 					await runReadiness(candidate, nowDate, today);
-				}
-				if (localTime >= "09:00") {
-					await runMissedWorkoutCheck(candidate, nowDate, today, yesterday);
 				}
 			} catch (error) {
 				console.error(
 					`[proactive] Scheduler candidate ${candidate.userId} failed:`,
+					error,
+				);
+			}
+		}
+		for (const candidate of deps.settingsRepo.listMissedCandidates()) {
+			try {
+				const timezone =
+					candidate.timezone ?? candidate.scheduleTimezone ?? "UTC";
+				const wall = wallClockMinute(nowDate, timezone);
+				const today = wall.slice(0, 10);
+				const localTime = wall.slice(11, 16);
+				if (localTime >= "09:00") {
+					await runMissedWorkoutCheck(
+						candidate,
+						nowDate,
+						today,
+						addDays(today, -1),
+					);
+				}
+			} catch (error) {
+				console.error(
+					`[proactive] Scheduler missed candidate ${candidate.userId} failed:`,
 					error,
 				);
 			}

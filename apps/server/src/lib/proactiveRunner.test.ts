@@ -440,6 +440,25 @@ describe("proactiveRunner", () => {
 		expect(noHealth.runCalls).toHaveLength(0);
 	});
 
+	it("retries a transient plan provider error without calling the model", async () => {
+		const h = harness({
+			plan: {
+				ok: false,
+				reason: "provider_error",
+				error: "plan provider unavailable",
+			},
+		});
+		const trigger = h.claim("ride_debrief", "ride_debrief:strava:1", {
+			rideKey: "strava:1",
+		});
+		await h.runner.runTrigger(trigger);
+		const retried = h.triggerRepo.getById(trigger.id);
+		expect(retried?.status).toBe("pending");
+		expect(retried?.outcome).toBe("plan_provider_error");
+		expect(retried?.nextAttemptAt).toBe("2026-12-16T10:15:00.000Z");
+		expect(h.runCalls).toHaveLength(0);
+	});
+
 	it("re-checks settings after the model call and skips storing a check-in", async () => {
 		const h = harness({
 			coachResult: async () => {

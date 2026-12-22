@@ -77,6 +77,8 @@ export interface CoachCheckinsResponse {
 	checkins: CoachCheckin[];
 	unreadCount: number;
 	timezone: string;
+	/** Cursor for the next older page; null when no more check-ins exist. */
+	nextCursor: string | null;
 }
 
 export const DEFAULT_PROACTIVE_KINDS: ProactiveKinds = {

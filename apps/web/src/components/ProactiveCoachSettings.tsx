@@ -84,6 +84,7 @@ export function ProactiveCoachSettings() {
 
 	const savePatch = async (patch: UpdateProactiveSettingsBody) => {
 		if (!settings) return;
+		const previous = settings;
 		setSaving(true);
 		showNotification(null);
 		try {
@@ -91,6 +92,8 @@ export function ProactiveCoachSettings() {
 			setSettings(updated);
 			refresh();
 		} catch (err) {
+			setSettings(data?.proactive ?? previous);
+			refresh();
 			showNotification({
 				type: "error",
 				message: err instanceof Error ? err.message : "Failed to save setting",

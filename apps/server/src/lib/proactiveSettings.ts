@@ -296,8 +296,12 @@ export function createProactiveSettingsRepo(database: Database) {
 				maxPushesPerDay: patch.maxPushesPerDay ?? current.maxPushesPerDay,
 			};
 			const enablingProactive = next.enabled && !current.enabled;
+			const enablingMissed =
+				next.enabled &&
+				next.kinds.missedWorkout &&
+				!current.kinds.missedWorkout;
 			let watermark = row?.proactive_missed_check_date ?? null;
-			if (enablingProactive) {
+			if (enablingProactive || enablingMissed) {
 				const tz = getTimezoneStmt.get(userId, userId)?.tz?.trim() || "UTC";
 				const today = wallClockMinute(now, tz).slice(0, 10);
 				watermark = addDays(today, -1);

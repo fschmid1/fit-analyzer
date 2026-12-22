@@ -54,6 +54,7 @@ describe("runServerCoachRun", () => {
 			ok: false,
 			reason: "missing_api_key",
 			error: "OPENROUTER_KEY is not configured",
+			apiKeyEnvName: "OPENROUTER_KEY",
 		});
 		expect(beforeCalls).toBe(0);
 		expect(loopCalls).toBe(0);
