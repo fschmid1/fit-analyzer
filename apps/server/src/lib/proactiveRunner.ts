@@ -1,5 +1,4 @@
 import type {
-	CheckinKind,
 	CheckinSubject,
 	PlanWorkout,
 	ToolDefinition,
@@ -41,8 +40,10 @@ import {
 	rideWallClock,
 } from "./proactiveMatching.js";
 import { findPlannedWorkoutForRide } from "./plannedWorkoutMatch.js";
-import type { ProactivePlanRead } from "./proactivePlanContext.js";
-import { readProactivePlan } from "./proactivePlanContext.js";
+import {
+	type ProactivePlanRead,
+	readProactivePlan,
+} from "./proactivePlanContext.js";
 import { flushPendingPushes } from "./proactivePush.js";
 import {
 	proactiveSettingsRepo,
@@ -94,7 +95,7 @@ export interface ProactiveRunnerDeps {
 	buildSystemPrompt: (
 		userId: string,
 		context: {
-			kind: CheckinKind;
+			kind: CoachTrigger["kind"];
 			planWorkouts: readonly PlanWorkout[];
 			timezone: string | null;
 			now: Date;
@@ -107,7 +108,6 @@ export interface ProactiveRunnerDeps {
 
 interface PreparedProactiveRun {
 	ok: true;
-	kind: CheckinKind;
 	subject: CheckinSubject;
 	focus: string | null;
 	planWorkouts: readonly PlanWorkout[];
@@ -125,6 +125,21 @@ interface SkippedPreparation {
 function formatDurationSeconds(seconds: number): string {
 	const minutes = Math.round(seconds / 60);
 	return `${minutes} min`;
+}
+
+function payloadString(
+	payload: Record<string, unknown>,
+	key: string,
+): string | null {
+	return typeof payload[key] === "string" ? payload[key] : null;
+}
+
+function planFailureOutcome(
+	planRead: Extract<ProactivePlanRead, { ok: false }>,
+	fallback?: string,
+): string {
+	if (planRead.reason === "provider_error") return "plan_provider_error";
+	return fallback ?? planRead.reason;
 }
 
 function formatRecordedNote(
@@ -167,10 +182,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		nowDate: Date,
 		timezone: string | null,
 	): Promise<PreparedProactiveRun | SkippedPreparation> {
-		const rideKey =
-			typeof trigger.payload.rideKey === "string"
-				? trigger.payload.rideKey
-				: null;
+		const rideKey = payloadString(trigger.payload, "rideKey");
 		if (!rideKey) return { ok: false, outcome: "invalid_payload" };
 		const activity = await deps.loadActivityByRideKey(trigger.userId, rideKey);
 		if (!activity) return { ok: false, outcome: "activity_not_found" };
@@ -187,13 +199,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			addDays(rideDate, 1),
 		);
 		if (!planRead.ok) {
-			return {
-				ok: false,
-				outcome:
-					planRead.reason === "provider_error"
-						? "plan_provider_error"
-						: planRead.reason,
-			};
+			return { ok: false, outcome: planFailureOutcome(planRead) };
 		}
 		const planned = findPlannedWorkoutForRide(
 			planRead.plan.workouts,
@@ -202,7 +208,6 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		if (!planned) return { ok: false, outcome: "unplanned_ride" };
 		return {
 			ok: true,
-			kind: "ride_debrief",
 			subject: { type: "ride", rideKey },
 			focus: planned.focus,
 			planWorkouts: planRead.plan.workouts,
@@ -228,8 +233,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		nowDate: Date,
 		timezone: string | null,
 	): Promise<PreparedProactiveRun | SkippedPreparation> {
-		const date =
-			typeof trigger.payload.date === "string" ? trigger.payload.date : null;
+		const date = payloadString(trigger.payload, "date");
 		if (!date) return { ok: false, outcome: "invalid_payload" };
 		const tz = timezone ?? "UTC";
 		const today = localDateInTimezone(nowDate, tz);
@@ -238,10 +242,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		if (!planRead.ok) {
 			return {
 				ok: false,
-				outcome:
-					planRead.reason === "provider_error"
-						? "plan_provider_error"
-						: "plan_unavailable",
+				outcome: planFailureOutcome(planRead, "plan_unavailable"),
 			};
 		}
 		const todayWorkouts = planRead.plan.workouts.filter(
@@ -265,7 +266,6 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		}
 		return {
 			ok: true,
-			kind: "readiness",
 			subject: { type: "date", date: today },
 			focus: todayWorkouts[0]?.focus ?? null,
 			planWorkouts: planRead.plan.workouts,
@@ -293,12 +293,8 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		  }
 		| { ok: false; outcome: string }
 	> {
-		const date =
-			typeof trigger.payload.date === "string" ? trigger.payload.date : null;
-		const workoutKey =
-			typeof trigger.payload.workoutKey === "string"
-				? trigger.payload.workoutKey
-				: null;
+		const date = payloadString(trigger.payload, "date");
+		const workoutKey = payloadString(trigger.payload, "workoutKey");
 		if (!date || !workoutKey) return { ok: false, outcome: "invalid_payload" };
 		const tz = timezone ?? "UTC";
 		const today = localDateInTimezone(nowDate, tz);
@@ -313,10 +309,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		if (!planRead.ok) {
 			return {
 				ok: false,
-				outcome:
-					planRead.reason === "provider_error"
-						? "plan_provider_error"
-						: "plan_unavailable",
+				outcome: planFailureOutcome(planRead, "plan_unavailable"),
 			};
 		}
 		const workout = planRead.plan.workouts.find(
@@ -361,7 +354,6 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		const today = localDateInTimezone(nowDate, tz);
 		return {
 			ok: true,
-			kind: "missed_workout",
 			subject: { type: "date", date: verified.date },
 			focus: verified.workout.focus,
 			planWorkouts: verified.planWorkouts,
@@ -408,11 +400,17 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			}
 		};
 
+		const blockedOutcome = (
+			settings: ReturnType<ProactiveSettingsRepo["get"]>,
+		) =>
+			!settings.enabled
+				? "disabled"
+				: !isKindEnabled(settings, trigger.kind)
+					? "kind_disabled"
+					: null;
 		const settings = deps.settingsRepo.get(trigger.userId);
-		if (!settings.enabled) return skip("disabled");
-		if (!isKindEnabled(settings, trigger.kind)) {
-			return skip("kind_disabled");
-		}
+		const initialBlock = blockedOutcome(settings);
+		if (initialBlock) return skip(initialBlock);
 		const timezone = deps.getTimezone(trigger.userId);
 
 		let prepared: PreparedProactiveRun | SkippedPreparation;
@@ -431,7 +429,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		}
 
 		const systemPrompt = deps.buildSystemPrompt(trigger.userId, {
-			kind: prepared.kind,
+			kind: trigger.kind,
 			planWorkouts: prepared.planWorkouts,
 			timezone,
 			now: nowDate,
@@ -472,10 +470,8 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		// Re-check settings after the model call: disabling proactive/kind
 		// mid-flight skips storing the check-in.
 		const latestSettings = deps.settingsRepo.get(trigger.userId);
-		if (!latestSettings.enabled) return skip("disabled");
-		if (!isKindEnabled(latestSettings, trigger.kind)) {
-			return skip("kind_disabled");
-		}
+		const latestBlock = blockedOutcome(latestSettings);
+		if (latestBlock) return skip(latestBlock);
 		if (prepared.beforeStore) {
 			const recheck = await prepared.beforeStore();
 			if (!recheck.ok) {
@@ -490,7 +486,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			(tc) => tc.status === "done" && !isSilentToolName(tc.name),
 		);
 		const presentation = deriveCheckinPresentation({
-			kind: prepared.kind,
+			kind: trigger.kind,
 			subject: prepared.subject,
 			focus: prepared.focus,
 		});
@@ -505,7 +501,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 				id: checkinId,
 				triggerId: trigger.id,
 				userId: trigger.userId,
-				kind: prepared.kind,
+				kind: trigger.kind,
 				title: presentation.title,
 				body: text,
 				toolCalls,
@@ -525,7 +521,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			);
 		}
 		console.log(
-			`[proactive] Stored ${prepared.kind} check-in ${checkinId} for ${trigger.userId}`,
+			`[proactive] Stored ${trigger.kind} check-in ${checkinId} for ${trigger.userId}`,
 		);
 	}
 

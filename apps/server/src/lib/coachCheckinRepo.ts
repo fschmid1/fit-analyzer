@@ -209,24 +209,45 @@ export function createCoachCheckinRepo(database: Database) {
 		return row ? rowToRecord(row) : null;
 	};
 
+	const updateIds = (
+		ids: readonly string[],
+		run: (id: string) => number,
+	): number =>
+		database.transaction(() =>
+			ids.reduce((changes, id) => changes + run(id), 0),
+		)();
+
 	return {
 		insert(input: InsertCheckinInput): CoachCheckinRecord {
-			const id = input.id ?? crypto.randomUUID();
-			const createdAt = input.createdAt ?? new Date().toISOString();
+			const record: CoachCheckinRecord = {
+				id: input.id ?? crypto.randomUUID(),
+				userId: input.userId,
+				triggerId: input.triggerId,
+				kind: input.kind,
+				title: input.title,
+				body: input.body,
+				toolCalls: input.toolCalls ?? [],
+				subject: input.subject,
+				status: input.status ?? "unread",
+				pushStatus: input.pushStatus ?? "none",
+				pushedAt: null,
+				pushError: null,
+				createdAt: input.createdAt ?? new Date().toISOString(),
+			};
 			insertStmt.run(
-				id,
-				input.userId,
-				input.triggerId,
-				input.kind,
-				input.title,
-				input.body,
-				JSON.stringify(input.toolCalls ?? []),
-				JSON.stringify(input.subject),
-				input.status ?? "unread",
-				input.pushStatus ?? "none",
-				createdAt,
+				record.id,
+				record.userId,
+				record.triggerId,
+				record.kind,
+				record.title,
+				record.body,
+				JSON.stringify(record.toolCalls),
+				JSON.stringify(record.subject),
+				record.status,
+				record.pushStatus,
+				record.createdAt,
 			);
-			return rowToRecord(getByIdStmt.get(id, input.userId) as CheckinRow);
+			return record;
 		},
 
 		getById,
@@ -320,13 +341,10 @@ export function createCoachCheckinRepo(database: Database) {
 			ids: readonly string[],
 			pushedAt: string,
 		): number {
-			return database.transaction(() => {
-				let changes = 0;
-				for (const id of ids) {
-					changes += markPushSentStmt.run(pushedAt, id, userId).changes;
-				}
-				return changes;
-			})();
+			return updateIds(
+				ids,
+				(id) => markPushSentStmt.run(pushedAt, id, userId).changes,
+			);
 		},
 
 		markPushSkipped(
@@ -334,13 +352,10 @@ export function createCoachCheckinRepo(database: Database) {
 			ids: readonly string[],
 			reason: string,
 		): number {
-			return database.transaction(() => {
-				let changes = 0;
-				for (const id of ids) {
-					changes += markPushSkippedStmt.run(reason, id, userId).changes;
-				}
-				return changes;
-			})();
+			return updateIds(
+				ids,
+				(id) => markPushSkippedStmt.run(reason, id, userId).changes,
+			);
 		},
 
 		markPushError(
@@ -348,13 +363,10 @@ export function createCoachCheckinRepo(database: Database) {
 			ids: readonly string[],
 			error: string,
 		): number {
-			return database.transaction(() => {
-				let changes = 0;
-				for (const id of ids) {
-					changes += markPushErrorStmt.run(error, id, userId).changes;
-				}
-				return changes;
-			})();
+			return updateIds(
+				ids,
+				(id) => markPushErrorStmt.run(error, id, userId).changes,
+			);
 		},
 
 		/** Startup recovery: leftover sending rows become error (at-most-once). */

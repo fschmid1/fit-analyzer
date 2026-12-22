@@ -33,27 +33,30 @@ const SETTINGS_COLUMNS = `
   training_timezone
 `;
 
+const KIND_KEYS = ["rideDebrief", "readiness", "missedWorkout"] as const;
+
+const boolOr = (value: unknown, fallback: boolean): boolean =>
+	typeof value === "boolean" ? value : fallback;
+
+const isMaxPushes = (value: unknown): value is number =>
+	typeof value === "number" &&
+	Number.isInteger(value) &&
+	value >= 0 &&
+	value <= 5;
+
 function parseKinds(raw: string | null): ProactiveKinds {
-	if (!raw) return { ...DEFAULT_PROACTIVE_KINDS };
+	let parsed: Record<string, unknown> = {};
 	try {
-		const parsed = JSON.parse(raw) as Partial<ProactiveKinds>;
-		return {
-			rideDebrief:
-				typeof parsed.rideDebrief === "boolean"
-					? parsed.rideDebrief
-					: DEFAULT_PROACTIVE_KINDS.rideDebrief,
-			readiness:
-				typeof parsed.readiness === "boolean"
-					? parsed.readiness
-					: DEFAULT_PROACTIVE_KINDS.readiness,
-			missedWorkout:
-				typeof parsed.missedWorkout === "boolean"
-					? parsed.missedWorkout
-					: DEFAULT_PROACTIVE_KINDS.missedWorkout,
-		};
+		const value = raw ? JSON.parse(raw) : null;
+		if (value && typeof value === "object") parsed = value;
 	} catch {
-		return { ...DEFAULT_PROACTIVE_KINDS };
+		/* fall back to defaults */
 	}
+	const kinds = { ...DEFAULT_PROACTIVE_KINDS };
+	for (const key of KIND_KEYS) {
+		kinds[key] = boolOr(parsed[key], kinds[key]);
+	}
+	return kinds;
 }
 
 function rowToSettings(row: SettingsRow | null): ProactiveSettings {
@@ -72,12 +75,9 @@ function rowToSettings(row: SettingsRow | null): ProactiveSettings {
 		quietEnd: isQuietTime(row.proactive_quiet_end)
 			? row.proactive_quiet_end
 			: DEFAULT_PROACTIVE_SETTINGS.quietEnd,
-		maxPushesPerDay:
-			typeof row.proactive_max_pushes_per_day === "number" &&
-			row.proactive_max_pushes_per_day >= 0 &&
-			row.proactive_max_pushes_per_day <= 5
-				? row.proactive_max_pushes_per_day
-				: DEFAULT_PROACTIVE_SETTINGS.maxPushesPerDay,
+		maxPushesPerDay: isMaxPushes(row.proactive_max_pushes_per_day)
+			? row.proactive_max_pushes_per_day
+			: DEFAULT_PROACTIVE_SETTINGS.maxPushesPerDay,
 	};
 }
 
@@ -92,34 +92,27 @@ export type ProactiveSettingsValidation =
 export function validateProactiveSettingsPatch(
 	input: unknown,
 ): ProactiveSettingsValidation {
-	if (input == null || typeof input !== "object" || Array.isArray(input)) {
+	if (!isRecord(input)) {
 		return { ok: false, error: "proactive must be an object" };
 	}
-	const raw = input as Record<string, unknown>;
+	const raw = input;
 	const patch: UpdateProactiveSettingsBody = {};
-	if (raw.enabled !== undefined) {
-		if (typeof raw.enabled !== "boolean") {
-			return { ok: false, error: "proactive.enabled must be a boolean" };
+
+	for (const key of ["enabled", "push"] as const) {
+		if (raw[key] === undefined) continue;
+		if (typeof raw[key] !== "boolean") {
+			return { ok: false, error: `proactive.${key} must be a boolean` };
 		}
-		patch.enabled = raw.enabled;
+		patch[key] = raw[key];
 	}
-	if (raw.push !== undefined) {
-		if (typeof raw.push !== "boolean") {
-			return { ok: false, error: "proactive.push must be a boolean" };
-		}
-		patch.push = raw.push;
-	}
+
 	if (raw.kinds !== undefined) {
-		if (
-			raw.kinds == null ||
-			typeof raw.kinds !== "object" ||
-			Array.isArray(raw.kinds)
-		) {
+		if (!isRecord(raw.kinds)) {
 			return { ok: false, error: "proactive.kinds must be an object" };
 		}
-		const kindsRaw = raw.kinds as Record<string, unknown>;
+		const kindsRaw = raw.kinds;
 		const kinds: Partial<ProactiveKinds> = {};
-		for (const key of ["rideDebrief", "readiness", "missedWorkout"] as const) {
+		for (const key of KIND_KEYS) {
 			if (kindsRaw[key] === undefined) continue;
 			if (typeof kindsRaw[key] !== "boolean") {
 				return {
@@ -127,56 +120,41 @@ export function validateProactiveSettingsPatch(
 					error: `proactive.kinds.${key} must be a boolean`,
 				};
 			}
-			kinds[key] = kindsRaw[key] as boolean;
+			kinds[key] = kindsRaw[key];
 		}
 		for (const key of Object.keys(kindsRaw)) {
-			if (
-				key !== "rideDebrief" &&
-				key !== "readiness" &&
-				key !== "missedWorkout"
-			) {
-				return {
-					ok: false,
-					error: `Unknown proactive kind: ${key}`,
-				};
+			if (!(KIND_KEYS as readonly string[]).includes(key)) {
+				return { ok: false, error: `Unknown proactive kind: ${key}` };
 			}
 		}
 		patch.kinds = kinds;
 	}
-	if (raw.quietStart !== undefined) {
-		if (!isQuietTime(raw.quietStart)) {
+
+	for (const key of ["quietStart", "quietEnd"] as const) {
+		if (raw[key] === undefined) continue;
+		if (!isQuietTime(raw[key])) {
 			return {
 				ok: false,
-				error: "proactive.quietStart must be HH:MM (00:00–23:59)",
+				error: `proactive.${key} must be HH:MM (00:00–23:59)`,
 			};
 		}
-		patch.quietStart = raw.quietStart;
+		patch[key] = raw[key];
 	}
-	if (raw.quietEnd !== undefined) {
-		if (!isQuietTime(raw.quietEnd)) {
-			return {
-				ok: false,
-				error: "proactive.quietEnd must be HH:MM (00:00–23:59)",
-			};
-		}
-		patch.quietEnd = raw.quietEnd;
-	}
+
 	if (raw.maxPushesPerDay !== undefined) {
-		const value = raw.maxPushesPerDay;
-		if (
-			typeof value !== "number" ||
-			!Number.isInteger(value) ||
-			value < 0 ||
-			value > 5
-		) {
+		if (!isMaxPushes(raw.maxPushesPerDay)) {
 			return {
 				ok: false,
 				error: "proactive.maxPushesPerDay must be an integer 0–5",
 			};
 		}
-		patch.maxPushesPerDay = value;
+		patch.maxPushesPerDay = raw.maxPushesPerDay;
 	}
 	return { ok: true, patch };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return value != null && typeof value === "object" && !Array.isArray(value);
 }
 
 export interface ProactiveCandidate {
@@ -207,10 +185,6 @@ export function createProactiveSettingsRepo(database: Database) {
 	const getStmt = database.prepare<SettingsRow, [string]>(
 		`SELECT ${SETTINGS_COLUMNS} FROM user_settings WHERE user_id = ?`,
 	);
-	const getWatermarkStmt = database.prepare<
-		{ proactive_missed_check_date: string | null },
-		[string]
-	>("SELECT proactive_missed_check_date FROM user_settings WHERE user_id = ?");
 	const upsertStmt = database.prepare(
 		`INSERT INTO user_settings
 		   (user_id, proactive_enabled, proactive_kinds, proactive_push,
@@ -321,7 +295,7 @@ export function createProactiveSettingsRepo(database: Database) {
 		},
 
 		getMissedCheckDate(userId: string): string | null {
-			return getWatermarkStmt.get(userId)?.proactive_missed_check_date ?? null;
+			return getStmt.get(userId)?.proactive_missed_check_date ?? null;
 		},
 
 		setMissedCheckDate(userId: string, date: string): void {

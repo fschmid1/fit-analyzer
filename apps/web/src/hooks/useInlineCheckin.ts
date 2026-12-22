@@ -12,31 +12,33 @@ export function useInlineCheckin(
 	options: { refreshKey?: string | number | null; pollMs?: number } = {},
 ): CoachCheckin | null {
 	const { refreshKey = null, pollMs = 15_000 } = options;
+	const queryKey = query ? JSON.stringify(query) : "";
 	const [state, setState] = useState<{
 		queryKey: string;
 		checkin: CoachCheckin | null;
 	}>({ queryKey: "", checkin: null });
-	const queryKey = query ? JSON.stringify(query) : "";
+
+	// refreshKey is part of the key so a status change re-fetches.
 	const loadKey = `${queryKey}\u0000${refreshKey ?? ""}`;
 
 	useEffect(() => {
-		const encodedQuery = loadKey.split("\u0000")[0];
-		if (!encodedQuery) {
+		const activeKey = loadKey.slice(0, loadKey.indexOf("\u0000"));
+		if (!activeKey) {
 			setState({ queryKey: "", checkin: null });
 			return;
 		}
-		const activeQuery = JSON.parse(encodedQuery) as CheckinQuery;
+		const activeQuery = JSON.parse(activeKey) as CheckinQuery;
 		let cancelled = false;
 		const load = async () => {
 			try {
 				const data = await fetchCheckins({ ...activeQuery, limit: 1 });
 				if (cancelled) return;
 				setState({
-					queryKey: encodedQuery,
+					queryKey: activeKey,
 					checkin: data.checkins.find((c) => c.status !== "dismissed") ?? null,
 				});
 			} catch {
-				if (!cancelled) setState({ queryKey: encodedQuery, checkin: null });
+				if (!cancelled) setState({ queryKey: activeKey, checkin: null });
 			}
 		};
 		void load();

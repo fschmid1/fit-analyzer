@@ -72,13 +72,18 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 		if (!candidate.kinds.readiness) return;
 		if (!candidate.hasPlanTarget || !candidate.timezone) return;
 		const timezone = candidate.timezone;
-		const key = `readiness:${today}`;
-		const existing = deps.triggerRepo.getByDedupeKey(candidate.userId, key);
-		if (existing) {
-			const retryable =
+		const existing = deps.triggerRepo.getByDedupeKey(
+			candidate.userId,
+			`readiness:${today}`,
+		);
+		if (
+			existing &&
+			!(
 				existing.status === "skipped" &&
-				isRetryableReadinessOutcome(existing.outcome);
-			if (!retryable) return;
+				isRetryableReadinessOutcome(existing.outcome)
+			)
+		) {
+			return;
 		}
 
 		let fresh = deps.hasHealth(candidate.userId, today, timezone);
@@ -171,8 +176,7 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 	): Promise<void> {
 		for (const candidate of candidates) {
 			try {
-				const timezone =
-					candidate.timezone ?? candidate.scheduleTimezone ?? "UTC";
+				const timezone = candidate.timezone ?? candidate.scheduleTimezone;
 				const wall = wallClockMinute(nowDate, timezone);
 				const today = wall.slice(0, 10);
 				const localTime = wall.slice(11, 16);

@@ -9,116 +9,97 @@ function formatSleepDuration(minutes: number): string {
 	return `${h}h ${String(m).padStart(2, "0")}m`;
 }
 
+const ELEVATED_WARNING =
+	" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
+const HRV_WARNING =
+	" ⚠ Declining — may indicate accumulated stress or overtraining.";
+
+function formatMetricLine(
+	label: string,
+	metric: HealthContext["rhr"],
+	unit: string,
+	warning?: { status: string; text: string },
+): string | null {
+	if (metric?.current == null) return null;
+	const value = (n: number) => (unit === "%" ? `${n}%` : `${n} ${unit}`);
+	let line = `- ${label}: ${value(metric.current)}`;
+	if (metric.trend7d != null) {
+		line += ` (7-day avg: ${value(metric.trend7d)})`;
+		if (warning && metric.status === warning.status) line += warning.text;
+	}
+	return line;
+}
+
+function formatSleepStages(stages: {
+	awakeMinutes: number;
+	lightMinutes: number;
+	deepMinutes: number;
+	remMinutes: number;
+}): string {
+	return `Awake ${stages.awakeMinutes}m, Light ${stages.lightMinutes}m, Deep ${stages.deepMinutes}m, REM ${stages.remMinutes}m`;
+}
+
 /** Format a HealthContext into the coach prompt block. "" when empty. */
 export function formatHealthContext(
 	ctx: HealthContext,
 	sourceLabel: string,
 ): string {
-	const parts: string[] = [];
-	parts.push(
+	const lines: Array<string | null> = [
 		`*Health data retrieved from ${sourceLabel} — this is live, up-to-date data.*`,
-	);
-
-	if (ctx.rhr?.current != null) {
-		let rhrLine = `- Resting Heart Rate: ${ctx.rhr.current} bpm`;
-		if (ctx.rhr.trend7d != null) {
-			rhrLine += ` (7-day avg: ${ctx.rhr.trend7d} bpm)`;
-			if (ctx.rhr.status === "elevated") {
-				rhrLine +=
-					" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
-			}
-		}
-		parts.push(rhrLine);
-	}
-
-	if (ctx.morningHeartRate?.current != null) {
-		let mhrLine = `- Morning Heart Rate: ${ctx.morningHeartRate.current} bpm`;
-		if (ctx.morningHeartRate.trend7d != null) {
-			mhrLine += ` (7-day avg: ${ctx.morningHeartRate.trend7d} bpm)`;
-			if (ctx.morningHeartRate.status === "elevated") {
-				mhrLine +=
-					" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
-			}
-		}
-		parts.push(mhrLine);
-	}
-
-	if (ctx.hrv?.current != null) {
-		let hrvLine = `- HRV: ${ctx.hrv.current} ms`;
-		if (ctx.hrv.trend7d != null) {
-			hrvLine += ` (7-day avg: ${ctx.hrv.trend7d} ms)`;
-			if (ctx.hrv.status === "lower") {
-				hrvLine +=
-					" ⚠ Declining — may indicate accumulated stress or overtraining.";
-			}
-		}
-		parts.push(hrvLine);
-	}
-
-	if (ctx.respiratoryRate?.current != null) {
-		let rrLine = `- Respiratory Rate: ${ctx.respiratoryRate.current} rpm`;
-		if (ctx.respiratoryRate.trend7d != null) {
-			rrLine += ` (7-day avg: ${ctx.respiratoryRate.trend7d} rpm)`;
-		}
-		parts.push(rrLine);
-	}
-
-	if (ctx.spo2?.current != null) {
-		let spo2Line = `- SpO2: ${ctx.spo2.current}%`;
-		if (ctx.spo2.trend7d != null) {
-			spo2Line += ` (7-day avg: ${ctx.spo2.trend7d}%)`;
-		}
-		parts.push(spo2Line);
-	}
-
-	if (ctx.temperature?.current != null) {
-		parts.push(
-			`- Body Temperature: ${ctx.temperature.current}°C (${ctx.temperature.status})`,
-		);
-	}
+		formatMetricLine("Resting Heart Rate", ctx.rhr, "bpm", {
+			status: "elevated",
+			text: ELEVATED_WARNING,
+		}),
+		formatMetricLine("Morning Heart Rate", ctx.morningHeartRate, "bpm", {
+			status: "elevated",
+			text: ELEVATED_WARNING,
+		}),
+		formatMetricLine("HRV", ctx.hrv, "ms", {
+			status: "lower",
+			text: HRV_WARNING,
+		}),
+		formatMetricLine("Respiratory Rate", ctx.respiratoryRate, "rpm"),
+		formatMetricLine("SpO2", ctx.spo2, "%"),
+		ctx.temperature?.current != null
+			? `- Body Temperature: ${ctx.temperature.current}°C (${ctx.temperature.status})`
+			: null,
+	];
 
 	if (ctx.sleep) {
 		if (ctx.sleep.avgDurationMinutes7d != null) {
-			parts.push(
+			lines.push(
 				`- Average Sleep (7 days): ${formatSleepDuration(ctx.sleep.avgDurationMinutes7d)}`,
 			);
 		}
 		if (ctx.sleep.avgEfficiencyPercent7d != null) {
-			parts.push(
+			lines.push(
 				`- Average Sleep Efficiency (7 days): ${ctx.sleep.avgEfficiencyPercent7d}%`,
 			);
 		}
 		if (ctx.sleep.avgStages7d) {
-			const s = ctx.sleep.avgStages7d;
-			parts.push(
-				`- Avg Sleep Stages (7d): Awake ${s.awakeMinutes}m, Light ${s.lightMinutes}m, Deep ${s.deepMinutes}m, REM ${s.remMinutes}m`,
+			lines.push(
+				`- Avg Sleep Stages (7d): ${formatSleepStages(ctx.sleep.avgStages7d)}`,
 			);
 		}
-		if (ctx.sleep.recentNights.length > 0) {
-			const last = ctx.sleep.recentNights[0];
-			if (last.durationMinutes > 0) {
-				let lastNight = `- Last Night's Sleep (${last.date}): ${formatSleepDuration(last.durationMinutes)}`;
-				if (last.quality) {
-					lastNight += `, Quality: ${last.quality}`;
-				}
-				if (last.stages) {
-					lastNight += `, Stages: Awake ${last.stages.awakeMinutes}m, Light ${last.stages.lightMinutes}m, Deep ${last.stages.deepMinutes}m, REM ${last.stages.remMinutes}m`;
-				}
-				parts.push(lastNight);
+		const last = ctx.sleep.recentNights[0];
+		if (last && last.durationMinutes > 0) {
+			let lastNight = `- Last Night's Sleep (${last.date}): ${formatSleepDuration(last.durationMinutes)}`;
+			if (last.quality) lastNight += `, Quality: ${last.quality}`;
+			if (last.stages) {
+				lastNight += `, Stages: ${formatSleepStages(last.stages)}`;
 			}
+			lines.push(lastNight);
 		}
 	}
 
-	if (parts.length <= 1) return "";
-	return parts.join("\n");
+	const parts = lines.filter((line): line is string => line != null);
+	return parts.length <= 1 ? "" : parts.join("\n");
 }
 
 type HealthSourceName = "health_auto_export" | "openwearables";
 
 interface HealthSourcePolicy {
 	setting: "health_auto_export" | "openwearables" | "auto";
-	/** True when HAE has snapshots inside its live 8-day context window. */
-	haeHasHistory: boolean;
 	/** Sources that can satisfy freshness for the active setting. */
 	freshnessSources: HealthSourceName[];
 }
@@ -134,26 +115,31 @@ function healthSourcePolicy(
 	const raw = row?.health_source;
 	const setting =
 		raw === "health_auto_export" || raw === "auto" ? raw : "openwearables";
-	const haeWindow = healthHistoryDateRange(HEALTH_CONTEXT_DAYS + 1, now);
-	const haeHasHistory =
-		setting !== "openwearables" &&
-		database
-			.prepare(
-				`SELECT 1 AS present FROM health_daily_history
-				  WHERE user_id = ? AND source = 'health_auto_export'
-				    AND date >= ? AND date <= ?
-				  LIMIT 1`,
-			)
-			.get(userId, haeWindow.startDate, haeWindow.endDate) != null;
-	const freshnessSources: HealthSourceName[] =
-		setting === "auto"
-			? ["health_auto_export", "openwearables"]
-			: setting === "health_auto_export"
-				? haeHasHistory
-					? ["health_auto_export"]
-					: ["openwearables"]
-				: ["openwearables"];
-	return { setting, haeHasHistory, freshnessSources };
+	if (setting === "auto") {
+		return {
+			setting,
+			freshnessSources: ["health_auto_export", "openwearables"],
+		};
+	}
+	if (setting === "health_auto_export") {
+		const window = healthHistoryDateRange(HEALTH_CONTEXT_DAYS + 1, now);
+		const haeHasHistory =
+			database
+				.prepare(
+					`SELECT 1 AS present FROM health_daily_history
+					  WHERE user_id = ? AND source = 'health_auto_export'
+					    AND date >= ? AND date <= ?
+					  LIMIT 1`,
+				)
+				.get(userId, window.startDate, window.endDate) != null;
+		return {
+			setting,
+			freshnessSources: haeHasHistory
+				? ["health_auto_export"]
+				: ["openwearables"],
+		};
+	}
+	return { setting, freshnessSources: ["openwearables"] };
 }
 
 /** True when OpenWearables is one of the active freshness sources for this user. */
@@ -181,35 +167,34 @@ export async function resolveActiveHealthContext(
 ): Promise<HealthSourceResolved> {
 	const policy = healthSourcePolicy(userId, db);
 
-	const tryHae = async (): Promise<HealthContext | null> => {
+	const fetchContext = async (
+		source: HealthSourceName,
+	): Promise<HealthContext | null> => {
 		try {
-			const { getHaeHealthContext } = await import("./haeClient.js");
-			return await getHaeHealthContext(userId);
-		} catch (err) {
-			console.warn("[health_data] HAE health context fetch failed:", err);
-			return null;
-		}
-	};
-	const tryOw = async () => {
-		try {
+			if (source === "health_auto_export") {
+				const { getHaeHealthContext } = await import("./haeClient.js");
+				return await getHaeHealthContext(userId);
+			}
 			const { getRawHealthContext } = await import("./owClient.js");
 			return await getRawHealthContext(userId);
 		} catch (err) {
-			console.warn("[health_data] OW health context fetch failed:", err);
+			console.warn(`[health_data] ${source} health context fetch failed:`, err);
 			return null;
 		}
 	};
 
-	const finish = async (
-		context: HealthContext | null,
-		sourceLabel: string,
-		source: "health_auto_export" | "openwearables",
-	): Promise<HealthSourceResolved> => ({
-		context,
-		sourceLabel,
-		formatted: context ? formatHealthContext(context, sourceLabel) : "",
-		newestRelevantDate:
-			context && options.freshDate
+	const resolve = async (
+		source: HealthSourceName,
+	): Promise<HealthSourceResolved | null> => {
+		const context = await fetchContext(source);
+		if (!context) return null;
+		const sourceLabel =
+			source === "health_auto_export" ? "Health Auto Export" : "OpenWearables";
+		return {
+			context,
+			sourceLabel,
+			formatted: formatHealthContext(context, sourceLabel),
+			newestRelevantDate: options.freshDate
 				? newestRelevantHealthDateForSource(
 						userId,
 						source,
@@ -217,48 +202,39 @@ export async function resolveActiveHealthContext(
 						options.freshDate,
 					)
 				: null,
+		};
+	};
+
+	const empty = (): HealthSourceResolved => ({
+		context: null,
+		sourceLabel: "OpenWearables",
+		formatted: "",
+		newestRelevantDate: null,
 	});
 
-	if (policy.setting === "health_auto_export") {
-		const haeCtx = await tryHae();
-		if (haeCtx) {
-			return finish(haeCtx, "Health Auto Export", "health_auto_export");
+	if (policy.setting !== "auto") {
+		if (policy.setting === "health_auto_export") {
+			const hae = await resolve("health_auto_export");
+			if (hae) return hae;
 		}
-		const owCtx = await tryOw();
-		if (owCtx) return finish(owCtx, "OpenWearables", "openwearables");
-		return finish(null, "OpenWearables", "openwearables");
+		return (await resolve("openwearables")) ?? empty();
 	}
-	if (policy.setting === "auto") {
-		const haeCtx = await tryHae();
-		if (haeCtx) {
-			const resolved = await finish(
-				haeCtx,
-				"Health Auto Export",
-				"health_auto_export",
-			);
-			if (
-				!options.freshDate ||
-				resolved.newestRelevantDate === options.freshDate
-			) {
-				return resolved;
-			}
-			const owCtx = await tryOw();
-			if (owCtx) {
-				const owResolved = await finish(
-					owCtx,
-					"OpenWearables",
-					"openwearables",
-				);
-				if (owResolved.newestRelevantDate === options.freshDate) {
-					return owResolved;
-				}
-			}
-			return resolved;
-		}
+
+	const hae = await resolve("health_auto_export");
+	if (
+		hae &&
+		(!options.freshDate || hae.newestRelevantDate === options.freshDate)
+	) {
+		return hae;
 	}
-	const ow = await tryOw();
-	if (ow) return finish(ow, "OpenWearables", "openwearables");
-	return finish(null, "OpenWearables", "openwearables");
+	const ow = await resolve("openwearables");
+	if (
+		ow &&
+		(!options.freshDate || ow.newestRelevantDate === options.freshDate)
+	) {
+		return ow;
+	}
+	return hae ?? ow ?? empty();
 }
 
 interface HealthSnapshotLike {
@@ -312,6 +288,17 @@ export function qualifiesHealthSnapshot(
  * source. Used by readiness to ensure the resolved context itself is fresh,
  * not just some other source's snapshot.
  */
+function snapshotQualifies(
+	source: "health_auto_export" | "openwearables",
+	data: string,
+): boolean {
+	try {
+		return qualifiesHealthSnapshot(source, JSON.parse(data));
+	} catch {
+		return false;
+	}
+}
+
 export function newestRelevantHealthDateForSource(
 	userId: string,
 	source: "health_auto_export" | "openwearables",
@@ -335,16 +322,7 @@ export function newestRelevantHealthDateForSource(
 		date: string;
 		data: string;
 	}>;
-	for (const row of rows) {
-		try {
-			if (qualifiesHealthSnapshot(source, JSON.parse(row.data))) {
-				return row.date;
-			}
-		} catch {
-			/* ignore malformed snapshot */
-		}
-	}
-	return null;
+	return rows.find((row) => snapshotQualifies(source, row.data))?.date ?? null;
 }
 
 /**
@@ -369,18 +347,12 @@ export function hasHealthForLocalDate(
 			  WHERE user_id = ? AND date = ?`,
 		)
 		.all(userId, localDate) as Array<{ source: string; data: string }>;
-	for (const row of rows) {
+	return rows.some((row) => {
 		if (row.source !== "health_auto_export" && row.source !== "openwearables") {
-			continue;
+			return false;
 		}
-		if (!sources.includes(row.source)) continue;
-		try {
-			if (qualifiesHealthSnapshot(row.source, JSON.parse(row.data))) {
-				return true;
-			}
-		} catch {
-			/* ignore malformed snapshot */
-		}
-	}
-	return false;
+		return (
+			sources.includes(row.source) && snapshotQualifies(row.source, row.data)
+		);
+	});
 }

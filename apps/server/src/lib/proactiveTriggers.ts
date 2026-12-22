@@ -101,10 +101,7 @@ export const READINESS_RETRYABLE_OUTCOMES = [
 export function isRetryableReadinessOutcome(
 	outcome: string | null | undefined,
 ): boolean {
-	return (
-		outcome != null &&
-		(READINESS_RETRYABLE_OUTCOMES as readonly string[]).includes(outcome)
-	);
+	return READINESS_RETRYABLE_OUTCOMES.some((value) => value === outcome);
 }
 
 export interface ReadinessEnqueueDeps {

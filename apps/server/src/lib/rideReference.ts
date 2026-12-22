@@ -19,18 +19,9 @@ export function computeRideReference(input: {
 	summary: Pick<ActivitySummary, "date" | "totalTimerTime">;
 }): string {
 	const { source, sourceId, records, summary } = input;
-	switch (source) {
-		case "strava":
-			return `strava:${sourceId}`;
-		case "wahoo":
-			return `wahoo:${sourceId}`;
-		case "intervals-icu":
-			return `intervals-icu:${sourceId}`;
-		case "fit-upload": {
-			const startInstant = records[0]?.timestamp ?? summary.date;
-			return `fit:${startInstant}:${summary.totalTimerTime}`;
-		}
-	}
+	if (source !== "fit-upload") return `${source}:${sourceId}`;
+	const startInstant = records[0]?.timestamp ?? summary.date;
+	return `fit:${startInstant}:${summary.totalTimerTime}`;
 }
 
 export interface RideReferenceColumns {
@@ -49,21 +40,14 @@ export function rideReferenceFromSourceColumns(input: {
 	summary: Pick<ActivitySummary, "date" | "totalTimerTime">;
 }): string {
 	const { columns } = input;
-	const source: RideReferenceSource = columns.stravaActivityId
-		? "strava"
-		: columns.wahooActivityId
-			? "wahoo"
-			: columns.intervalsIcuActivityId
-				? "intervals-icu"
-				: "fit-upload";
-	const sourceId =
-		columns.stravaActivityId ??
-		columns.wahooActivityId ??
-		columns.intervalsIcuActivityId ??
-		"";
+	if (columns.stravaActivityId) return `strava:${columns.stravaActivityId}`;
+	if (columns.wahooActivityId) return `wahoo:${columns.wahooActivityId}`;
+	if (columns.intervalsIcuActivityId) {
+		return `intervals-icu:${columns.intervalsIcuActivityId}`;
+	}
 	return computeRideReference({
-		source,
-		sourceId,
+		source: "fit-upload",
+		sourceId: "",
 		records: input.records,
 		summary: input.summary,
 	});

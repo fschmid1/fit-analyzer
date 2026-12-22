@@ -133,14 +133,9 @@ export function createCoachTriggerRepo(database: Database) {
 		    SET status = 'running', attempts = attempts + 1
 		  WHERE id = ? AND status = 'pending'`,
 	);
-	const markSkippedStmt = database.prepare(
+	const markTerminalStmt = database.prepare(
 		`UPDATE coach_triggers
-		    SET status = 'skipped', outcome = ?, processed_at = ?
-		  WHERE id = ?`,
-	);
-	const markFailedStmt = database.prepare(
-		`UPDATE coach_triggers
-		    SET status = 'failed', outcome = ?, processed_at = ?
+		    SET status = ?, outcome = ?, processed_at = ?
 		  WHERE id = ?`,
 	);
 	const scheduleRetryStmt = database.prepare(
@@ -160,25 +155,19 @@ export function createCoachTriggerRepo(database: Database) {
 		  WHERE status = 'running'`,
 	);
 	const insertCheckinStmt = prepareCheckinInsert(database);
-	const getCapStmt = database.prepare<
-		{
-			proactive_processed_date: string | null;
-			proactive_processed_count: number | null;
-		},
-		[string]
-	>(
-		`SELECT proactive_processed_date, proactive_processed_count
-		   FROM user_settings WHERE user_id = ?`,
-	);
-	const updateCapStmt = database.prepare(
-		`UPDATE user_settings
-		    SET proactive_processed_date = ?, proactive_processed_count = ?
-		  WHERE user_id = ?`,
-	);
-	const insertCapStmt = database.prepare(
+	const consumeCapStmt = database.prepare(
 		`INSERT INTO user_settings
 		   (user_id, proactive_processed_date, proactive_processed_count)
-		 VALUES (?, ?, ?)`,
+		 VALUES (?, ?, 1)
+		 ON CONFLICT(user_id) DO UPDATE SET
+		   proactive_processed_date = excluded.proactive_processed_date,
+		   proactive_processed_count = CASE
+		     WHEN user_settings.proactive_processed_date = excluded.proactive_processed_date
+		       THEN user_settings.proactive_processed_count + 1
+		     ELSE 1
+		   END
+		 WHERE user_settings.proactive_processed_date IS NOT excluded.proactive_processed_date
+		    OR user_settings.proactive_processed_count < ?`,
 	);
 
 	return {
@@ -263,7 +252,7 @@ export function createCoachTriggerRepo(database: Database) {
 			outcome: string,
 			nowIso = new Date().toISOString(),
 		): void {
-			markSkippedStmt.run(outcome, nowIso, id);
+			markTerminalStmt.run("skipped", outcome, nowIso, id);
 		},
 
 		markFailed(
@@ -271,7 +260,7 @@ export function createCoachTriggerRepo(database: Database) {
 			outcome: string,
 			nowIso = new Date().toISOString(),
 		): void {
-			markFailedStmt.run(outcome, nowIso, id);
+			markTerminalStmt.run("failed", outcome, nowIso, id);
 		},
 
 		scheduleRetry(id: string, outcome: string, nextAttemptAt: string): void {
@@ -319,18 +308,8 @@ export function createCoachTriggerRepo(database: Database) {
 		 * when the local date changes. Returns false when the cap is reached.
 		 */
 		consumeDailyCap(userId: string, localDate: string, cap: number): boolean {
-			return database.transaction(() => {
-				const row = getCapStmt.get(userId);
-				const sameDate = row?.proactive_processed_date === localDate;
-				const count = sameDate ? (row?.proactive_processed_count ?? 0) : 0;
-				if (count >= cap) return false;
-				if (row) {
-					updateCapStmt.run(localDate, count + 1, userId);
-				} else {
-					insertCapStmt.run(userId, localDate, count + 1);
-				}
-				return true;
-			})();
+			if (cap <= 0) return false;
+			return consumeCapStmt.run(userId, localDate, cap).changes > 0;
 		},
 
 		/**

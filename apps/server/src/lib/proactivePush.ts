@@ -1,12 +1,12 @@
-import {
-	addDays,
-	isKindEnabled,
-	type CheckinSubject,
-} from "@fit-analyzer/shared";
+import { addDays, isKindEnabled } from "@fit-analyzer/shared";
 import { env } from "../env.js";
 import type { CoachCheckinRepo } from "./coachCheckinRepo.js";
 import { coachCheckinRepo } from "./coachCheckinRepo.js";
-import { localDateInTimezone, localTimeInTimezone } from "./wallClock.js";
+import {
+	localDateInTimezone,
+	localTimeInTimezone,
+	wallClockToInstant,
+} from "./wallClock.js";
 import {
 	deriveCheckinPresentation,
 	isQuietHours,
@@ -22,7 +22,6 @@ import {
 import { getTrainingTimezone } from "./trainingTimezone.js";
 import { getNtfyTopic } from "./notificationSettings.js";
 import { sendNtfy, type NtfyMessage } from "./ntfy.js";
-import { wallClockToInstant } from "./wallClock.js";
 
 export interface ProactivePushDeps {
 	checkinRepo: CoachCheckinRepo;
@@ -42,14 +41,15 @@ function localDayBounds(
 	localDate: string,
 	timezone: string,
 ): { startIso: string; endIso: string } {
-	const nextDate = addDays(localDate, 1);
-	const start =
-		wallClockToInstant(`${localDate}T00:00:00`, timezone) ??
-		new Date(`${localDate}T00:00:00Z`);
-	const end =
-		wallClockToInstant(`${nextDate}T00:00:00`, timezone) ??
-		new Date(`${nextDate}T00:00:00Z`);
-	return { startIso: start.toISOString(), endIso: end.toISOString() };
+	const at = (date: string) =>
+		(
+			wallClockToInstant(`${date}T00:00:00`, timezone) ??
+			new Date(`${date}T00:00:00Z`)
+		).toISOString();
+	return {
+		startIso: at(localDate),
+		endIso: at(addDays(localDate, 1)),
+	};
 }
 
 export type ProactivePush = ReturnType<typeof createProactivePush>;
@@ -130,41 +130,34 @@ export function createProactivePush(deps: ProactivePushDeps) {
 				? (env.APP_BASE_URL ?? "")
 				: (deps.baseUrl ?? "")
 		).trim();
-		const presentation = (
-			kind: (typeof claimed)[number]["kind"],
-			subject: CheckinSubject,
-		) => deriveCheckinPresentation({ kind, subject });
+		const click = (path: string) =>
+			baseUrl ? { clickUrl: joinUrl(baseUrl, path) } : {};
+		const presentation = (item: (typeof claimed)[number]) =>
+			deriveCheckinPresentation({ kind: item.kind, subject: item.subject });
 
 		let message: NtfyMessage;
 		if (claimed.length === 1) {
 			const item = claimed[0];
-			const pres = presentation(item.kind, item.subject);
+			if (!item) return;
 			message = {
 				title: item.title,
 				body:
 					item.kind === "readiness"
 						? READINESS_PUSH_BODY
 						: plainTextExcerpt(item.body),
-				tags: pres.tags,
-				...(baseUrl
-					? {
-							clickUrl: joinUrl(baseUrl, `/inbox?checkin=${item.id}`),
-						}
-					: {}),
+				tags: presentation(item).tags,
+				...click(`/inbox?checkin=${item.id}`),
 			};
 		} else {
-			const tags = Array.from(
-				new Set(
-					claimed.flatMap((item) =>
-						presentation(item.kind, item.subject).tags.split(","),
-					),
-				),
-			).join(",");
 			message = {
 				title: `${claimed.length} coach updates`,
 				body: claimed.map((item) => `- ${item.title}`).join("\n"),
-				tags,
-				...(baseUrl ? { clickUrl: joinUrl(baseUrl, "/inbox") } : {}),
+				tags: Array.from(
+					new Set(
+						claimed.flatMap((item) => presentation(item).tags.split(",")),
+					),
+				).join(","),
+				...click("/inbox"),
 			};
 		}
 

@@ -40,20 +40,18 @@ plan.get("/", async (c) => {
 	try {
 		if (dateParam) {
 			const forward = planEventWindow(new Date());
-			const earliest = addDays(forward.oldest, -30);
-			const latest = forward.newest;
-			const inForwardRange = dateParam >= earliest && dateParam <= latest;
+			const inForwardRange =
+				dateParam >= addDays(forward.oldest, -30) &&
+				dateParam <= forward.newest;
 			const requestedOldest = addDays(dateParam, -7);
-			const todayOldest = forward.oldest;
-			const oldest =
-				inForwardRange && todayOldest < requestedOldest
-					? todayOldest
-					: requestedOldest;
-			const todayNewest = forward.newest;
 			const requestedNewest = addDays(dateParam, 7);
+			const oldest =
+				inForwardRange && forward.oldest < requestedOldest
+					? forward.oldest
+					: requestedOldest;
 			const newest =
-				inForwardRange && todayNewest > requestedNewest
-					? todayNewest
+				inForwardRange && forward.newest > requestedNewest
+					? forward.newest
 					: requestedNewest;
 			return c.json(
 				await readTrainingPlan(userId, {

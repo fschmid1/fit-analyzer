@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { BellRing, HeartPulse, Loader2, Send } from "lucide-react";
 import type {
+	CheckinKind,
 	ProactiveKinds,
 	ProactiveSettings,
 	UpdateProactiveSettingsBody,
 } from "@fit-analyzer/shared";
-import { PROACTIVE_KIND_BLURBS } from "../lib/proactiveCopy";
+import {
+	PROACTIVE_KIND_BLURBS,
+	PROACTIVE_KIND_LABELS,
+} from "../lib/proactiveCopy";
 import {
 	sendProactiveTestNotification,
 	updateProactiveSettings,
@@ -21,6 +25,17 @@ import {
 } from "../pages/settings/settingsShared";
 
 const PUSH_CAP_OPTIONS = [0, 1, 2, 3, 4, 5] as const;
+
+const KIND_TOGGLES: Array<{ key: keyof ProactiveKinds; kind: CheckinKind }> = [
+	{ key: "rideDebrief", kind: "ride_debrief" },
+	{ key: "readiness", kind: "readiness" },
+	{ key: "missedWorkout", kind: "missed_workout" },
+];
+
+const QUIET_FIELDS = [
+	{ key: "quietStart", label: "Quiet start" },
+	{ key: "quietEnd", label: "Quiet end" },
+] as const;
 
 const inputClass =
 	"px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] rounded-xl text-[#f3f4f6] outline-none focus:border-[#6aa6ff]/40";
@@ -121,27 +136,16 @@ export function ProactiveCoachSettings() {
 							<p className="text-xs font-semibold uppercase tracking-wider text-[#8a8f99]">
 								Check-in kinds
 							</p>
-							<SettingsToggle
-								label="Ride debriefs"
-								description={PROACTIVE_KIND_BLURBS.ride_debrief}
-								checked={settings.kinds.rideDebrief}
-								disabled={disabled || !settings.enabled}
-								onChange={(value) => updateKind("rideDebrief", value)}
-							/>
-							<SettingsToggle
-								label="Readiness"
-								description={PROACTIVE_KIND_BLURBS.readiness}
-								checked={settings.kinds.readiness}
-								disabled={disabled || !settings.enabled}
-								onChange={(value) => updateKind("readiness", value)}
-							/>
-							<SettingsToggle
-								label="Missed workouts"
-								description={PROACTIVE_KIND_BLURBS.missed_workout}
-								checked={settings.kinds.missedWorkout}
-								disabled={disabled || !settings.enabled}
-								onChange={(value) => updateKind("missedWorkout", value)}
-							/>
+							{KIND_TOGGLES.map(({ key, kind }) => (
+								<SettingsToggle
+									key={key}
+									label={PROACTIVE_KIND_LABELS[kind]}
+									description={PROACTIVE_KIND_BLURBS[kind]}
+									checked={settings.kinds[key]}
+									disabled={disabled || !settings.enabled}
+									onChange={(value) => updateKind(key, value)}
+								/>
+							))}
 						</div>
 
 						<SettingsToggle
@@ -156,47 +160,27 @@ export function ProactiveCoachSettings() {
 						/>
 
 						<div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-							<label className="flex flex-col gap-1.5">
-								<span className="text-xs font-medium text-[#d5d8de]">
-									Quiet start
-								</span>
-								<input
-									type="time"
-									value={settings.quietStart}
-									disabled={disabled}
-									onChange={(e) =>
-										setSettings({ ...settings, quietStart: e.target.value })
-									}
-									onBlur={() => {
-										if (
-											data &&
-											settings.quietStart !== data.proactive.quietStart
-										) {
-											void savePatch({ quietStart: settings.quietStart });
+							{QUIET_FIELDS.map(({ key, label }) => (
+								<label key={key} className="flex flex-col gap-1.5">
+									<span className="text-xs font-medium text-[#d5d8de]">
+										{label}
+									</span>
+									<input
+										type="time"
+										value={settings[key]}
+										disabled={disabled}
+										onChange={(e) =>
+											setSettings({ ...settings, [key]: e.target.value })
 										}
-									}}
-									className={inputClass}
-								/>
-							</label>
-							<label className="flex flex-col gap-1.5">
-								<span className="text-xs font-medium text-[#d5d8de]">
-									Quiet end
-								</span>
-								<input
-									type="time"
-									value={settings.quietEnd}
-									disabled={disabled}
-									onChange={(e) =>
-										setSettings({ ...settings, quietEnd: e.target.value })
-									}
-									onBlur={() => {
-										if (data && settings.quietEnd !== data.proactive.quietEnd) {
-											void savePatch({ quietEnd: settings.quietEnd });
-										}
-									}}
-									className={inputClass}
-								/>
-							</label>
+										onBlur={() => {
+											if (data && settings[key] !== data.proactive[key]) {
+												void savePatch({ [key]: settings[key] });
+											}
+										}}
+										className={inputClass}
+									/>
+								</label>
+							))}
 							<label className="flex flex-col gap-1.5">
 								<span className="text-xs font-medium text-[#d5d8de]">
 									Max pushes per day

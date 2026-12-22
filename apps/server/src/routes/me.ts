@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type {
+	UpdateProactiveSettingsBody,
 	UpdateWaxedChainReminderSettingsBody,
 	UpdateAthleteProfileBody,
 	UpdateZoneOverridesBody,
@@ -340,9 +341,7 @@ me.patch("/settings", async (c) => {
 		);
 	}
 
-	let proactivePatch:
-		| import("@fit-analyzer/shared").UpdateProactiveSettingsBody
-		| undefined;
+	let proactivePatch: UpdateProactiveSettingsBody | undefined;
 	if (body.proactive !== undefined) {
 		const validation = validateProactiveSettingsPatch(body.proactive);
 		if (!validation.ok) {

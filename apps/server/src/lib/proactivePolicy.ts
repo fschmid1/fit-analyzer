@@ -29,7 +29,7 @@ export function remainingPushCap(
 	maxPushesPerDay: number,
 	pushedToday: number,
 ): number {
-	return Math.max(0, maxPushesPerDay - Math.max(0, pushedToday));
+	return Math.max(0, maxPushesPerDay - pushedToday);
 }
 
 /** True when a pending check-in is too old to push. */

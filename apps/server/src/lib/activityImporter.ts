@@ -122,6 +122,14 @@ const columnBySource: Record<ActivitySource, string | null> = {
 
 // ─── Prepared-statement cache ─────────────────────────────────────────────────
 
+interface ExistingActivityRow {
+	id: string;
+	summary: string;
+	records: string;
+	laps: string;
+	ride_ref: string | null;
+}
+
 interface Statements {
 	/** Per-source duplicate check. Null for sources without a dedup column. */
 	checkExisting: Partial<
@@ -224,40 +232,13 @@ function getStatements(db: Database): Statements {
 			),
 		},
 		fetchExisting: {
-			strava: db.prepare<
-				{
-					id: string;
-					summary: string;
-					records: string;
-					laps: string;
-					ride_ref: string | null;
-				},
-				[string, string]
-			>(
+			strava: db.prepare<ExistingActivityRow, [string, string]>(
 				"SELECT id, summary, records, laps, ride_ref FROM activities WHERE user_id = ? AND strava_activity_id = ?",
 			),
-			wahoo: db.prepare<
-				{
-					id: string;
-					summary: string;
-					records: string;
-					laps: string;
-					ride_ref: string | null;
-				},
-				[string, string]
-			>(
+			wahoo: db.prepare<ExistingActivityRow, [string, string]>(
 				"SELECT id, summary, records, laps, ride_ref FROM activities WHERE user_id = ? AND wahoo_activity_id = ?",
 			),
-			"intervals-icu": db.prepare<
-				{
-					id: string;
-					summary: string;
-					records: string;
-					laps: string;
-					ride_ref: string | null;
-				},
-				[string, string]
-			>(
+			"intervals-icu": db.prepare<ExistingActivityRow, [string, string]>(
 				"SELECT id, summary, records, laps, ride_ref FROM activities WHERE user_id = ? AND intervals_icu_activity_id = ?",
 			),
 		},
@@ -335,13 +316,7 @@ export async function importActivity(
 	const deleteStmt = dedupColumn ? stmts.deleteExisting[source] : undefined;
 
 	const existing = fetchStmt
-		? (fetchStmt.get(userId, sourceActivityId) as {
-				id: string;
-				summary: string;
-				records: string;
-				laps: string;
-				ride_ref: string | null;
-			} | null)
+		? (fetchStmt.get(userId, sourceActivityId) as ExistingActivityRow | null)
 		: null;
 
 	if (source === "intervals-icu" && !existing) {
