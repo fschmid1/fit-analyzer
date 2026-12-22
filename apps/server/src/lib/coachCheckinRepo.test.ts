@@ -128,48 +128,36 @@ describe("coachCheckinRepo", () => {
 	});
 
 	it("counts sent pushes in a UTC window and prunes old dismissed rows", () => {
-		const { repo } = setup();
-		add(repo, {
-			id: "a",
-			pushStatus: "sent",
-			status: "read",
-			createdAt: "2026-12-16T09:00:00.000Z",
-		});
-		const sent = repo.getById("u1", "a");
-		expect(sent).not.toBeNull();
+		const { db, repo } = setup();
+		add(repo, { id: "a", pushStatus: "pending" });
+		repo.claimPendingPush("u1", ["a"]);
 		repo.markPushSent("u1", ["a"], "2026-12-16T09:05:00.000Z");
-		// markPushSent only transitions from sending; insert via direct claim path.
-		const { db } = setup();
-		const repo2 = createCoachCheckinRepo(db);
-		add(repo2, { id: "a", pushStatus: "pending" });
-		repo2.claimPendingPush("u1", ["a"]);
-		repo2.markPushSent("u1", ["a"], "2026-12-16T09:05:00.000Z");
 		expect(
-			repo2.countPushedBetween(
+			repo.countPushedBetween(
 				"u1",
 				"2026-12-16T00:00:00.000Z",
 				"2026-12-17T00:00:00.000Z",
 			),
 		).toBe(1);
 		expect(
-			repo2.countPushedBetween(
+			repo.countPushedBetween(
 				"u1",
 				"2026-12-17T00:00:00.000Z",
 				"2026-12-18T00:00:00.000Z",
 			),
 		).toBe(0);
 
-		add(repo2, {
+		add(repo, {
 			id: "old-dismissed",
 			status: "dismissed",
 			createdAt: "2026-01-01T00:00:00.000Z",
 		});
-		add(repo2, {
+		add(repo, {
 			id: "old-unread",
 			status: "unread",
 			createdAt: "2026-01-01T00:00:00.000Z",
 		});
-		repo2.insert({
+		repo.insert({
 			id: "old-sent",
 			userId: "u1",
 			triggerId: "trigger-x",
@@ -185,10 +173,10 @@ describe("coachCheckinRepo", () => {
 			 (id, user_id, kind, dedupe_key, payload, status, created_at)
 			 VALUES ('t-old', 'u1', 'ride_debrief', 'k', '{}', 'done', '2026-01-01T00:00:00.000Z')`,
 		).run();
-		const pruned = repo2.pruneRetention("2026-02-01T00:00:00.000Z");
+		const pruned = repo.pruneRetention("2026-02-01T00:00:00.000Z");
 		expect(pruned.checkins).toBe(1);
 		expect(pruned.triggers).toBe(1);
-		expect(repo2.getById("u1", "old-dismissed")).toBeNull();
-		expect(repo2.getById("u1", "old-unread")).not.toBeNull();
+		expect(repo.getById("u1", "old-dismissed")).toBeNull();
+		expect(repo.getById("u1", "old-unread")).not.toBeNull();
 	});
 });
