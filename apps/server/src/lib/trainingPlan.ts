@@ -173,22 +173,19 @@ export function formatPlanForPrompt(plan: TrainingPlanResponse): string {
  * Detailed prompt rendering for proactive runs: includes description and
  * structured steps rendered with the shared workout-step formatter.
  */
-export function formatPlanWorkoutForPrompt(
-	workout: PlanWorkout,
-	indent = "",
-): string {
+export function formatPlanWorkoutForPrompt(workout: PlanWorkout): string {
 	const lines = [
-		`${indent}- ${workout.date} ${workout.startTime} (${workout.durationMinutes} min, ${workout.sport}): ${workout.focus}${workout.edited ? " [athlete-edited — leave as is]" : ""}`,
+		`- ${workout.date} ${workout.startTime} (${workout.durationMinutes} min, ${workout.sport}): ${workout.focus}${workout.edited ? " [athlete-edited — leave as is]" : ""}`,
 	];
 	if (workout.description?.trim()) {
-		lines.push(`${indent}  Description: ${workout.description.trim()}`);
+		lines.push(`  Description: ${workout.description.trim()}`);
 	}
 	if (workout.steps.length > 0) {
 		const rendered = renderWorkoutSteps(workout.steps)
 			.split("\n")
-			.map((line) => `${indent}  ${line}`)
+			.map((line) => `  ${line}`)
 			.join("\n");
-		lines.push(`${indent}  Steps:\n${rendered}`);
+		lines.push(`  Steps:\n${rendered}`);
 	}
 	return lines.join("\n");
 }

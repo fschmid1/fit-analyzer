@@ -9,7 +9,7 @@ import {
 } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
-import { wallClockMinute } from "./wallClock.js";
+import { localDateInTimezone } from "./wallClock.js";
 import { resolveTrainingTimezone } from "./trainingTimezone.js";
 import {
 	isGoogleConnectionActive,
@@ -304,7 +304,7 @@ export function createProactiveSettingsRepo(database: Database) {
 			let watermark = row?.proactive_missed_check_date ?? null;
 			if (enablingProactive || enablingMissed) {
 				const tz = resolveTrainingTimezone(database, userId)?.trim() || "UTC";
-				const today = wallClockMinute(now, tz).slice(0, 10);
+				const today = localDateInTimezone(now, tz);
 				watermark = addDays(today, -1);
 			}
 			upsertStmt.run(

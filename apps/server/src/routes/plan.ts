@@ -13,6 +13,7 @@ import {
 import { readTrainingPlan } from "../lib/trainingPlan.js";
 import { getTrainingTimezone } from "../lib/trainingTimezone.js";
 import { addDays } from "@fit-analyzer/shared";
+import { planEventWindow } from "../lib/planSyncCore.js";
 import { localDateInTimezone } from "../lib/wallClock.js";
 
 /**
@@ -43,16 +44,17 @@ plan.get("/", async (c) => {
 				new Date(),
 				getTrainingTimezone(userId),
 			);
-			const earliest = addDays(today, -31);
-			const latest = addDays(today, 120);
+			const forward = planEventWindow(new Date());
+			const earliest = addDays(forward.oldest, -30);
+			const latest = forward.newest;
 			const inForwardRange = dateParam >= earliest && dateParam <= latest;
 			const requestedOldest = addDays(dateParam, -7);
-			const todayOldest = addDays(today, -1);
+			const todayOldest = forward.oldest;
 			const oldest =
 				inForwardRange && todayOldest < requestedOldest
 					? todayOldest
 					: requestedOldest;
-			const todayNewest = addDays(today, 120);
+			const todayNewest = forward.newest;
 			const requestedNewest = addDays(dateParam, 7);
 			const newest =
 				inForwardRange && todayNewest > requestedNewest
