@@ -119,7 +119,10 @@ export async function runServerCoachRun(
 			if (chunk.type === "RUN_ERROR") {
 				const message = (chunk as { error?: { message?: unknown } }).error
 					?.message;
-				runError = typeof message === "string" ? message : "Coach run failed";
+				runError =
+					typeof message === "string" && message.trim()
+						? message
+						: "Coach run failed";
 			}
 		}
 	} catch (error) {
@@ -148,7 +151,7 @@ export async function runServerCoachRun(
 	if (deadline.signal.aborted) {
 		return { ok: false, reason: "aborted", error: "Coach run was aborted" };
 	}
-	if (runError) {
+	if (runError !== null) {
 		return { ok: false, reason: "provider_error", error: runError };
 	}
 	return {

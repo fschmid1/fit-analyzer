@@ -150,6 +150,29 @@ describe("runServerCoachRun", () => {
 			error: "provider rejected",
 		});
 
+		const emptyError = await runServerCoachRun(
+			baseOptions({
+				deps: {
+					resolveCoach: async () => ({
+						model: "test-model",
+						providerConfig: provider,
+					}),
+					createLoop: async function* () {
+						yield {
+							type: "RUN_ERROR",
+							error: { message: "" },
+							timestamp: 0,
+						} as never;
+					},
+				},
+			}),
+		);
+		expect(emptyError).toEqual({
+			ok: false,
+			reason: "provider_error",
+			error: "Coach run failed",
+		});
+
 		const thrown = await runServerCoachRun(
 			baseOptions({
 				deps: {
