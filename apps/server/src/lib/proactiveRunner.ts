@@ -131,12 +131,7 @@ function formatRecordedNote(
 	date: string,
 	timezone: string,
 	activities: ActivityForProactiveMatching[],
-	sessions: Array<{
-		date: string;
-		sport: string;
-		durationSeconds: number;
-		name: string;
-	}>,
+	sessions: readonly ProactiveSessionSummary[],
 ): string {
 	const parts: string[] = [];
 	for (const activity of activities) {

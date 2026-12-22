@@ -363,6 +363,7 @@ export function TrainerView({
 				if (activeThreadId === threadId) {
 					const fallbackId = next.length > 0 ? next[next.length - 1].id : null;
 					setActiveThreadId(fallbackId);
+					setCurrentInitialInput("");
 					navigate(fallbackId ? `/trainer/${fallbackId}` : "/trainer", {
 						replace: true,
 					});
@@ -378,6 +379,7 @@ export function TrainerView({
 			const newThread = await forkThread(threadId);
 			setThreads((prev) => [...prev, newThread]);
 			setActiveThreadId(newThread.id);
+			setCurrentInitialInput("");
 			navigate(`/trainer/${newThread.id}`, { replace: true });
 		},
 		[navigate],

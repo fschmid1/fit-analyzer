@@ -125,7 +125,11 @@ export function createProactivePush(deps: ProactivePushDeps) {
 		const claimed = selected.filter((c) => claimedIds.has(c.id));
 		if (claimed.length === 0) return;
 
-		const baseUrl = (deps.baseUrl ?? env.APP_BASE_URL ?? "").trim();
+		const baseUrl = (
+			deps.baseUrl === undefined
+				? (env.APP_BASE_URL ?? "")
+				: (deps.baseUrl ?? "")
+		).trim();
 		const presentation = (
 			kind: (typeof claimed)[number]["kind"],
 			subject: CheckinSubject,

@@ -62,6 +62,7 @@ export async function fileAnalysisTrainingNotes(
 		].join("\n"),
 		maxToolRounds: 2,
 		timeoutMs: options.timeoutMs,
+		readOnly: true,
 		failureMessage: "Training state filing failed",
 		onMissingApiKey: (apiKeyEnvName) => {
 			console.warn(

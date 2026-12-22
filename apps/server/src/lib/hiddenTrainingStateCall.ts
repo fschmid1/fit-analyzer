@@ -21,6 +21,8 @@ export interface HiddenTrainingStateCallOptions {
 	failureMessage: string;
 	/** Optional deadline override for tests. */
 	timeoutMs?: number;
+	/** Trim profile-write/narrative guidance for read-only filing calls. */
+	readOnly?: boolean;
 	/**
 	 * Called when the global coach model has no API key configured. Return to
 	 * skip the call (the helper returns false), or throw to fail it.
@@ -35,7 +37,7 @@ export async function runHiddenTrainingStateCall(
 	const systemPrompt = [
 		options.instructionPrompt,
 		buildTrainingStateGuidance(options.userId, new Date(), {
-			readOnly: true,
+			readOnly: options.readOnly ?? false,
 		}),
 	].join("\n\n");
 
