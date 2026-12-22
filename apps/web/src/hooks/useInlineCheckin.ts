@@ -12,14 +12,17 @@ export function useInlineCheckin(
 	options: { refreshKey?: string | number | null; pollMs?: number } = {},
 ): CoachCheckin | null {
 	const { refreshKey = null, pollMs = 15_000 } = options;
-	const [checkin, setCheckin] = useState<CoachCheckin | null>(null);
+	const [state, setState] = useState<{
+		queryKey: string;
+		checkin: CoachCheckin | null;
+	}>({ queryKey: "", checkin: null });
 	const queryKey = query ? JSON.stringify(query) : "";
 	const loadKey = `${queryKey}\u0000${refreshKey ?? ""}`;
 
 	useEffect(() => {
 		const encodedQuery = loadKey.split("\u0000")[0];
 		if (!encodedQuery) {
-			setCheckin(null);
+			setState({ queryKey: "", checkin: null });
 			return;
 		}
 		const activeQuery = JSON.parse(encodedQuery) as CheckinQuery;
@@ -28,9 +31,12 @@ export function useInlineCheckin(
 			try {
 				const data = await fetchCheckins({ ...activeQuery, limit: 1 });
 				if (cancelled) return;
-				setCheckin(data.checkins.find((c) => c.status !== "dismissed") ?? null);
+				setState({
+					queryKey: encodedQuery,
+					checkin: data.checkins.find((c) => c.status !== "dismissed") ?? null,
+				});
 			} catch {
-				/* inline strip is best-effort */
+				if (!cancelled) setState({ queryKey: encodedQuery, checkin: null });
 			}
 		};
 		void load();
@@ -48,5 +54,5 @@ export function useInlineCheckin(
 		};
 	}, [loadKey, pollMs]);
 
-	return checkin;
+	return state.queryKey === queryKey ? state.checkin : null;
 }

@@ -83,9 +83,7 @@ export function TrainerView({
 	const [favorites, setFavorites] = useState<string[]>([]);
 	const [coachOnboarded, setCoachOnboarded] = useState<boolean | null>(null);
 	const [autoSend, setAutoSend] = useState(false);
-	const [prefillReady, setPrefillReady] = useState(
-		fromCheckinIdRef.current === null,
-	);
+	const [prefillReady, setPrefillReady] = useState(!fromCheckinIdRef.current);
 	const [compactingThreadId, setCompactingThreadId] = useState<string | null>(
 		null,
 	);
@@ -195,7 +193,10 @@ export function TrainerView({
 	// textarea — no coach run starts until the athlete sends.
 	useEffect(() => {
 		const checkinId = fromCheckinIdRef.current;
-		if (!checkinId) return;
+		if (!checkinId) {
+			setPrefillReady(true);
+			return;
+		}
 		let cancelled = false;
 		fetchCheckin(checkinId)
 			.then((checkin) => {
