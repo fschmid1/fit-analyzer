@@ -203,7 +203,7 @@ export function WaxedChainReminderSettings() {
 									className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 								/>
 								<span className="text-xs text-[#9ca1ab]">
-									Shared with weekly plan refresh.
+									Shared with weekly plan refresh and proactive coach check-ins.
 								</span>
 							</label>
 						</div>

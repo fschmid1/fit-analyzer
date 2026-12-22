@@ -44,7 +44,7 @@ describe("coachCheckinRepo", () => {
 			kind: "readiness",
 			subject: { type: "date", date: "2026-12-16" },
 		});
-		const c = add(repo, {
+		add(repo, {
 			id: "c",
 			createdAt: "2026-12-16T10:00:00.000Z",
 			subject: { type: "ride", rideKey: "strava:1" },

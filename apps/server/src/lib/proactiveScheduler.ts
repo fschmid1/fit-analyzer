@@ -25,7 +25,10 @@ import {
 	type ProactiveSettingsRepo,
 	proactiveSettingsRepo,
 } from "./proactiveSettings.js";
-import { enqueueReadiness } from "./proactiveTriggers.js";
+import {
+	enqueueReadiness,
+	isRetryableReadinessOutcome,
+} from "./proactiveTriggers.js";
 import { wallClockMinute, wallClockToInstant } from "./wallClock.js";
 
 const TICK_INTERVAL_MS = 15 * 60 * 1000;
@@ -74,8 +77,7 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 		if (existing) {
 			const retryable =
 				existing.status === "skipped" &&
-				(existing.outcome === "no_health" ||
-					existing.outcome === "plan_unavailable");
+				isRetryableReadinessOutcome(existing.outcome);
 			if (!retryable) return;
 		}
 

@@ -1,9 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { createTestDb } from "./testDb.js";
-import {
-	createCoachTriggerRepo,
-	type CoachTrigger,
-} from "./coachTriggerRepo.js";
+import { createCoachTriggerRepo } from "./coachTriggerRepo.js";
 import { createCoachTriggerQueue } from "./coachTriggerQueue.js";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));

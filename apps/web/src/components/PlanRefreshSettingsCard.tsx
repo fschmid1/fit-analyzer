@@ -136,7 +136,7 @@ export function PlanRefreshSettingsCard() {
 							topic={data?.waxedChainReminder.ntfyTopic ?? ""}
 							onNotify={setNotification}
 							onSaved={refresh}
-							helperText="Shared with waxed-chain reminders — one topic per user."
+							helperText="Shared with waxed-chain reminders and proactive coach check-ins — one topic per user."
 						/>
 
 						{settings && (

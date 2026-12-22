@@ -93,6 +93,20 @@ export function maybeEnqueueRideDebrief(
 	return true;
 }
 
+export const READINESS_RETRYABLE_OUTCOMES = [
+	"no_health",
+	"plan_unavailable",
+] as const;
+
+export function isRetryableReadinessOutcome(
+	outcome: string | null | undefined,
+): boolean {
+	return (
+		outcome != null &&
+		(READINESS_RETRYABLE_OUTCOMES as readonly string[]).includes(outcome)
+	);
+}
+
 export interface ReadinessEnqueueDeps {
 	triggerRepo?: CoachTriggerRepo;
 	settingsRepo?: ProactiveSettingsRepo;
@@ -131,7 +145,7 @@ export function enqueueReadiness(
 			payload: { date: today },
 			createdAt: now.toISOString(),
 		},
-		["no_health", "plan_unavailable"],
+		[...READINESS_RETRYABLE_OUTCOMES],
 	);
 	return result.inserted || result.rearmed;
 }

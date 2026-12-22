@@ -14,7 +14,6 @@ import { readTrainingPlan } from "../lib/trainingPlan.js";
 import { getTrainingTimezone } from "../lib/trainingTimezone.js";
 import { addDays } from "@fit-analyzer/shared";
 import { planEventWindow } from "../lib/planSyncCore.js";
-import { localDateInTimezone } from "../lib/wallClock.js";
 
 /**
  * Plan routes, independent of any one target (ADR-0005): the plan is read back
@@ -40,10 +39,6 @@ plan.get("/", async (c) => {
 
 	try {
 		if (dateParam) {
-			const today = localDateInTimezone(
-				new Date(),
-				getTrainingTimezone(userId),
-			);
 			const forward = planEventWindow(new Date());
 			const earliest = addDays(forward.oldest, -30);
 			const latest = forward.newest;
