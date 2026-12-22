@@ -130,5 +130,24 @@ describe("hasHealthForLocalDate", () => {
 		expect(newestRelevantHealthDateForSource("u3", "openwearables", db)).toBe(
 			"2026-12-16",
 		);
+		db.prepare(
+			"INSERT INTO health_daily_history (user_id, source, date, data) VALUES (?, ?, ?, ?)",
+		).run(
+			"u3",
+			"openwearables",
+			"2026-12-17",
+			JSON.stringify({ dailyRestingHeartRateBpm: 47 }),
+		);
+		expect(newestRelevantHealthDateForSource("u3", "openwearables", db)).toBe(
+			"2026-12-17",
+		);
+		expect(
+			newestRelevantHealthDateForSource(
+				"u3",
+				"openwearables",
+				db,
+				"2026-12-16",
+			),
+		).toBe("2026-12-16");
 	});
 });

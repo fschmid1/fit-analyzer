@@ -161,7 +161,7 @@ export async function resolveActiveHealthContext(
 		sourceLabel,
 		formatted: context ? formatHealthContext(context, sourceLabel) : "",
 		newestRelevantDate: context
-			? newestRelevantHealthDateForSource(userId, source)
+			? newestRelevantHealthDateForSource(userId, source, db, options.freshDate)
 			: null,
 	});
 
@@ -257,14 +257,19 @@ export function newestRelevantHealthDateForSource(
 	userId: string,
 	source: "health_auto_export" | "openwearables",
 	database: Database = db,
+	maxDate?: string,
 ): string | null {
 	const rows = database
 		.prepare(
 			`SELECT date, data FROM health_daily_history
 			  WHERE user_id = ? AND source = ?
+			    AND (? IS NULL OR date <= ?)
 			  ORDER BY date DESC`,
 		)
-		.all(userId, source) as Array<{ date: string; data: string }>;
+		.all(userId, source, maxDate ?? null, maxDate ?? null) as Array<{
+		date: string;
+		data: string;
+	}>;
 	for (const row of rows) {
 		try {
 			if (qualifiesHealthSnapshot(source, JSON.parse(row.data))) {

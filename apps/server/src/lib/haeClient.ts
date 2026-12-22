@@ -767,7 +767,18 @@ function computeHaeHealthContext(
 	// drifts upward; the average HR during the sleep window is a stable,
 	// morning-grounded RHR that matches what apps like Bevel report.
 	const sleepAvgHrByDate = computeSleepAverageHrByDate(rows);
-	const rhrValues = Array.from(sleepAvgHrByDate, ([date, value]) => ({
+	const rhrByDate = new Map<string, number>();
+	for (const row of rows) {
+		const sleepHr = sleepAvgHrByDate.get(row.date);
+		const value =
+			sleepHr != null && sleepHr > 0
+				? sleepHr
+				: typeof row.rhr === "number" && row.rhr > 0
+					? row.rhr
+					: null;
+		if (value != null) rhrByDate.set(row.date, value);
+	}
+	const rhrValues = Array.from(rhrByDate, ([date, value]) => ({
 		date,
 		value,
 	})).sort((a, b) => b.date.localeCompare(a.date));
