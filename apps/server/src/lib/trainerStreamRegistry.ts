@@ -1,6 +1,7 @@
 import type { StreamChunk } from "@tanstack/ai";
 import type { ToolStreamChunk } from "@fit-analyzer/shared";
 import { db } from "../db.js";
+import { RUN_TIMEOUT_MS } from "./coachRunDeadline.js";
 
 const updateContextTokensStmt = db.prepare(
 	"UPDATE trainer_chats SET context_tokens = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
@@ -26,12 +27,6 @@ type ProducerChunk = StreamChunk | ToolStreamChunk;
 export type ProducerFactory = (
 	abortSignal: AbortSignal,
 ) => AsyncIterable<ProducerChunk>;
-
-/**
- * Upper bound on a single coach run. A run the athlete walked away from has no
- * connection to drop and no one to notice it stalled, so it needs a deadline.
- */
-const RUN_TIMEOUT_MS = 15 * 60 * 1000;
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const registry = new Map<string, RegistryEntry>();

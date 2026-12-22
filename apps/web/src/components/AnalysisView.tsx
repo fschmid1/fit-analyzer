@@ -1,5 +1,6 @@
 import type {
 	AnalysisStatus,
+	CoachCheckin,
 	Interval,
 	ParsedActivity,
 	ChartHighlight,
@@ -14,6 +15,8 @@ import { RouteMap } from "./RouteMap";
 import { StatsBar } from "./StatsBar";
 import { AutoDetectIntervals } from "./AutoDetectIntervals";
 import { SummaryCards } from "./SummaryCards";
+import { InlineCheckinStrip } from "./InlineCheckinStrip";
+import { fetchCheckins } from "../lib/api";
 import { useEffect, useState } from "react";
 import {
 	getChartHighlights,
@@ -67,10 +70,26 @@ export function AnalysisView({
 }: AnalysisViewProps) {
 	const [allHighlights, setAllHighlights] =
 		useState<ChartHighlight[]>(getChartHighlights);
+	const [debrief, setDebrief] = useState<CoachCheckin | null>(null);
 
 	useEffect(() => {
 		return subscribeChartHighlights(setAllHighlights);
 	}, []);
+
+	useEffect(() => {
+		let cancelled = false;
+		setDebrief(null);
+		fetchCheckins({ activityId, kind: "ride_debrief", limit: 1 })
+			.then((data) => {
+				if (!cancelled) setDebrief(data.checkins[0] ?? null);
+			})
+			.catch(() => {
+				/* inline strip is best-effort */
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [activityId]);
 
 	const chartHighlights = allHighlights.filter(
 		(hl) => !hl.activityId || hl.activityId === activityId,
@@ -86,6 +105,12 @@ export function AnalysisView({
 					{activity.records.length.toLocaleString()} data points recorded
 				</p>
 			</div>
+
+			{debrief && (
+				<div className="px-6 mb-4">
+					<InlineCheckinStrip checkin={debrief} />
+				</div>
+			)}
 
 			<RouteMap records={activity.records} selectionRange={selectionRange} />
 

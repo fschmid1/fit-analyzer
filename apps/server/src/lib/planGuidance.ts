@@ -2,9 +2,11 @@ import { getConnectedPlanTargets, primaryPlanTarget } from "./planTargets.js";
 import {
 	SUPPORTED_PLANNED_SPORTS,
 	planTargetLabel,
+	type PlanWorkout,
 } from "@fit-analyzer/shared";
 import {
 	formatPlanForPrompt,
+	formatPlanWorkoutsForPrompt,
 	readPlanContext,
 	readTrainingPlan,
 } from "./trainingPlan.js";
@@ -76,6 +78,24 @@ export async function buildPlanGuidance(userId: string): Promise<string> {
 		"",
 		"Current forward plan (authoritative — read back from the primary target):",
 		planText,
+		"",
+	].join("\n");
+}
+
+/**
+ * Read-only plan guidance for proactive check-ins: built from the plan/workouts
+ * the caller already read, with rendered steps, and no write-tool instructions
+ * or second readTrainingPlan call.
+ */
+export function buildReadOnlyPlanGuidance(input: {
+	workouts: readonly PlanWorkout[];
+	timezone: string | null;
+}): string {
+	return [
+		"",
+		"## Training Plan (read-only)",
+		`The athlete's day is in the ${input.timezone ?? "UTC"} timezone. Proactive check-ins are read-only: never try to change the plan or profile.`,
+		formatPlanWorkoutsForPrompt(input.workouts),
 		"",
 	].join("\n");
 }

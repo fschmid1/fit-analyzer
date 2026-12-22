@@ -7,6 +7,7 @@ import { HealthAutoExportSettings } from "../components/HealthAutoExportSettings
 import { IntervalsIcuConnect } from "../components/IntervalsIcuConnect";
 import { OpenwearablesSettings } from "../components/OpenwearablesSettings";
 import { PlanRefreshSettingsCard } from "../components/PlanRefreshSettingsCard";
+import { ProactiveCoachSettings } from "../components/ProactiveCoachSettings";
 import { ProfileChangelogCard } from "../components/ProfileChangelogCard";
 import { StravaConnect } from "../components/StravaConnect";
 import { WahooConnect } from "../components/WahooConnect";
@@ -50,6 +51,8 @@ function DomainBody({
 			return <CoachInstructionsSettings />;
 		case "planRefresh":
 			return <PlanRefreshSettingsCard />;
+		case "proactive":
+			return <ProactiveCoachSettings />;
 		case "waxed":
 			return <WaxedChainReminderSettings />;
 		case "changelog":

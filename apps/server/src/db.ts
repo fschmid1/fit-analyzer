@@ -2,6 +2,8 @@ import { GENERAL_ACTIVITY_ID } from "@fit-analyzer/shared";
 import { Database } from "bun:sqlite";
 import { env } from "./env.js";
 import { STRAVA_DESCRIPTION_SCHEMA } from "./lib/stravaDescriptionSchema.js";
+import { PROACTIVE_SCHEMA } from "./lib/proactiveSchema.js";
+import { computeRideReference } from "./lib/rideReference.js";
 
 const DB_PATH = env.DB_PATH;
 const DB_PATH_ABS = Bun.fileURLToPath(
@@ -708,6 +710,102 @@ db.exec(`
 `);
 db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_plan_refresh_log_user_week ON plan_refresh_log(user_id, week_key DESC)",
+);
+
+// Proactive coach: durable trigger queue + stored check-ins.
+db.exec(PROACTIVE_SCHEMA);
+
+// Proactive coach settings columns on user_settings.
+addColumn("user_settings", "proactive_enabled INTEGER NOT NULL DEFAULT 0");
+try {
+	db.exec(
+		`ALTER TABLE user_settings ADD COLUMN proactive_kinds TEXT NOT NULL DEFAULT '{"rideDebrief":true,"readiness":true,"missedWorkout":true}'`,
+	);
+} catch {
+	/* column already exists */
+}
+addColumn("user_settings", "proactive_push INTEGER NOT NULL DEFAULT 1");
+addColumn(
+	"user_settings",
+	"proactive_quiet_start TEXT NOT NULL DEFAULT '22:00'",
+);
+addColumn("user_settings", "proactive_quiet_end TEXT NOT NULL DEFAULT '07:00'");
+addColumn(
+	"user_settings",
+	"proactive_max_pushes_per_day INTEGER NOT NULL DEFAULT 2",
+);
+addColumn("user_settings", "proactive_missed_check_date TEXT");
+addColumn("user_settings", "proactive_processed_date TEXT");
+addColumn(
+	"user_settings",
+	"proactive_processed_count INTEGER NOT NULL DEFAULT 0",
+);
+
+// Stable ride reference (ADR-0010 / proactive coach): identity across
+// re-imports and source-id stamping, persisted on the row and preserved on
+// updates. Backfill legacy rows from their source columns or first record.
+addColumn("activities", "ride_ref TEXT");
+try {
+	const legacyRows = db
+		.prepare(
+			`SELECT id, summary, records, strava_activity_id, wahoo_activity_id,
+			        intervals_icu_activity_id
+			   FROM activities WHERE ride_ref IS NULL`,
+		)
+		.all() as Array<{
+		id: string;
+		summary: string;
+		records: string;
+		strava_activity_id: string | null;
+		wahoo_activity_id: string | null;
+		intervals_icu_activity_id: string | null;
+	}>;
+	if (legacyRows.length > 0) {
+		const updateRideRef = db.prepare(
+			"UPDATE activities SET ride_ref = ? WHERE id = ?",
+		);
+		db.transaction(() => {
+			for (const row of legacyRows) {
+				try {
+					const records = JSON.parse(row.records) as Array<{
+						timestamp: string;
+					}>;
+					const summary = JSON.parse(row.summary) as {
+						date: string;
+						totalTimerTime: number;
+					};
+					const source = row.strava_activity_id
+						? "strava"
+						: row.wahoo_activity_id
+							? "wahoo"
+							: row.intervals_icu_activity_id
+								? "intervals-icu"
+								: "fit-upload";
+					const sourceId =
+						row.strava_activity_id ??
+						row.wahoo_activity_id ??
+						row.intervals_icu_activity_id ??
+						row.id;
+					updateRideRef.run(
+						computeRideReference({
+							source,
+							sourceId,
+							records,
+							summary,
+						}),
+						row.id,
+					);
+				} catch {
+					/* skip malformed legacy row */
+				}
+			}
+		})();
+	}
+} catch {
+	/* activities may not exist on a very old database */
+}
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_activities_user_ride_ref ON activities(user_id, ride_ref)",
 );
 
 export { db };

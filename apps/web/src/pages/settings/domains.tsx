@@ -89,6 +89,12 @@ export const SETTINGS_DOMAINS: SettingsDomain[] = [
 		group: "Coach",
 	},
 	{
+		id: "proactive",
+		name: "Proactive coach",
+		blurb: "Check-ins after rides, readiness mornings and missed sessions.",
+		group: "Coach",
+	},
+	{
 		id: "waxed",
 		name: "Waxed chain reminders",
 		blurb: "ntfy notification when rides cross a maintenance threshold.",

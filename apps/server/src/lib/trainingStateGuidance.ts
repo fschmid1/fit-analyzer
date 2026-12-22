@@ -19,8 +19,19 @@ function formatNoteLine(note: TrainingNote): string {
 	return `- ${bits.join("")}${author} ${note.text}`;
 }
 
+export interface TrainingStateGuidanceOptions {
+	/**
+	 * Proactive / hidden runs are read-only: omit profile/zone write-tool
+	 * references and keep only the silent note-filing rules.
+	 */
+	readOnly?: boolean;
+}
+
 /** Pure formatter for the Training state prompt block. */
-export function formatTrainingStateGuidance(notes: TrainingNote[]): string {
+export function formatTrainingStateGuidance(
+	notes: TrainingNote[],
+	options: TrainingStateGuidanceOptions = {},
+): string {
 	const constraints = notes.filter((n) => n.type === "constraint");
 	const feedback = notes.filter((n) => n.type === "feedback");
 	const narrative = notes.filter((n) => n.type === "narrative");
@@ -45,11 +56,19 @@ export function formatTrainingStateGuidance(notes: TrainingNote[]): string {
 		),
 		"",
 		"### Filing Training state",
-		"- File feedback and constraints without asking: when the athlete gives feedback about training or states a constraint, call record_training_note in the same turn as your reply. Use type feedback or constraint, and set untilDate only for time-bound feedback or constraints (never for narrative).",
-		"- Keep the current Plan week's narrative current with record_training_note (type narrative) when something durable happens during the week. Narrative notes cannot be time-bound: do not set untilDate on them.",
-		"- Profile values (FTP, zones, goal event) are not Training notes: keep asking for confirmation before update_profile, set_zones or reset_zones.",
-		"- record_training_note is silent: it creates no Tool card and its result only says whether the note was saved. Never mention filing a note in your reply.",
-		"- Never overwrite athlete-written notes; they are marked above.",
+		...(options.readOnly
+			? [
+					"- File durable feedback or constraints with record_training_note only when genuinely new; never duplicate existing Training state. Use type feedback or constraint, and set untilDate only when time-bound.",
+					"- record_training_note is silent: it creates no Tool card and its result only says whether the note was saved. Never mention filing a note in your reply.",
+					"- Never overwrite athlete-written notes; they are marked above.",
+				]
+			: [
+					"- File feedback and constraints without asking: when the athlete gives feedback about training or states a constraint, call record_training_note in the same turn as your reply. Use type feedback or constraint, and set untilDate only for time-bound feedback or constraints (never for narrative).",
+					"- Keep the current Plan week's narrative current with record_training_note (type narrative) when something durable happens during the week. Narrative notes cannot be time-bound: do not set untilDate on them.",
+					"- Profile values (FTP, zones, goal event) are not Training notes: keep asking for confirmation before update_profile, set_zones or reset_zones.",
+					"- record_training_note is silent: it creates no Tool card and its result only says whether the note was saved. Never mention filing a note in your reply.",
+					"- Never overwrite athlete-written notes; they are marked above.",
+				]),
 	].join("\n");
 }
 
@@ -57,8 +76,9 @@ export function formatTrainingStateGuidance(notes: TrainingNote[]): string {
 export function buildTrainingStateGuidance(
 	userId: string,
 	now = new Date(),
+	options: TrainingStateGuidanceOptions = {},
 ): string {
 	const today = todayInTrainingTimezone(userId, now);
 	const notes = trainingNotesRepo.listForPrompt(userId, today);
-	return formatTrainingStateGuidance(notes);
+	return formatTrainingStateGuidance(notes, options);
 }

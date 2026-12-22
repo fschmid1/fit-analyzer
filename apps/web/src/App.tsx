@@ -20,6 +20,8 @@ import { SettingsPage } from "./pages/SettingsPage";
 import { StatsPage } from "./pages/StatsPage";
 import { EventsPage } from "./pages/EventsPage";
 import { TrainingPlanPage } from "./pages/TrainingPlanPage";
+import { InboxPage } from "./pages/InboxPage";
+import { useUnreadCheckins } from "./hooks/useUnreadCheckins";
 import { computeAverages } from "./lib/stats";
 import {
 	saveCustomIntervals,
@@ -44,6 +46,7 @@ import type { UserInfo } from "./lib/api";
 
 function App() {
 	const navigate = useNavigate();
+	const { unreadCount } = useUnreadCheckins();
 	const activityMatch = useMatch("/activity/:id");
 	const urlActivityId = activityMatch?.params?.id ?? null;
 
@@ -386,10 +389,18 @@ function App() {
 
 	return (
 		<div className="h-dvh flex bg-[#101114] overflow-hidden">
-			<Sidebar onUploadNew={handleUploadNew} user={user} />
+			<Sidebar
+				onUploadNew={handleUploadNew}
+				user={user}
+				unreadCount={unreadCount}
+			/>
 
 			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-				<Header onUploadNew={handleUploadNew} user={user} />
+				<Header
+					onUploadNew={handleUploadNew}
+					user={user}
+					unreadCount={unreadCount}
+				/>
 
 				<main className="flex min-h-0 flex-1 flex-col overflow-hidden">
 					<Routes>
@@ -419,6 +430,7 @@ function App() {
 						/>
 						<Route path="/stats" element={<StatsPage />} />
 						<Route path="/plan" element={<TrainingPlanPage />} />
+						<Route path="/inbox" element={<InboxPage />} />
 						<Route path="/events" element={<EventsPage />} />
 						<Route
 							path="/settings"
@@ -433,7 +445,7 @@ function App() {
 				</main>
 				<InstallPrompt />
 				<BuildFooter />
-				<MobileTabBar />
+				<MobileTabBar unreadCount={unreadCount} />
 			</div>
 		</div>
 	);

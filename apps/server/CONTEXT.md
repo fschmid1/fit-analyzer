@@ -7,7 +7,7 @@ Bun HTTP API and production web host. Owns SQLite access, activity persistence, 
 ### Coach
 
 **Coach**:
-The model that answers in trainer chat, analyses a single activity, and writes the plan-refresh summary. The athlete's coach model is a per-user setting, overridable per trainer thread.
+The model that answers in trainer chat, analyses a single activity, writes the plan-refresh summary, and writes short proactive check-ins. The athlete's coach model is a per-user setting, overridable per trainer thread.
 _Avoid_: trainer, assistant, bot, AI
 
 **Tool card**:
@@ -23,8 +23,28 @@ The athlete's own free-form standing instructions, appended to every coach syste
 _Avoid_: system prompt, custom prompt (the athlete adds to the prompt, never replaces it)
 
 **Coach run**:
-One execution of the coach that produces one reply: a trainer chat answer or an activity analysis. The server owns it end to end — it starts, continues and stores its result whether or not a page is open, and a page only attaches to watch it or stops it on the athlete's request.
+One execution of the coach that produces one reply: a trainer chat answer, an activity analysis, a Plan refresh, or a Coach check-in. The server owns it end to end — it starts, continues and stores its result whether or not a page is open, and a page only attaches to watch it or stops it on the athlete's request. Every run shares the 15-minute run deadline.
 _Avoid_: stream, generation, job, request (a stream is the view a client attaches to, not the run itself)
+
+**Coach trigger**:
+One durable reason for the coach to consider writing a check-in: a planned ride finished, fresh health arrived, or a planned day passed. A trigger carries identifiers only and is deduped by a stable key.
+_Avoid_: event (events are calendar and Strava events)
+
+**Coach check-in**:
+One short message the coach writes from a trigger. The coach writes the markdown body; the server deterministically derives title, subject, action link and ntfy tags from the kind and subject. Carries read/dismissed state, Tool cards and push state.
+_Avoid_: notification (that is the ntfy push of a check-in)
+
+**Check-in kind**:
+`ride_debrief`, `readiness`, or `missed_workout`.
+
+**Ride reference**:
+The stable identity of a ride across re-imports and source stamping (`strava:<id>`, `wahoo:<id>`, `intervals-icu:<id>`, or `fit:<startInstant>:<totalTimerTime>`), persisted as `activities.ride_ref` and preserved on updates. Used in trigger dedupe keys and check-in subjects because a local `activities.id` changes when an import replaces the row (ADR-0010).
+
+**Inbox**:
+The page listing stored Coach check-ins newest first, grouped by the athlete's training-timezone local day.
+
+**Push policy**:
+Quiet hours and the daily push cap that decide whether a check-in also leaves the app through ntfy. In-app storage is always the source of truth.
 
 ### Athlete and activity
 

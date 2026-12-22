@@ -167,6 +167,14 @@ export function HeadUnitVariant({
 				: "Disabled",
 		},
 		{
+			id: "proactive",
+			name: "Proactive coach",
+			state: ledFrom(data?.proactive.enabled ?? null),
+			detail: data?.proactive.enabled
+				? `Max ${data.proactive.maxPushesPerDay}/day`
+				: "Disabled",
+		},
+		{
 			id: "waxed",
 			name: "Chain reminder",
 			state: ledFrom(waxed?.enabled ?? null),
@@ -196,6 +204,7 @@ export function HeadUnitVariant({
 				"coachVerbosity",
 				"coachInstructions",
 				"planRefresh",
+				"proactive",
 			],
 		},
 		{ title: "Maintenance", ids: ["waxed", "changelog"] },

@@ -47,6 +47,7 @@ export async function fileAnalysisTrainingNotes(
 	userId: string,
 	activityId: string,
 	report: string,
+	options: { timeoutMs?: number } = {},
 ): Promise<boolean> {
 	if (!hasFilingCandidate(report)) return false;
 
@@ -60,6 +61,7 @@ export async function fileAnalysisTrainingNotes(
 			report.trim(),
 		].join("\n"),
 		maxToolRounds: 2,
+		timeoutMs: options.timeoutMs,
 		failureMessage: "Training state filing failed",
 		onMissingApiKey: (apiKeyEnvName) => {
 			console.warn(

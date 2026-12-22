@@ -12,10 +12,18 @@ import {
 	Settings2,
 	Zap,
 } from "lucide-react";
-import type { PlanWorkout, TrainingPlanResponse } from "@fit-analyzer/shared";
+import type {
+	CoachCheckin,
+	PlanWorkout,
+	TrainingPlanResponse,
+} from "@fit-analyzer/shared";
 import { planTargetLabel, planWeekFor } from "@fit-analyzer/shared";
 import { formatDay, formatMinutes } from "../lib/formatters";
-import { fetchTrainingPlan, refreshTrainingPlan } from "../lib/api";
+import {
+	fetchCheckins,
+	fetchTrainingPlan,
+	refreshTrainingPlan,
+} from "../lib/api";
 import { useFtp } from "../lib/useFtp";
 import { AnimatedButton } from "../components/AnimatedButton";
 import { MetricCard } from "../components/MetricCard";
@@ -24,7 +32,8 @@ import {
 	PlanWeekCalendar,
 	type PlanWeekGroup,
 } from "../components/plan/PlanWeekCalendar";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { InlineCheckinStrip } from "../components/InlineCheckinStrip";
 
 /** Group workouts into Mon–Sun Plan weeks, oldest week first. */
 function groupByWeek(workouts: PlanWorkout[]): PlanWeekGroup[] {
@@ -50,6 +59,13 @@ export function TrainingPlanPage() {
 	const [notice, setNotice] = useState<string | null>(null);
 	const [trainingStateReloadKey, setTrainingStateReloadKey] = useState(0);
 	const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
+	const [readinessCheckin, setReadinessCheckin] = useState<CoachCheckin | null>(
+		null,
+	);
+	const [searchParams] = useSearchParams();
+	const dateParam = searchParams.get("date");
+	const validDateParam =
+		dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
 	const ftp = useFtp();
 
 	const load = useCallback(async () => {
@@ -67,6 +83,26 @@ export function TrainingPlanPage() {
 	useEffect(() => {
 		load();
 	}, [load]);
+
+	useEffect(() => {
+		if (!validDateParam) return;
+		setSelectedWeekKey(planWeekFor(validDateParam).key);
+	}, [validDateParam]);
+
+	useEffect(() => {
+		if (!plan?.today) return;
+		let cancelled = false;
+		fetchCheckins({ date: plan.today, kind: "readiness", limit: 1 })
+			.then((data) => {
+				if (!cancelled) setReadinessCheckin(data.checkins[0] ?? null);
+			})
+			.catch(() => {
+				/* inline strip is best-effort */
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [plan?.today]);
 
 	const handleRefresh = useCallback(async () => {
 		setRefreshing(true);
@@ -304,11 +340,16 @@ export function TrainingPlanPage() {
 							</div>
 						)}
 
+						{readinessCheckin && (
+							<InlineCheckinStrip checkin={readinessCheckin} />
+						)}
+
 						{activeWeek && (
 							<PlanWeekCalendar
 								week={activeWeek}
 								today={plan.today}
 								ftp={ftp}
+								focusDate={validDateParam}
 							/>
 						)}
 					</>

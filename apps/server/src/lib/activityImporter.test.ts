@@ -52,7 +52,8 @@ function makeTestDb(): Database {
       analysis_tool_calls TEXT,
       strava_activity_id TEXT,
       wahoo_activity_id TEXT,
-      intervals_icu_activity_id TEXT
+      intervals_icu_activity_id TEXT,
+      ride_ref TEXT
     );
     CREATE UNIQUE INDEX idx_activities_strava_id
       ON activities(user_id, strava_activity_id)
@@ -166,7 +167,7 @@ function recordingSideEffects(): {
 function readRow(db: Database, id: string) {
 	return db
 		.prepare(
-			"SELECT id, date, summary, records, laps, user_id, strava_activity_id, wahoo_activity_id, intervals_icu_activity_id FROM activities WHERE id = ?",
+			"SELECT id, date, summary, records, laps, user_id, strava_activity_id, wahoo_activity_id, intervals_icu_activity_id, ride_ref FROM activities WHERE id = ?",
 		)
 		.get(id) as {
 		id: string;
@@ -178,6 +179,7 @@ function readRow(db: Database, id: string) {
 		strava_activity_id: string | null;
 		wahoo_activity_id: string | null;
 		intervals_icu_activity_id: string | null;
+		ride_ref: string | null;
 	};
 }
 
@@ -326,6 +328,51 @@ describe("importActivity", () => {
 					.get("user-1") as { c: number }
 			).c,
 		).toBe(1);
+	});
+
+	it("preserves a FIT ride reference when stamped and re-imported from intervals.icu", async () => {
+		const db = makeTestDb();
+		const fx = recordingSideEffects();
+		const fitRow = await importActivity(
+			db,
+			makePayload({
+				source: "fit-upload",
+				sourceActivityId: "upload-1",
+				timezone: "UTC",
+			}),
+			{ sideEffects: fx.sideEffects },
+		);
+		const fitId = expectId(fitRow);
+		const originalRef = readRow(db, fitId).ride_ref;
+		expect(originalRef).toBe(
+			`fit:${recordAt(0).timestamp}:${makeSummary().totalTimerTime}`,
+		);
+
+		const stamped = await importActivity(
+			db,
+			makePayload({
+				source: "intervals-icu",
+				sourceActivityId: "i-777",
+				timezone: "UTC",
+			}),
+			{ sideEffects: fx.sideEffects },
+		);
+		expect(stamped.status).toBe("skipped");
+		expect(readRow(db, fitId).ride_ref).toBe(originalRef);
+
+		const updated = await importActivity(
+			db,
+			makePayload({
+				source: "intervals-icu",
+				sourceActivityId: "i-777",
+				timezone: "UTC",
+				summary: { ...makeSummary(), totalDistanceKm: 42.1 },
+			}),
+			{ sideEffects: fx.sideEffects },
+		);
+		expect(updated.status).toBe("updated");
+		expect(updated.id).not.toBe(fitId);
+		expect(readRow(db, expectId(updated)).ride_ref).toBe(originalRef);
 	});
 
 	it("does not merge intervals.icu rides that start at a different time", async () => {
@@ -542,13 +589,14 @@ describe("importActivity", () => {
         created_at TEXT NOT NULL DEFAULT (datetime('now')),
         strava_activity_id TEXT,
         wahoo_activity_id TEXT,
-        intervals_icu_activity_id TEXT
+        intervals_icu_activity_id TEXT,
+        ride_ref TEXT
       );
     `);
 		// Copy the original row into the new table (without laps).
 		db.exec(`
-      INSERT INTO activities (id, date, summary, records, intervals, user_id, created_at, strava_activity_id)
-      SELECT id, date, summary, records, intervals, user_id, created_at, strava_activity_id
+      INSERT INTO activities (id, date, summary, records, intervals, user_id, created_at, strava_activity_id, ride_ref)
+      SELECT id, date, summary, records, intervals, user_id, created_at, strava_activity_id, ride_ref
       FROM activities_old;
     `);
 		db.exec("DROP TABLE activities_old");
