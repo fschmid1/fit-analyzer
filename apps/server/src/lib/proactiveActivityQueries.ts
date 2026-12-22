@@ -2,11 +2,14 @@ import type {
 	ActivitySummary,
 	Interval,
 	LapMarker,
+	PlanWorkout,
 	StoredRecord,
 } from "@fit-analyzer/shared";
+import { addDays } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
 import { crossTrainingSessionRepo } from "./crossTrainingSessionRepo.js";
+import { findUnmatchedPlannedWorkouts } from "./proactiveMatching.js";
 
 /** Activity queries shared by proactive paths. */
 
@@ -95,17 +98,19 @@ export function loadActivitiesInWindowForUser(
 	return loadActivitiesInWindow(db, userId, oldest, newest);
 }
 
+export interface ProactiveSessionSummary {
+	date: string;
+	sport: string;
+	durationSeconds: number;
+	name: string;
+}
+
 /** Load cross-training sessions for a user over an inclusive local-date window. */
 export function loadSessionsInWindow(
 	userId: string,
 	oldest: string,
 	newest: string,
-): Array<{
-	date: string;
-	sport: string;
-	durationSeconds: number;
-	name: string;
-}> {
+): ProactiveSessionSummary[] {
 	return crossTrainingSessionRepo
 		.listInRange(userId, oldest, newest)
 		.map((session) => ({
@@ -114,6 +119,57 @@ export function loadSessionsInWindow(
 			durationSeconds: session.durationSeconds,
 			name: session.name,
 		}));
+}
+
+export interface MissedWorkoutLoaderDeps {
+	loadActivitiesInWindow: (
+		userId: string,
+		oldest: string,
+		newest: string,
+	) => ActivityForProactiveMatching[];
+	loadSessionsInWindow: (
+		userId: string,
+		oldest: string,
+		newest: string,
+	) => ProactiveSessionSummary[];
+	isIntervalsIcuConnected: (userId: string) => boolean;
+}
+
+export interface MissedWorkoutContext {
+	unmatched: PlanWorkout[];
+	activities: ActivityForProactiveMatching[];
+	sessions: ProactiveSessionSummary[];
+	intervalsIcuConnected: boolean;
+}
+
+/** Shared missed-workout loader + matcher for scheduler candidates and runner rechecks. */
+export function loadMissedWorkoutContext(
+	deps: MissedWorkoutLoaderDeps,
+	input: {
+		userId: string;
+		workouts: readonly PlanWorkout[];
+		date: string;
+		timezone: string;
+	},
+): MissedWorkoutContext {
+	const oldest = addDays(input.date, -1);
+	const newest = addDays(input.date, 1);
+	const activities = deps.loadActivitiesInWindow(input.userId, oldest, newest);
+	const sessions = deps.loadSessionsInWindow(input.userId, oldest, newest);
+	const intervalsIcuConnected = deps.isIntervalsIcuConnected(input.userId);
+	return {
+		activities,
+		sessions,
+		intervalsIcuConnected,
+		unmatched: findUnmatchedPlannedWorkouts({
+			workouts: input.workouts,
+			date: input.date,
+			activities,
+			sessions,
+			timezone: input.timezone,
+			intervalsIcuConnected,
+		}),
+	};
 }
 
 /** Load one ride with everything a debrief prompt needs, by stable ride_ref. */

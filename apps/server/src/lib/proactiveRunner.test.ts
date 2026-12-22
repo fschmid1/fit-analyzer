@@ -244,7 +244,7 @@ function harness(options: HarnessOptions = {}) {
 			payload,
 			createdAt: "2026-12-16T09:00:00.000Z",
 		}).trigger;
-		let current = triggerRepo.claim(inserted.id, "2026-12-16T09:00:00.000Z");
+		let current = triggerRepo.claim(inserted.id);
 		if (!current) throw new Error("claim failed");
 		for (let i = 1; i < attempt; i++) {
 			triggerRepo.scheduleRetry(
@@ -252,7 +252,7 @@ function harness(options: HarnessOptions = {}) {
 				"retry",
 				"2026-12-16T09:00:00.000Z",
 			);
-			const next = triggerRepo.claim(current.id, "2026-12-16T09:00:00.000Z");
+			const next = triggerRepo.claim(current.id);
 			if (!next) throw new Error("re-claim failed");
 			current = next;
 		}
@@ -603,7 +603,7 @@ describe("proactiveRunner", () => {
 			dedupeKey: `missed_workout:${key}`,
 			payload: { date: "2026-12-15", workoutKey: key },
 		}).trigger;
-		const claimed = triggerRepo.claim(inserted.id, NOW.toISOString());
+		const claimed = triggerRepo.claim(inserted.id);
 		if (!claimed) throw new Error("expected claimed trigger");
 		await runner.runTrigger(claimed);
 		expect(runCalls).toBe(1);

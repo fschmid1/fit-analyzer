@@ -251,7 +251,7 @@ export function createCoachTriggerRepo(database: Database) {
 		},
 
 		/** Atomically claim one pending trigger and increment its attempt count. */
-		claim(id: string, nowIso = new Date().toISOString()): CoachTrigger | null {
+		claim(id: string): CoachTrigger | null {
 			const result = claimStmt.run(id);
 			if (result.changes === 0) return null;
 			const row = getByIdStmt.get(id) as TriggerRow | undefined;

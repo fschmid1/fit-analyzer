@@ -9,6 +9,7 @@ import {
 	type ProactiveSchedulerDeps,
 } from "./proactiveScheduler.js";
 import type { ProactivePlanRead } from "./proactivePlanContext.js";
+import type { ProactiveSessionSummary } from "./proactiveActivityQueries.js";
 
 function workout(overrides: Partial<PlanWorkout> = {}): PlanWorkout {
 	return {
@@ -45,7 +46,7 @@ interface HarnessOptions {
 	plan?: ProactivePlanRead;
 	hasHealth?: (userId: string, date: string) => boolean;
 	intervalsConnected?: boolean;
-	sessions?: Array<{ date: string; sport: string }>;
+	sessions?: ProactiveSessionSummary[];
 	activities?: Array<{
 		id: string;
 		summary: ActivitySummary;

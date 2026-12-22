@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BellRing, HeartPulse, Loader2, Mail, Send } from "lucide-react";
+import { BellRing, HeartPulse, Loader2, Send } from "lucide-react";
 import type {
 	ProactiveKinds,
 	ProactiveSettings,
@@ -8,11 +8,11 @@ import type {
 import { PROACTIVE_KIND_BLURBS } from "@fit-analyzer/shared";
 import {
 	sendProactiveTestNotification,
-	updateNtfyTopic,
 	updateProactiveSettings,
 } from "../lib/api";
 import { useSettings } from "../lib/settingsContext";
 import { AnimatedButton } from "./AnimatedButton";
+import { NtfyTopicField } from "./NtfyTopicField";
 import { SettingsCard } from "./SettingsCard";
 import { SettingsToggle } from "./SettingsToggle";
 import {
@@ -28,8 +28,6 @@ const inputClass =
 export function ProactiveCoachSettings() {
 	const { data, loading, error, refresh } = useSettings();
 	const [settings, setSettings] = useState<ProactiveSettings | null>(null);
-	const [ntfyTopic, setNtfyTopic] = useState("");
-	const [topicSaving, setTopicSaving] = useState(false);
 	const [saving, setSaving] = useState(false);
 	const [sendingTest, setSendingTest] = useState(false);
 	const [notification, showNotification] = useAutoNotification();
@@ -37,7 +35,6 @@ export function ProactiveCoachSettings() {
 	useEffect(() => {
 		if (!data) return;
 		setSettings(data.proactive);
-		setNtfyTopic(data.waxedChainReminder.ntfyTopic);
 	}, [data]);
 
 	const savePatch = async (patch: UpdateProactiveSettingsBody) => {
@@ -66,27 +63,6 @@ export function ProactiveCoachSettings() {
 		const kinds = { ...settings.kinds, [key]: value };
 		setSettings({ ...settings, kinds });
 		void savePatch({ kinds });
-	};
-
-	const handleTopicSave = async () => {
-		setTopicSaving(true);
-		showNotification(null);
-		try {
-			const topic = await updateNtfyTopic(ntfyTopic);
-			setNtfyTopic(topic);
-			refresh();
-			showNotification({
-				type: "success",
-				message: "Notification topic updated.",
-			});
-		} catch (err) {
-			showNotification({
-				type: "error",
-				message: err instanceof Error ? err.message : "Failed to update topic",
-			});
-		} finally {
-			setTopicSaving(false);
-		}
 	};
 
 	const handleTest = async () => {
@@ -248,35 +224,12 @@ export function ProactiveCoachSettings() {
 							and end time disables quiet hours.
 						</p>
 
-						<label className="flex flex-col gap-1.5">
-							<span className="flex items-center gap-1.5 text-xs font-medium text-[#d5d8de]">
-								<Mail className="h-3.5 w-3.5 text-amber-300" />
-								ntfy topic
-							</span>
-							<div className="flex items-center gap-2">
-								<input
-									type="text"
-									value={ntfyTopic}
-									onChange={(event) => setNtfyTopic(event.target.value)}
-									placeholder="training-plan"
-									className={`flex-1 ${inputClass}`}
-								/>
-								<AnimatedButton
-									onClick={handleTopicSave}
-									disabled={topicSaving}
-									className="flex items-center gap-2 rounded-xl border border-[#6aa6ff]/20 bg-[#6aa6ff]/10 px-4 py-2 text-sm font-medium text-[#b6d2ff] transition-colors duration-200 hover:border-[#6aa6ff]/40 hover:bg-[#6aa6ff]/20 cursor-pointer disabled:cursor-not-allowed disabled:opacity-50"
-								>
-									{topicSaving ? (
-										<Loader2 className="h-4 w-4 animate-spin" />
-									) : (
-										"Save"
-									)}
-								</AnimatedButton>
-							</div>
-							<span className="text-xs text-[#9ca1ab]">
-								Shared with waxed-chain reminders and the weekly plan refresh.
-							</span>
-						</label>
+						<NtfyTopicField
+							topic={data?.waxedChainReminder.ntfyTopic ?? ""}
+							onNotify={showNotification}
+							onSaved={refresh}
+							helperText="Shared with waxed-chain reminders and the weekly plan refresh."
+						/>
 
 						<div className="flex flex-wrap items-center gap-3">
 							<AnimatedButton

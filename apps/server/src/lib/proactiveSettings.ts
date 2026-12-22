@@ -1,15 +1,13 @@
-import type {
-	ProactiveKinds,
-	ProactiveSettings,
-	UpdateProactiveSettingsBody,
-} from "@fit-analyzer/shared";
 import {
+	addDays,
 	DEFAULT_PROACTIVE_KINDS,
 	DEFAULT_PROACTIVE_SETTINGS,
 	isQuietTime,
+	type ProactiveKinds,
+	type ProactiveSettings,
+	type UpdateProactiveSettingsBody,
 } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
-import { addDays } from "@fit-analyzer/shared";
 import { db } from "../db.js";
 import { wallClockMinute } from "./wallClock.js";
 import { resolveTrainingTimezone } from "./trainingTimezone.js";

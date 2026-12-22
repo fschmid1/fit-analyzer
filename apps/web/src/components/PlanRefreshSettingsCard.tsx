@@ -1,20 +1,13 @@
 import { useEffect, useState } from "react";
-import {
-	AlertCircle,
-	BellRing,
-	CalendarClock,
-	CheckCircle2,
-	Loader2,
-} from "lucide-react";
+import { AlertCircle, CalendarClock, CheckCircle2 } from "lucide-react";
 import type { PlanRefreshSettings } from "@fit-analyzer/shared";
 import {
 	fetchGoogleCalendarStatus,
 	fetchIntervalsIcuStatus,
-	updateNtfyTopic,
 	updatePlanRefreshSettings,
 } from "../lib/api";
 import { useSettings } from "../lib/settingsContext";
-import { AnimatedButton } from "./AnimatedButton";
+import { NtfyTopicField } from "./NtfyTopicField";
 import { SettingsCard } from "./SettingsCard";
 import { SettingsToggle } from "./SettingsToggle";
 
@@ -38,8 +31,6 @@ export function PlanRefreshSettingsCard() {
 	const { data, loading, error } = useSettings();
 	const [settings, setSettings] = useState<PlanRefreshSettings | null>(null);
 	const [enabled, setEnabled] = useState(false);
-	const [ntfyTopic, setNtfyTopic] = useState("");
-	const [topicSaving, setTopicSaving] = useState(false);
 	const [targetConnected, setTargetConnected] = useState<boolean | null>(null);
 	const [notification, setNotification] = useState<{
 		type: "success" | "error";
@@ -50,7 +41,6 @@ export function PlanRefreshSettingsCard() {
 		if (!data) return;
 		setSettings(data.planRefresh);
 		setEnabled(data.planRefresh.enabled);
-		setNtfyTopic(data.waxedChainReminder.ntfyTopic);
 	}, [data]);
 
 	useEffect(() => {
@@ -94,26 +84,6 @@ export function PlanRefreshSettingsCard() {
 				type: "error",
 				message: err instanceof Error ? err.message : "Failed to save setting",
 			});
-		}
-	};
-
-	const handleTopicSave = async () => {
-		setTopicSaving(true);
-		setNotification(null);
-		try {
-			const topic = await updateNtfyTopic(ntfyTopic);
-			setNtfyTopic(topic);
-			setNotification({
-				type: "success",
-				message: "Notification topic updated.",
-			});
-		} catch (err) {
-			setNotification({
-				type: "error",
-				message: err instanceof Error ? err.message : "Failed to update topic",
-			});
-		} finally {
-			setTopicSaving(false);
 		}
 	};
 
@@ -162,35 +132,11 @@ export function PlanRefreshSettingsCard() {
 							onChange={(next) => void handleToggle(next)}
 						/>
 
-						<label className="flex flex-col gap-1.5">
-							<span className="text-xs font-medium text-[#d5d8de] flex items-center gap-1.5">
-								<BellRing className="w-3.5 h-3.5 text-amber-300" />
-								ntfy topic
-							</span>
-							<div className="flex items-center gap-2">
-								<input
-									type="text"
-									value={ntfyTopic}
-									onChange={(event) => setNtfyTopic(event.target.value)}
-									placeholder="training-plan"
-									className="flex-1 px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
-								/>
-								<AnimatedButton
-									onClick={handleTopicSave}
-									disabled={topicSaving}
-									className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									{topicSaving ? (
-										<Loader2 className="w-4 h-4 animate-spin" />
-									) : (
-										"Save"
-									)}
-								</AnimatedButton>
-							</div>
-							<span className="text-xs text-[#9ca1ab]">
-								Shared with waxed-chain reminders — one topic per user.
-							</span>
-						</label>
+						<NtfyTopicField
+							topic={data?.waxedChainReminder.ntfyTopic ?? ""}
+							onNotify={setNotification}
+							helperText="Shared with waxed-chain reminders — one topic per user."
+						/>
 
 						{settings && (
 							<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3 text-xs text-[#9ca1ab] flex flex-col gap-1">

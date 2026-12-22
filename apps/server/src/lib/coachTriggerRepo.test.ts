@@ -84,7 +84,7 @@ describe("coachTriggerRepo", () => {
 			triggers.listDue("2026-12-16T12:00:00.000Z").map((t) => t.id),
 		).toEqual([first.id, future.id]);
 
-		const claimed = triggers.claim(first.id, "2026-12-16T09:00:00.000Z");
+		const claimed = triggers.claim(first.id);
 		expect(claimed?.status).toBe("running");
 		expect(claimed?.attempts).toBe(1);
 		expect(triggers.claim(first.id)).toBeNull();

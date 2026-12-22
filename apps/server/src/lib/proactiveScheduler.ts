@@ -7,15 +7,13 @@ import { coachTriggerQueue } from "./coachTriggerQueue.js";
 import {
 	type ActivityForProactiveMatching,
 	loadActivitiesInWindowForUser,
+	loadMissedWorkoutContext,
 	loadSessionsInWindow,
+	type ProactiveSessionSummary,
 } from "./proactiveActivityQueries.js";
 import { isIntervalsIcuConnected } from "./planTargets.js";
 import { hasHealthForLocalDate } from "./athleteHealthContext.js";
-import {
-	findUnmatchedPlannedWorkouts,
-	proactiveWorkoutKey,
-	rideWallClock,
-} from "./proactiveMatching.js";
+import { proactiveWorkoutKey } from "./proactiveMatching.js";
 import { readProactivePlan } from "./proactivePlanContext.js";
 import { flushAllPendingPushes } from "./proactivePush.js";
 import {
@@ -47,7 +45,7 @@ export interface ProactiveSchedulerDeps {
 		userId: string,
 		oldest: string,
 		newest: string,
-	) => Array<{ date: string; sport: string }>;
+	) => ProactiveSessionSummary[];
 	isIntervalsIcuConnected: (userId: string) => boolean;
 	pumpQueue: () => Promise<void>;
 	flushPushes: () => Promise<void>;
@@ -128,26 +126,11 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 			return;
 		}
 
-		const oldest = addDays(yesterday, -1);
-		const newest = addDays(yesterday, 1);
-		const activities = deps.loadActivitiesInWindow(
-			candidate.userId,
-			oldest,
-			newest,
-		);
-		const sessions = deps.loadSessionsInWindow(
-			candidate.userId,
-			oldest,
-			newest,
-		);
-		const intervalsConnected = deps.isIntervalsIcuConnected(candidate.userId);
-		const unmatched = findUnmatchedPlannedWorkouts({
+		const { unmatched } = loadMissedWorkoutContext(deps, {
+			userId: candidate.userId,
 			workouts: planRead.plan.workouts,
 			date: yesterday,
-			activities,
-			sessions,
 			timezone,
-			intervalsIcuConnected: intervalsConnected,
 		});
 		// The 09:00 candidate waits for today's 12:00 local grace time before
 		// the runner re-verifies whether a late sync landed.

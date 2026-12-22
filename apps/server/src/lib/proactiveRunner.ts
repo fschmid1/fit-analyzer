@@ -1,20 +1,18 @@
 import type {
-	ActivitySummary,
 	CheckinKind,
 	CheckinSubject,
-	Interval,
-	LapMarker,
 	PlanWorkout,
-	StoredRecord,
 	ToolDefinition,
 } from "@fit-analyzer/shared";
 import { addDays, isKindEnabled, isSilentToolName } from "@fit-analyzer/shared";
 import {
 	type ActivityForProactiveMatching,
-	type ProactiveActivity,
 	loadActivitiesInWindowForUser,
+	loadMissedWorkoutContext,
 	loadProactiveActivityByRideKey,
 	loadSessionsInWindow,
+	type ProactiveActivity,
+	type ProactiveSessionSummary,
 } from "./proactiveActivityQueries.js";
 import { isIntervalsIcuConnected } from "./planTargets.js";
 import {
@@ -37,7 +35,6 @@ import {
 	PROACTIVE_TOOL_WHITELIST,
 } from "./proactivePrompts.js";
 import {
-	findUnmatchedPlannedWorkouts,
 	isPlannedRideSport,
 	proactiveWorkoutKey,
 	rideFreshness,
@@ -91,12 +88,7 @@ export interface ProactiveRunnerDeps {
 		userId: string,
 		oldest: string,
 		newest: string,
-	) => Array<{
-		date: string;
-		sport: string;
-		durationSeconds: number;
-		name: string;
-	}>;
+	) => ProactiveSessionSummary[];
 	isIntervalsIcuConnected: (userId: string) => boolean;
 	getTools: () => ToolDefinition[];
 	buildSystemPrompt: (
@@ -331,31 +323,19 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			(w) => w.date === date && proactiveWorkoutKey(w) === workoutKey,
 		);
 		if (!workout) return { ok: false, outcome: "workout_changed" };
-		const intervalsConnected = deps.isIntervalsIcuConnected(trigger.userId);
-		const activities = deps.loadActivitiesInWindow(
-			trigger.userId,
-			addDays(date, -1),
-			addDays(date, 1),
-		);
-		const sessions = deps.loadSessionsInWindow(
-			trigger.userId,
-			addDays(date, -1),
-			addDays(date, 1),
-		);
-		const unmatched = findUnmatchedPlannedWorkouts({
-			workouts: planRead.plan.workouts,
-			date,
-			activities,
-			sessions,
-			timezone: tz,
-			intervalsIcuConnected: intervalsConnected,
-		});
+		const { activities, sessions, intervalsIcuConnected, unmatched } =
+			loadMissedWorkoutContext(deps, {
+				userId: trigger.userId,
+				workouts: planRead.plan.workouts,
+				date,
+				timezone: tz,
+			});
 		const stillUnmatched = unmatched.some(
 			(w) => proactiveWorkoutKey(w) === workoutKey,
 		);
 		if (!stillUnmatched) {
 			// Non-ride checks are only eligible with intervals.icu connected.
-			if (!isPlannedRideSport(workout.sport) && !intervalsConnected) {
+			if (!isPlannedRideSport(workout.sport) && !intervalsIcuConnected) {
 				return { ok: false, outcome: "intervals_not_connected" };
 			}
 			return { ok: false, outcome: "completed_late" };

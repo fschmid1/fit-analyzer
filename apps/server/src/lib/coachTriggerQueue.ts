@@ -36,7 +36,7 @@ export function createCoachTriggerQueue(deps: CoachTriggerQueueDeps) {
 					(entry) => entry.userId === due.userId,
 				).length;
 				if (userInFlight >= maxPerUser) continue;
-				const claimed = deps.triggerRepo.claim(due.id, nowIso);
+				const claimed = deps.triggerRepo.claim(due.id);
 				if (!claimed) continue;
 				inFlight.set(claimed.id, { userId: claimed.userId });
 				void deps
