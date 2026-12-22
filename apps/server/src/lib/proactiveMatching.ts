@@ -1,9 +1,10 @@
 import type { PlanWorkout, StoredRecord } from "@fit-analyzer/shared";
+import { addDays } from "@fit-analyzer/shared";
 import {
 	findPlannedWorkoutForRide,
 	isPlannedRideSport,
 } from "./plannedWorkoutMatch.js";
-import { wallClockMinute } from "./wallClock.js";
+import { localDateInTimezone, wallClockMinute } from "./wallClock.js";
 import { planSyncKey } from "./planSyncCore.js";
 
 export { computeRideReference } from "./rideReference.js";
@@ -27,6 +28,35 @@ export function rideWallClock(
 	} catch {
 		return null;
 	}
+}
+
+export interface RideFreshness {
+	wallClock: string;
+	rideDate: string;
+	today: string;
+	isFresh: boolean;
+}
+
+/**
+ * Shared ride-debrief freshness rule: the ride's wall-clock date must be today
+ * or yesterday in the training timezone. Returns null for an unreadable ride.
+ */
+export function rideFreshness(
+	records: readonly Pick<StoredRecord, "timestamp">[],
+	timezone: string,
+	now: Date,
+): RideFreshness | null {
+	const wallClock = rideWallClock(records, timezone);
+	if (!wallClock) return null;
+	const rideDate = wallClock.slice(0, 10);
+	const today = localDateInTimezone(now, timezone);
+	const yesterday = addDays(today, -1);
+	return {
+		wallClock,
+		rideDate,
+		today,
+		isFresh: rideDate === today || rideDate === yesterday,
+	};
 }
 
 // ─── Sport normalization / equivalence ────────────────────────────────────────

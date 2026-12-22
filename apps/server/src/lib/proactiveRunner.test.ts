@@ -14,9 +14,9 @@ import {
 import { createProactiveSettingsRepo } from "./proactiveSettings.js";
 import {
 	createProactiveRunner,
-	type ProactiveActivity,
 	type ProactiveRunnerDeps,
 } from "./proactiveRunner.js";
+import type { ProactiveActivity } from "./proactiveActivityQueries.js";
 import type { ProactivePlanRead } from "./proactivePlanContext.js";
 import type {
 	ServerCoachRunOptions,

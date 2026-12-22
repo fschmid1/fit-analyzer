@@ -9,10 +9,11 @@ import type {
 	ToolDefinition,
 } from "@fit-analyzer/shared";
 import { addDays, isKindEnabled, isSilentToolName } from "@fit-analyzer/shared";
-import { db } from "../db.js";
 import {
 	type ActivityForProactiveMatching,
+	type ProactiveActivity,
 	loadActivitiesInWindowForUser,
+	loadProactiveActivityByRideKey,
 	loadSessionsInWindow,
 } from "./proactiveActivityQueries.js";
 import { isIntervalsIcuConnected } from "./planTargets.js";
@@ -39,6 +40,7 @@ import {
 	findUnmatchedPlannedWorkouts,
 	isPlannedRideSport,
 	proactiveWorkoutKey,
+	rideFreshness,
 	rideWallClock,
 } from "./proactiveMatching.js";
 import { findPlannedWorkoutForRide } from "./plannedWorkoutMatch.js";
@@ -60,15 +62,6 @@ import { getTrainingTimezone } from "./trainingTimezone.js";
 /** At most 4 model-call attempts per user per local day (constant for v1). */
 export const MAX_DAILY_MODEL_ATTEMPTS = 4;
 export const RETRY_BACKOFF_MS = 15 * 60 * 1000;
-
-export interface ProactiveActivity {
-	id: string;
-	summary: ActivitySummary;
-	records: StoredRecord[];
-	laps: LapMarker[];
-	intervals: Interval[];
-	analysis: string | null;
-}
 
 export interface ProactiveRunnerDeps {
 	triggerRepo: CoachTriggerRepo;
@@ -137,24 +130,6 @@ interface SkippedPreparation {
 	outcome: string;
 }
 
-function activityFromRow(row: {
-	id: string;
-	summary: string;
-	records: string;
-	laps: string;
-	intervals: string;
-	analysis: string | null;
-}): ProactiveActivity {
-	return {
-		id: row.id,
-		summary: JSON.parse(row.summary) as ActivitySummary,
-		records: JSON.parse(row.records) as StoredRecord[],
-		laps: JSON.parse(row.laps) as LapMarker[],
-		intervals: JSON.parse(row.intervals || "[]") as Interval[],
-		analysis: row.analysis,
-	};
-}
-
 function formatDurationSeconds(seconds: number): string {
 	const minutes = Math.round(seconds / 60);
 	return `${minutes} min`;
@@ -213,14 +188,12 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		const activity = await deps.loadActivityByRideKey(trigger.userId, rideKey);
 		if (!activity) return { ok: false, outcome: "activity_not_found" };
 		const tz = timezone ?? "UTC";
-		const wallClock = rideWallClock(activity.records, tz);
-		if (!wallClock) return { ok: false, outcome: "invalid_ride" };
-		const rideDate = wallClock.slice(0, 10);
-		const today = localDateInTimezone(nowDate, tz);
-		const yesterday = addDays(today, -1);
-		if (rideDate !== today && rideDate !== yesterday) {
+		const freshness = rideFreshness(activity.records, tz, nowDate);
+		if (!freshness) return { ok: false, outcome: "invalid_ride" };
+		if (!freshness.isFresh) {
 			return { ok: false, outcome: "stale_ride" };
 		}
+		const { wallClock, rideDate, today } = freshness;
 		const planRead = await deps.readPlan(
 			trigger.userId,
 			addDays(rideDate, -1),
@@ -593,29 +566,6 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 	return { runTrigger: run };
 }
 
-function defaultLoadActivityByRideKey(
-	userId: string,
-	rideKey: string,
-): Promise<ProactiveActivity | null> {
-	const row = db
-		.prepare(
-			`SELECT id, summary, records, laps, intervals, analysis
-			   FROM activities WHERE user_id = ? AND ride_ref = ?
-			   ORDER BY created_at DESC LIMIT 1`,
-		)
-		.get(userId, rideKey) as
-		| {
-				id: string;
-				summary: string;
-				records: string;
-				laps: string;
-				intervals: string;
-				analysis: string | null;
-		  }
-		| undefined;
-	return Promise.resolve(row ? activityFromRow(row) : null);
-}
-
 export const proactiveRunner = createProactiveRunner({
 	triggerRepo: coachTriggerRepo,
 	settingsRepo: proactiveSettingsRepo,
@@ -624,7 +574,8 @@ export const proactiveRunner = createProactiveRunner({
 	readPlan: readProactivePlan,
 	hasHealth: hasHealthForLocalDate,
 	resolveHealth: resolveActiveHealthContext,
-	loadActivityByRideKey: defaultLoadActivityByRideKey,
+	loadActivityByRideKey: async (userId, rideKey) =>
+		loadProactiveActivityByRideKey(userId, rideKey),
 	loadActivitiesInWindow: loadActivitiesInWindowForUser,
 	loadSessionsInWindow,
 	isIntervalsIcuConnected,

@@ -198,9 +198,15 @@ export async function resolveActiveHealthContext(
 		context,
 		sourceLabel,
 		formatted: context ? formatHealthContext(context, sourceLabel) : "",
-		newestRelevantDate: context
-			? newestRelevantHealthDateForSource(userId, source, db, options.freshDate)
-			: null,
+		newestRelevantDate:
+			context && options.freshDate
+				? newestRelevantHealthDateForSource(
+						userId,
+						source,
+						db,
+						options.freshDate,
+					)
+				: null,
 	});
 
 	if (policy.setting === "health_auto_export") {

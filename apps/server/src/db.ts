@@ -717,13 +717,10 @@ db.exec(PROACTIVE_SCHEMA);
 
 // Proactive coach settings columns on user_settings.
 addColumn("user_settings", "proactive_enabled INTEGER NOT NULL DEFAULT 0");
-try {
-	db.exec(
-		`ALTER TABLE user_settings ADD COLUMN proactive_kinds TEXT NOT NULL DEFAULT '{"rideDebrief":true,"readiness":true,"missedWorkout":true}'`,
-	);
-} catch {
-	/* column already exists */
-}
+addColumn(
+	"user_settings",
+	`proactive_kinds TEXT NOT NULL DEFAULT '{"rideDebrief":true,"readiness":true,"missedWorkout":true}'`,
+);
 addColumn("user_settings", "proactive_push INTEGER NOT NULL DEFAULT 1");
 addColumn(
 	"user_settings",
@@ -776,7 +773,6 @@ try {
 					};
 					updateRideRef.run(
 						rideReferenceFromSourceColumns({
-							id: row.id,
 							columns: {
 								stravaActivityId: row.strava_activity_id,
 								wahooActivityId: row.wahoo_activity_id,

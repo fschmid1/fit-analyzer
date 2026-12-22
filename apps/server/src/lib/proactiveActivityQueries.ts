@@ -1,4 +1,9 @@
-import type { ActivitySummary, StoredRecord } from "@fit-analyzer/shared";
+import type {
+	ActivitySummary,
+	Interval,
+	LapMarker,
+	StoredRecord,
+} from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
 import { crossTrainingSessionRepo } from "./crossTrainingSessionRepo.js";
@@ -35,6 +40,15 @@ export async function resolveRideKeyForActivity(
 		.prepare("SELECT ride_ref FROM activities WHERE id = ? AND user_id = ?")
 		.get(activityId, userId) as { ride_ref: string | null } | undefined;
 	return row?.ride_ref ?? null;
+}
+
+export interface ProactiveActivity {
+	id: string;
+	summary: ActivitySummary;
+	records: StoredRecord[];
+	laps: LapMarker[];
+	intervals: Interval[];
+	analysis: string | null;
 }
 
 export interface ActivityForProactiveMatching {
@@ -100,4 +114,37 @@ export function loadSessionsInWindow(
 			durationSeconds: session.durationSeconds,
 			name: session.name,
 		}));
+}
+
+/** Load one ride with everything a debrief prompt needs, by stable ride_ref. */
+export function loadProactiveActivityByRideKey(
+	userId: string,
+	rideKey: string,
+	database: Database = db,
+): ProactiveActivity | null {
+	const row = database
+		.prepare(
+			`SELECT id, summary, records, laps, intervals, analysis
+			   FROM activities WHERE user_id = ? AND ride_ref = ?
+			   ORDER BY created_at DESC LIMIT 1`,
+		)
+		.get(userId, rideKey) as
+		| {
+				id: string;
+				summary: string;
+				records: string;
+				laps: string;
+				intervals: string;
+				analysis: string | null;
+		  }
+		| undefined;
+	if (!row) return null;
+	return {
+		id: row.id,
+		summary: JSON.parse(row.summary) as ActivitySummary,
+		records: JSON.parse(row.records) as StoredRecord[],
+		laps: JSON.parse(row.laps) as LapMarker[],
+		intervals: JSON.parse(row.intervals || "[]") as Interval[],
+		analysis: row.analysis,
+	};
 }

@@ -1,12 +1,11 @@
 import type { ActivitySummary, StoredRecord } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
-import { addDays } from "@fit-analyzer/shared";
 import { db } from "../db.js";
 import { coachTriggerRepo, type CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { hasHealthForLocalDate } from "./athleteHealthContext.js";
 import { localDateInTimezone } from "./wallClock.js";
 import { rideReferenceFromSourceColumns } from "./rideReference.js";
-import { rideWallClock } from "./proactiveMatching.js";
+import { rideFreshness } from "./proactiveMatching.js";
 import {
 	proactiveSettingsRepo,
 	type ProactiveSettingsRepo,
@@ -61,18 +60,13 @@ export function maybeEnqueueRideDebrief(
 		(deps.getTimezone
 			? deps.getTimezone(userId)
 			: getTrainingTimezone(userId)) || "UTC";
-	const wallClock = rideWallClock(records, timezone);
-	if (!wallClock) return false;
-	const rideDate = wallClock.slice(0, 10);
 	const now = deps.now ?? new Date();
-	const today = localDateInTimezone(now, timezone);
-	const yesterday = addDays(today, -1);
-	if (rideDate !== today && rideDate !== yesterday) return false;
+	const freshness = rideFreshness(records, timezone, now);
+	if (!freshness?.isFresh) return false;
 
 	let rideKey = row.ride_ref;
 	if (!rideKey) {
 		rideKey = rideReferenceFromSourceColumns({
-			id: activityId,
 			columns: {
 				stravaActivityId: row.strava_activity_id,
 				wahooActivityId: row.wahoo_activity_id,

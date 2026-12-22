@@ -7,6 +7,7 @@ import { createProactiveSettingsRepo } from "./proactiveSettings.js";
 import { maybeEnqueueRideDebrief } from "./proactiveTriggers.js";
 import { importActivity } from "./activityImporter.js";
 import { createCoachRoutes } from "../routes/coach.js";
+import { loadProactiveActivityByRideKey } from "./proactiveActivityQueries.js";
 
 const NOW = new Date("2026-12-16T10:00:00.000Z");
 const RIDE_TIME = "2026-12-16T09:00:00.000Z";
@@ -193,14 +194,8 @@ describe("ride debrief flow across re-imports", () => {
 			resolveActivityIdsByRideKeys: async (userId, rideKeys) => {
 				const map = new Map<string, string>();
 				for (const rideKey of rideKeys) {
-					const row = db
-						.prepare(
-							`SELECT id FROM activities
-							  WHERE user_id = ? AND ride_ref = ?
-							  ORDER BY created_at DESC LIMIT 1`,
-						)
-						.get(userId, rideKey) as { id: string } | undefined;
-					if (row) map.set(rideKey, row.id);
+					const activity = loadProactiveActivityByRideKey(userId, rideKey, db);
+					if (activity) map.set(rideKey, activity.id);
 				}
 				return map;
 			},

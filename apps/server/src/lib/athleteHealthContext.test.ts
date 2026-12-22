@@ -125,11 +125,21 @@ describe("hasHealthForLocalDate", () => {
 			JSON.stringify({ dailyRestingHeartRateBpm: 48 }),
 		);
 		expect(
-			newestRelevantHealthDateForSource("u3", "health_auto_export", db),
+			newestRelevantHealthDateForSource(
+				"u3",
+				"health_auto_export",
+				db,
+				"2026-12-16",
+			),
 		).toBe("2026-12-15");
-		expect(newestRelevantHealthDateForSource("u3", "openwearables", db)).toBe(
-			"2026-12-16",
-		);
+		expect(
+			newestRelevantHealthDateForSource(
+				"u3",
+				"openwearables",
+				db,
+				"2026-12-16",
+			),
+		).toBe("2026-12-16");
 		db.prepare(
 			"INSERT INTO health_daily_history (user_id, source, date, data) VALUES (?, ?, ?, ?)",
 		).run(
@@ -138,9 +148,14 @@ describe("hasHealthForLocalDate", () => {
 			"2026-12-17",
 			JSON.stringify({ dailyRestingHeartRateBpm: 47 }),
 		);
-		expect(newestRelevantHealthDateForSource("u3", "openwearables", db)).toBe(
-			"2026-12-17",
-		);
+		expect(
+			newestRelevantHealthDateForSource(
+				"u3",
+				"openwearables",
+				db,
+				"2026-12-18",
+			),
+		).toBe("2026-12-17");
 		expect(
 			newestRelevantHealthDateForSource(
 				"u3",

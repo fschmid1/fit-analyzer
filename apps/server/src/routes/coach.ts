@@ -79,11 +79,9 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 		return toCoachCheckin(record, timezone, activityIds);
 	};
 
-	const requireUser = (c: {
-		req: { header: (name: string) => string | undefined };
-	}) => {
+	const requireUser = (c: AuthentikContext): string | null => {
 		try {
-			return getUserId(c as never);
+			return getUserId(c);
 		} catch {
 			return null;
 		}

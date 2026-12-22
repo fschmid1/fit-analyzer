@@ -41,10 +41,9 @@ export interface RideReferenceColumns {
 
 /**
  * Resolve a ride reference from the legacy source-id columns, falling back to
- * the FIT reference derived from the row id, records and summary.
+ * the FIT reference derived from the records and summary.
  */
 export function rideReferenceFromSourceColumns(input: {
-	id: string;
 	columns: RideReferenceColumns;
 	records: Pick<StoredRecord, "timestamp">[];
 	summary: Pick<ActivitySummary, "date" | "totalTimerTime">;
@@ -61,7 +60,7 @@ export function rideReferenceFromSourceColumns(input: {
 		columns.stravaActivityId ??
 		columns.wahooActivityId ??
 		columns.intervalsIcuActivityId ??
-		input.id;
+		"";
 	return computeRideReference({
 		source,
 		sourceId,
