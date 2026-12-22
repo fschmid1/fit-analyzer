@@ -1,16 +1,19 @@
-import { Activity, Settings, Upload } from "lucide-react";
+import { Activity, Bell, Settings, Upload } from "lucide-react";
 import { Link, useMatch } from "react-router-dom";
 import type { UserInfo } from "../lib/api";
 import { UserAvatar } from "./UserAvatar";
+import { UnreadBadge } from "./UnreadBadge";
 
 interface HeaderProps {
 	onUploadNew: () => void;
 	user?: UserInfo | null;
+	unreadCount?: number;
 }
 
-export function Header({ onUploadNew, user }: HeaderProps) {
+export function Header({ onUploadNew, user, unreadCount = 0 }: HeaderProps) {
 	const isAnalysis = useMatch("/activity/:id");
 	const isSettings = useMatch("/settings");
+	const isInbox = useMatch("/inbox");
 
 	return (
 		<header className="md:hidden sticky top-0 z-50 flex items-center justify-between gap-3 px-4 py-3 border-b border-[rgba(255,255,255,0.08)] bg-[#101114]/95 backdrop-blur">
@@ -34,6 +37,21 @@ export function Header({ onUploadNew, user }: HeaderProps) {
 						<Upload className="w-[18px] h-[18px]" />
 					</button>
 				)}
+				<Link
+					to="/inbox"
+					className={`relative flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#6aa6ff]/50 ${
+						isInbox
+							? "text-[#b6d2ff] bg-[#6aa6ff]/20"
+							: "text-[#9ca1ab] hover:text-[#f3f4f6] hover:bg-white/[0.06]"
+					}`}
+					title="Inbox"
+				>
+					<Bell className="w-[18px] h-[18px]" />
+					<UnreadBadge
+						count={unreadCount}
+						className="absolute -right-0.5 -top-0.5 text-[9px]"
+					/>
+				</Link>
 				<Link
 					to="/settings"
 					className={`flex items-center justify-center w-9 h-9 rounded-lg transition-colors focus:outline-none focus-visible:ring-1 focus-visible:ring-[#6aa6ff]/50 ${

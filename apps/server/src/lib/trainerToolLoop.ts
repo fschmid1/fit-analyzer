@@ -20,6 +20,12 @@ export interface TrainerToolLoopOptions {
 	threadId?: string;
 	userId: string;
 	tools?: ToolDefinition[];
+	/**
+	 * Execution-time tool whitelist. Defaults to the names in `tools` (or all
+	 * registry tools when `tools` is omitted). A model-supplied name outside
+	 * this set is rejected before executeTool is called.
+	 */
+	allowedToolNames?: string[];
 	maxToolRounds?: number;
 	abortSignal?: AbortSignal;
 }
@@ -77,7 +83,11 @@ export async function* createTrainerToolLoop(
 		options.maxToolRounds && options.maxToolRounds > 0
 			? options.maxToolRounds
 			: DEFAULT_MAX_TOOL_ROUNDS;
-	const tools = options.tools ?? getToolDefinitions();
+	const allTools = options.tools ?? getToolDefinitions();
+	const allowedToolNames = new Set(
+		options.allowedToolNames ?? allTools.map((t) => t.name),
+	);
+	const tools = allTools.filter((t) => allowedToolNames.has(t.name));
 	const messages: ModelMessage[] = [...options.messages];
 
 	// Generate a single messageId that all rounds share so the tanstack
@@ -238,13 +248,18 @@ export async function* createTrainerToolLoop(
 				userId: options.userId,
 				threadId: options.threadId,
 			};
-			const toolResult = await executeTool(
-				obs.name,
-				obs.arguments,
-				toolContext,
-			);
+			const allowed = allowedToolNames.has(obs.name);
+			const toolResult = allowed
+				? await executeTool(obs.name, obs.arguments, toolContext)
+				: {
+						id: "",
+						name: obs.name,
+						content: "",
+						display: null,
+						error: `Tool not allowed: ${obs.name}`,
+					};
 
-			if (!isSilentToolName(obs.name)) {
+			if (!allowed || !isSilentToolName(obs.name)) {
 				yield {
 					type: "TOOL_RESULT",
 					toolCallId: obs.id,

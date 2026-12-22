@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import type { UIMessage } from "@tanstack/ai-react";
 import type { TrainerThread, UIToolCall } from "@fit-analyzer/shared";
 import {
@@ -13,6 +13,7 @@ import {
 	deleteThread,
 	exportTrainerThread,
 	fetchAvailableModels,
+	fetchCheckin,
 	fetchThreads,
 	fetchTrainerHistory,
 	fetchUserSettings,
@@ -32,6 +33,7 @@ import { ThreadSidebar } from "./trainer/ThreadSidebar";
 import { TrainerChat } from "./trainer/TrainerChat";
 import { CoachOnboarding } from "./trainer/CoachOnboarding";
 import { toUIMessage, reconstructToolCalls } from "./trainer/trainerHelpers";
+import { buildCheckinPrefillPrompt } from "../lib/checkinPrefill";
 
 interface TrainerViewProps {
 	initialMessage?: string;
@@ -56,6 +58,10 @@ export function TrainerView({
 	const navigate = useNavigate();
 	const params = useParams<{ threadId?: string }>();
 	const urlThreadId = params.threadId ?? null;
+	const [initialSearchParams] = useSearchParams();
+	const fromCheckinIdRef = useRef<string | null>(
+		initialSearchParams.get("fromCheckin"),
+	);
 
 	const [threads, setThreads] = useState<TrainerThread[]>([]);
 	const [activeThreadId, setActiveThreadId] = useState<string | null>(
@@ -77,6 +83,7 @@ export function TrainerView({
 	const [favorites, setFavorites] = useState<string[]>([]);
 	const [coachOnboarded, setCoachOnboarded] = useState<boolean | null>(null);
 	const [autoSend, setAutoSend] = useState(false);
+	const [prefillReady, setPrefillReady] = useState(!fromCheckinIdRef.current);
 	const [compactingThreadId, setCompactingThreadId] = useState<string | null>(
 		null,
 	);
@@ -142,7 +149,7 @@ export function TrainerView({
 				setActiveThreadId(urlThreadId);
 				return;
 			}
-			if (list.length === 0 && !onboarded) {
+			if (list.length === 0 && !onboarded && !fromCheckinIdRef.current) {
 				setActiveThreadId(null);
 				return;
 			}
@@ -180,6 +187,34 @@ export function TrainerView({
 	useEffect(() => {
 		loadThreads();
 	}, [loadThreads]);
+
+	// "Discuss with coach" carries ?fromCheckin=<id>. Capture it before the
+	// thread navigation replaces the URL, fetch the check-in, and prefill the
+	// textarea — no coach run starts until the athlete sends.
+	useEffect(() => {
+		const checkinId = fromCheckinIdRef.current;
+		if (!checkinId) {
+			setPrefillReady(true);
+			return;
+		}
+		let cancelled = false;
+		fetchCheckin(checkinId)
+			.then((checkin) => {
+				if (cancelled) return;
+				setCurrentInitialInput(buildCheckinPrefillPrompt(checkin));
+				setAutoSend(false);
+				setChatKey((k) => k + 1);
+			})
+			.catch(() => {
+				/* leave the composer empty when the check-in cannot be loaded */
+			})
+			.finally(() => {
+				if (!cancelled) setPrefillReady(true);
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, []);
 
 	useEffect(() => {
 		fetchAvailableModels()
@@ -328,6 +363,7 @@ export function TrainerView({
 				if (activeThreadId === threadId) {
 					const fallbackId = next.length > 0 ? next[next.length - 1].id : null;
 					setActiveThreadId(fallbackId);
+					setCurrentInitialInput("");
 					navigate(fallbackId ? `/trainer/${fallbackId}` : "/trainer", {
 						replace: true,
 					});
@@ -343,6 +379,7 @@ export function TrainerView({
 			const newThread = await forkThread(threadId);
 			setThreads((prev) => [...prev, newThread]);
 			setActiveThreadId(newThread.id);
+			setCurrentInitialInput("");
 			navigate(`/trainer/${newThread.id}`, { replace: true });
 		},
 		[navigate],
@@ -479,6 +516,18 @@ export function TrainerView({
 					favorites={favorites}
 					onToggleFavorite={handleToggleFavorite}
 				/>
+			);
+		}
+
+		if (!prefillReady) {
+			return (
+				<div className="flex-1 flex items-center justify-center">
+					<span className="flex gap-1.5">
+						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:0ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:150ms]" />
+						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:300ms]" />
+					</span>
+				</div>
 			);
 		}
 

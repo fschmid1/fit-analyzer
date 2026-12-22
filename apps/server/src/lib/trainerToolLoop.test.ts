@@ -100,3 +100,102 @@ describe("createTrainerToolLoop silent tools", () => {
 		).toBe(true);
 	});
 });
+
+describe("createTrainerToolLoop execution-time whitelist", () => {
+	it("rejects a disallowed tool name without executing its handler", async () => {
+		let executed = 0;
+		const disallowedDefinition: ToolDefinition = {
+			name: "sync_training_plan",
+			description: "test",
+			parameters: { type: "object", properties: {}, required: [] },
+		};
+		const allowedDefinition: ToolDefinition = {
+			name: "activity_lookup",
+			description: "test",
+			parameters: { type: "object", properties: {}, required: [] },
+		};
+		registerTool(disallowedDefinition, async () => {
+			executed++;
+			return {
+				id: "",
+				name: "sync_training_plan",
+				content: "should not run",
+				display: null,
+			};
+		});
+		registerTool(allowedDefinition, async () => ({
+			id: "",
+			name: "activity_lookup",
+			content: "ok",
+			display: null,
+		}));
+
+		const responses = [
+			sse([
+				{
+					choices: [
+						{
+							delta: {
+								tool_calls: [
+									{
+										index: 0,
+										id: "call_bad",
+										function: {
+											name: "sync_training_plan",
+											arguments: "{}",
+										},
+									},
+								],
+							},
+							finish_reason: "tool_calls",
+						},
+					],
+				},
+			]),
+			sse([
+				{
+					choices: [
+						{
+							delta: { content: "Refused." },
+							finish_reason: "stop",
+						},
+					],
+				},
+			]),
+		];
+		const sentBodies: Array<{
+			tools?: Array<{ function: { name: string } }>;
+		}> = [];
+		globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+			if (init?.body) {
+				sentBodies.push(JSON.parse(String(init.body)));
+			}
+			const body = responses.shift() ?? "";
+			return new Response(body, { status: 200 });
+		}) as unknown as typeof fetch;
+
+		const chunks: Array<{ type: string; toolName?: string; error?: string }> =
+			[];
+		for await (const chunk of createTrainerToolLoop({
+			baseUrl: "http://example.test",
+			apiKey: "key",
+			model: "test-model",
+			systemPrompt: "system",
+			messages: [{ role: "user", content: "hi" }],
+			provider: "openrouter",
+			userId: "user-a",
+			tools: [disallowedDefinition, allowedDefinition],
+			allowedToolNames: ["activity_lookup"],
+		})) {
+			chunks.push(chunk as { type: string; toolName?: string; error?: string });
+		}
+
+		expect(executed).toBe(0);
+		expect(sentBodies[0]?.tools?.map((t) => t.function.name)).toEqual([
+			"activity_lookup",
+		]);
+		const toolResult = chunks.find((c) => c.type === "TOOL_RESULT");
+		expect(toolResult?.toolName).toBe("sync_training_plan");
+		expect(toolResult?.error).toContain("not allowed");
+	});
+});

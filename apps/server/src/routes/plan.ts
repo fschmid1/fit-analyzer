@@ -12,6 +12,8 @@ import {
 } from "../lib/planTargets.js";
 import { readTrainingPlan } from "../lib/trainingPlan.js";
 import { getTrainingTimezone } from "../lib/trainingTimezone.js";
+import { addDays } from "@fit-analyzer/shared";
+import { planEventWindow } from "../lib/planSyncCore.js";
 
 /**
  * Plan routes, independent of any one target (ADR-0005): the plan is read back
@@ -30,7 +32,34 @@ plan.get("/", async (c) => {
 		return c.json({ error: "Unauthorized" }, 401);
 	}
 
+	const dateParam = c.req.query("date");
+	if (dateParam !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+		return c.json({ error: "date must be YYYY-MM-DD" }, 400);
+	}
+
 	try {
+		if (dateParam) {
+			const forward = planEventWindow(new Date());
+			const inForwardRange =
+				dateParam >= addDays(forward.oldest, -30) &&
+				dateParam <= forward.newest;
+			const requestedOldest = addDays(dateParam, -7);
+			const requestedNewest = addDays(dateParam, 7);
+			const oldest =
+				inForwardRange && forward.oldest < requestedOldest
+					? forward.oldest
+					: requestedOldest;
+			const newest =
+				inForwardRange && forward.newest > requestedNewest
+					? forward.newest
+					: requestedNewest;
+			return c.json(
+				await readTrainingPlan(userId, {
+					includeStarted: true,
+					window: { oldest, newest },
+				}),
+			);
+		}
 		return c.json(await readTrainingPlan(userId));
 	} catch (err) {
 		return c.json(

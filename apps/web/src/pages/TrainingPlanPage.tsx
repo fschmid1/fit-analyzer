@@ -24,7 +24,9 @@ import {
 	PlanWeekCalendar,
 	type PlanWeekGroup,
 } from "../components/plan/PlanWeekCalendar";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
+import { InlineCheckinStrip } from "../components/InlineCheckinStrip";
+import { useInlineCheckin } from "../hooks/useInlineCheckin";
 
 /** Group workouts into Mon–Sun Plan weeks, oldest week first. */
 function groupByWeek(workouts: PlanWorkout[]): PlanWeekGroup[] {
@@ -50,13 +52,17 @@ export function TrainingPlanPage() {
 	const [notice, setNotice] = useState<string | null>(null);
 	const [trainingStateReloadKey, setTrainingStateReloadKey] = useState(0);
 	const [selectedWeekKey, setSelectedWeekKey] = useState<string | null>(null);
+	const [searchParams] = useSearchParams();
+	const dateParam = searchParams.get("date");
+	const validDateParam =
+		dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
 	const ftp = useFtp();
 
-	const load = useCallback(async () => {
+	const load = useCallback(async (focusDate: string | null) => {
 		setLoading(true);
 		setError(null);
 		try {
-			setPlan(await fetchTrainingPlan());
+			setPlan(await fetchTrainingPlan(focusDate));
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Failed to load plan");
 		} finally {
@@ -65,8 +71,16 @@ export function TrainingPlanPage() {
 	}, []);
 
 	useEffect(() => {
-		load();
-	}, [load]);
+		void load(validDateParam);
+	}, [load, validDateParam]);
+
+	useEffect(() => {
+		setSelectedWeekKey(validDateParam ? planWeekFor(validDateParam).key : null);
+	}, [validDateParam]);
+
+	const readinessCheckin = useInlineCheckin(
+		plan?.today ? { date: plan.today, kind: "readiness" as const } : null,
+	);
 
 	const handleRefresh = useCallback(async () => {
 		setRefreshing(true);
@@ -74,7 +88,9 @@ export function TrainingPlanPage() {
 		setNotice(null);
 		try {
 			const result = await refreshTrainingPlan();
-			setPlan(result.plan);
+			setPlan(
+				validDateParam ? await fetchTrainingPlan(validDateParam) : result.plan,
+			);
 			setTrainingStateReloadKey((k) => k + 1);
 			setNotice(`Plan refreshed for ${result.weekKey}.`);
 		} catch (err) {
@@ -82,7 +98,7 @@ export function TrainingPlanPage() {
 		} finally {
 			setRefreshing(false);
 		}
-	}, []);
+	}, [validDateParam]);
 
 	const weeks = useMemo(() => groupByWeek(plan?.workouts ?? []), [plan]);
 
@@ -304,11 +320,16 @@ export function TrainingPlanPage() {
 							</div>
 						)}
 
+						{readinessCheckin && (
+							<InlineCheckinStrip checkin={readinessCheckin} />
+						)}
+
 						{activeWeek && (
 							<PlanWeekCalendar
 								week={activeWeek}
 								today={plan.today}
 								ftp={ftp}
+								focusDate={validDateParam}
 							/>
 						)}
 					</>

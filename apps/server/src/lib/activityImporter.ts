@@ -10,6 +10,7 @@ import { inferLocationFromActivities } from "./athleteStats.js";
 import { wallClockMs } from "./wallClock.js";
 import { queueActivityAnalysis } from "./activityAnalysis.js";
 import { enqueueStravaDescription } from "./stravaDescriptionWiring.js";
+import { computeRideReference } from "./rideReference.js";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -121,6 +122,14 @@ const columnBySource: Record<ActivitySource, string | null> = {
 
 // ─── Prepared-statement cache ─────────────────────────────────────────────────
 
+interface ExistingActivityRow {
+	id: string;
+	summary: string;
+	records: string;
+	laps: string;
+	ride_ref: string | null;
+}
+
 interface Statements {
 	/** Per-source duplicate check. Null for sources without a dedup column. */
 	checkExisting: Partial<
@@ -223,23 +232,14 @@ function getStatements(db: Database): Statements {
 			),
 		},
 		fetchExisting: {
-			strava: db.prepare<
-				{ id: string; summary: string; records: string; laps: string },
-				[string, string]
-			>(
-				"SELECT id, summary, records, laps FROM activities WHERE user_id = ? AND strava_activity_id = ?",
+			strava: db.prepare<ExistingActivityRow, [string, string]>(
+				"SELECT id, summary, records, laps, ride_ref FROM activities WHERE user_id = ? AND strava_activity_id = ?",
 			),
-			wahoo: db.prepare<
-				{ id: string; summary: string; records: string; laps: string },
-				[string, string]
-			>(
-				"SELECT id, summary, records, laps FROM activities WHERE user_id = ? AND wahoo_activity_id = ?",
+			wahoo: db.prepare<ExistingActivityRow, [string, string]>(
+				"SELECT id, summary, records, laps, ride_ref FROM activities WHERE user_id = ? AND wahoo_activity_id = ?",
 			),
-			"intervals-icu": db.prepare<
-				{ id: string; summary: string; records: string; laps: string },
-				[string, string]
-			>(
-				"SELECT id, summary, records, laps FROM activities WHERE user_id = ? AND intervals_icu_activity_id = ?",
+			"intervals-icu": db.prepare<ExistingActivityRow, [string, string]>(
+				"SELECT id, summary, records, laps, ride_ref FROM activities WHERE user_id = ? AND intervals_icu_activity_id = ?",
 			),
 		},
 		deleteExisting: {
@@ -256,8 +256,8 @@ function getStatements(db: Database): Statements {
 		insert: db.prepare(
 			`INSERT INTO activities
           (id, date, summary, records, laps, intervals, user_id,
-           strava_activity_id, wahoo_activity_id, intervals_icu_activity_id)
-         VALUES (?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
+           strava_activity_id, wahoo_activity_id, intervals_icu_activity_id, ride_ref)
+         VALUES (?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`,
 		),
 		sameRideCandidates: db.prepare<
 			{
@@ -316,12 +316,7 @@ export async function importActivity(
 	const deleteStmt = dedupColumn ? stmts.deleteExisting[source] : undefined;
 
 	const existing = fetchStmt
-		? (fetchStmt.get(userId, sourceActivityId) as {
-				id: string;
-				summary: string;
-				records: string;
-				laps: string;
-			} | null)
+		? (fetchStmt.get(userId, sourceActivityId) as ExistingActivityRow | null)
 		: null;
 
 	if (source === "intervals-icu" && !existing) {
@@ -359,6 +354,16 @@ export async function importActivity(
 	const stravaId = source === "strava" ? sourceActivityId : null;
 	const wahooId = source === "wahoo" ? sourceActivityId : null;
 	const intervalsIcuId = source === "intervals-icu" ? sourceActivityId : null;
+	// Preserve the original stable ride reference across re-imports; a FIT
+	// upload later stamped with an intervals.icu id keeps its fit: reference.
+	const rideRef =
+		existing?.ride_ref ??
+		computeRideReference({
+			source,
+			sourceId: sourceActivityId,
+			records,
+			summary,
+		});
 
 	const tx = db.transaction(() => {
 		if (existing && deleteStmt) {
@@ -374,6 +379,7 @@ export async function importActivity(
 			stravaId,
 			wahooId,
 			intervalsIcuId,
+			rideRef,
 		);
 	});
 	tx();

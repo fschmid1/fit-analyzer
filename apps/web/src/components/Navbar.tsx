@@ -5,18 +5,21 @@ import {
 	Calendar,
 	CalendarClock,
 	History,
+	Inbox,
 	Settings,
 	Upload,
 } from "lucide-react";
 import { NavLink, useMatch } from "react-router-dom";
 import type { UserInfo } from "../lib/api";
 import { UserAvatar } from "./UserAvatar";
+import { UnreadBadge } from "./UnreadBadge";
 
 const NAV_ITEMS = [
 	{ to: "/", label: "History", icon: History, end: true },
 	{ to: "/trainer", label: "Trainer", icon: BotMessageSquare, end: false },
 	{ to: "/stats", label: "Stats", icon: BarChart3, end: false },
 	{ to: "/plan", label: "Plan", icon: CalendarClock, end: false },
+	{ to: "/inbox", label: "Inbox", icon: Inbox, end: false },
 	{ to: "/events", label: "Events", icon: Calendar, end: false },
 ] as const;
 
@@ -25,9 +28,10 @@ const MOBILE_TAB_ITEMS = NAV_ITEMS;
 interface SidebarProps {
 	onUploadNew: () => void;
 	user?: UserInfo | null;
+	unreadCount?: number;
 }
 
-export function Sidebar({ onUploadNew, user }: SidebarProps) {
+export function Sidebar({ onUploadNew, user, unreadCount = 0 }: SidebarProps) {
 	const isAnalysis = useMatch("/activity/:id");
 
 	return (
@@ -78,6 +82,12 @@ export function Sidebar({ onUploadNew, user }: SidebarProps) {
 										}`}
 									/>
 									{item.label}
+									{item.to === "/inbox" && (
+										<UnreadBadge
+											count={unreadCount}
+											className="ml-auto min-w-5 px-1.5 py-0.5"
+										/>
+									)}
 								</>
 							)}
 						</NavLink>
@@ -144,7 +154,7 @@ export function Sidebar({ onUploadNew, user }: SidebarProps) {
 	);
 }
 
-export function MobileTabBar() {
+export function MobileTabBar({ unreadCount = 0 }: { unreadCount?: number }) {
 	return (
 		<nav className="md:hidden shrink-0 flex items-stretch border-t border-[rgba(255,255,255,0.09)] bg-[#17181c]/95 backdrop-blur pb-[env(safe-area-inset-bottom)]">
 			{MOBILE_TAB_ITEMS.map((item) => {
@@ -165,11 +175,17 @@ export function MobileTabBar() {
 						{({ isActive }) => (
 							<>
 								<span
-									className={`flex items-center justify-center rounded-full px-3 py-1 transition-colors ${
+									className={`relative flex items-center justify-center rounded-full px-3 py-1 transition-colors ${
 										isActive ? "bg-[#6aa6ff]/20" : ""
 									}`}
 								>
 									<Icon className="w-5 h-5" />
+									{item.to === "/inbox" && (
+										<UnreadBadge
+											count={unreadCount}
+											className="absolute -right-1 -top-1 text-[9px]"
+										/>
+									)}
 								</span>
 								{item.label}
 							</>

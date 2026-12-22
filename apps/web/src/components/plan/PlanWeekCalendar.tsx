@@ -325,10 +325,12 @@ export function PlanWeekCalendar({
 	week,
 	today,
 	ftp,
+	focusDate,
 }: {
 	week: PlanWeekGroup;
 	today: string | null;
 	ftp: number | null;
+	focusDate?: string | null;
 }) {
 	const byDate = new Map<string, PlanWorkout[]>();
 	for (const workout of week.workouts) {
@@ -382,7 +384,7 @@ export function PlanWeekCalendar({
 							key={day.date}
 							className={`flex flex-col gap-2 border-b border-[rgba(255,255,255,0.06)] p-2.5 lg:min-h-[10.5rem] lg:border-b-0 lg:border-r lg:last:border-r-0 ${
 								isToday ? "bg-[#6aa6ff]/[0.07]" : ""
-							} ${hasWorkouts ? "" : "hidden lg:flex"}`}
+							} ${day.date === focusDate ? "ring-1 ring-inset ring-[#6aa6ff]/40" : ""} ${hasWorkouts ? "" : "hidden lg:flex"}`}
 						>
 							<header className="flex items-center justify-between gap-1">
 								<span

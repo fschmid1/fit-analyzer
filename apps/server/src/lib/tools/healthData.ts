@@ -5,123 +5,14 @@ import {
 	computeActivityStats,
 	computeAllTimeEstimates,
 } from "../athleteStats.js";
-import { getHaeHealthContext } from "../haeClient.js";
-import {
-	getOwBodySummary,
-	getOwUserId,
-	getRawHealthContext,
-} from "../owClient.js";
-import type { HealthContext } from "@fit-analyzer/shared";
+import { getOwBodySummary, getOwUserId } from "../owClient.js";
 import { readCrossTrainingPrompt } from "../crossTrainingContext.js";
+import {
+	formatHealthContext,
+	resolveActiveHealthContext,
+} from "../athleteHealthContext.js";
 
 const TRAINER_HEALTH_LOOKBACK_DAYS = 90;
-
-function formatSleepDuration(minutes: number): string {
-	const h = Math.floor(minutes / 60);
-	const m = Math.round(minutes % 60);
-	return `${h}h ${String(m).padStart(2, "0")}m`;
-}
-
-function formatHealthContext(ctx: HealthContext, sourceLabel: string): string {
-	const parts: string[] = [];
-	parts.push(
-		`*Health data retrieved from ${sourceLabel} — this is live, up-to-date data.*`,
-	);
-
-	if (ctx.rhr?.current != null) {
-		let rhrLine = `- Resting Heart Rate: ${ctx.rhr.current} bpm`;
-		if (ctx.rhr.trend7d != null) {
-			rhrLine += ` (7-day avg: ${ctx.rhr.trend7d} bpm)`;
-			if (ctx.rhr.status === "elevated") {
-				rhrLine +=
-					" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
-			}
-		}
-		parts.push(rhrLine);
-	}
-
-	if (ctx.morningHeartRate?.current != null) {
-		let mhrLine = `- Morning Heart Rate: ${ctx.morningHeartRate.current} bpm`;
-		if (ctx.morningHeartRate.trend7d != null) {
-			mhrLine += ` (7-day avg: ${ctx.morningHeartRate.trend7d} bpm)`;
-			if (ctx.morningHeartRate.status === "elevated") {
-				mhrLine +=
-					" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
-			}
-		}
-		parts.push(mhrLine);
-	}
-
-	if (ctx.hrv?.current != null) {
-		let hrvLine = `- HRV: ${ctx.hrv.current} ms`;
-		if (ctx.hrv.trend7d != null) {
-			hrvLine += ` (7-day avg: ${ctx.hrv.trend7d} ms)`;
-			if (ctx.hrv.status === "lower") {
-				hrvLine +=
-					" ⚠ Declining — may indicate accumulated stress or overtraining.";
-			}
-		}
-		parts.push(hrvLine);
-	}
-
-	if (ctx.respiratoryRate?.current != null) {
-		let rrLine = `- Respiratory Rate: ${ctx.respiratoryRate.current} rpm`;
-		if (ctx.respiratoryRate.trend7d != null) {
-			rrLine += ` (7-day avg: ${ctx.respiratoryRate.trend7d} rpm)`;
-		}
-		parts.push(rrLine);
-	}
-
-	if (ctx.spo2?.current != null) {
-		let spo2Line = `- SpO2: ${ctx.spo2.current}%`;
-		if (ctx.spo2.trend7d != null) {
-			spo2Line += ` (7-day avg: ${ctx.spo2.trend7d}%)`;
-		}
-		parts.push(spo2Line);
-	}
-
-	if (ctx.temperature?.current != null) {
-		parts.push(
-			`- Body Temperature: ${ctx.temperature.current}°C (${ctx.temperature.status})`,
-		);
-	}
-
-	if (ctx.sleep) {
-		if (ctx.sleep.avgDurationMinutes7d != null) {
-			parts.push(
-				`- Average Sleep (7 days): ${formatSleepDuration(ctx.sleep.avgDurationMinutes7d)}`,
-			);
-		}
-		if (ctx.sleep.avgEfficiencyPercent7d != null) {
-			parts.push(
-				`- Average Sleep Efficiency (7 days): ${ctx.sleep.avgEfficiencyPercent7d}%`,
-			);
-		}
-		if (ctx.sleep.avgStages7d) {
-			const s = ctx.sleep.avgStages7d;
-			parts.push(
-				`- Avg Sleep Stages (7d): Awake ${s.awakeMinutes}m, Light ${s.lightMinutes}m, Deep ${s.deepMinutes}m, REM ${s.remMinutes}m`,
-			);
-		}
-		if (ctx.sleep.recentNights.length > 0) {
-			const last = ctx.sleep.recentNights[0];
-			if (last.durationMinutes > 0) {
-				let lastNight = `- Last Night's Sleep (${last.date}): ${formatSleepDuration(last.durationMinutes)}`;
-				if (last.quality) {
-					lastNight += `, Quality: ${last.quality}`;
-				}
-				if (last.stages) {
-					lastNight += `, Stages: Awake ${last.stages.awakeMinutes}m, Light ${last.stages.lightMinutes}m, Deep ${last.stages.deepMinutes}m, REM ${last.stages.remMinutes}m`;
-				}
-				parts.push(lastNight);
-			}
-		}
-	}
-
-	if (parts.length <= 1) return "";
-
-	return parts.join("\n");
-}
 
 function formatBodyComposition(
 	body: Awaited<ReturnType<typeof getOwBodySummary>>,
@@ -229,61 +120,6 @@ function getLookbackDateRange(): { startDate: string; endDate: string } {
 	start.setDate(start.getDate() - TRAINER_HEALTH_LOOKBACK_DAYS);
 	const fmt = (d: Date) => d.toISOString().split("T")[0];
 	return { startDate: fmt(start), endDate: fmt(end) };
-}
-
-type HealthSourceResolved = {
-	context: HealthContext | null;
-	sourceLabel: string;
-};
-
-async function resolveActiveHealthContext(
-	userId: string,
-): Promise<HealthSourceResolved> {
-	// Import db lazily to avoid circular dependency
-	const { db } = await import("../../db.js");
-	const getHealthSourceStmt = db.prepare(
-		"SELECT health_source FROM user_settings WHERE user_id = ?",
-	);
-	const row = getHealthSourceStmt.get(userId);
-	const healthSource =
-		(row as { health_source: string } | undefined)?.health_source ??
-		"openwearables";
-
-	const tryHae = async (): Promise<HealthContext | null> => {
-		try {
-			return await getHaeHealthContext(userId);
-		} catch (err) {
-			console.warn("[health_data] HAE health context fetch failed:", err);
-			return null;
-		}
-	};
-	const tryOw = async () => {
-		try {
-			return await getRawHealthContext(userId);
-		} catch (err) {
-			console.warn("[health_data] OW health context fetch failed:", err);
-			return null;
-		}
-	};
-
-	if (healthSource === "health_auto_export") {
-		const ctx = await tryHae();
-		if (ctx) return { context: ctx, sourceLabel: "Health Auto Export" };
-		const ow = await tryOw();
-		if (ow) return { context: ow, sourceLabel: "OpenWearables" };
-		return { context: null, sourceLabel: "OpenWearables" };
-	}
-	if (healthSource === "auto") {
-		const haeCtx = await tryHae();
-		if (haeCtx) return { context: haeCtx, sourceLabel: "Health Auto Export" };
-		const owCtx = await tryOw();
-		if (owCtx) return { context: owCtx, sourceLabel: "OpenWearables" };
-		return { context: null, sourceLabel: "OpenWearables" };
-	}
-	// openwearables (default)
-	const ow = await tryOw();
-	if (ow) return { context: ow, sourceLabel: "OpenWearables" };
-	return { context: null, sourceLabel: "OpenWearables" };
 }
 
 export const healthDataDefinition: ToolDefinition = {

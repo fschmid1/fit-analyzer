@@ -1,4 +1,5 @@
 import { Database } from "bun:sqlite";
+import { PROACTIVE_SCHEMA } from "./proactiveSchema.js";
 
 /**
  * Create an in-memory SQLite database with the trainer_chats, trainer_messages,
@@ -118,8 +119,30 @@ export function createTestDb(): Database {
 		CREATE TABLE user_settings (
 			user_id TEXT PRIMARY KEY,
 			compare_thread_ids TEXT NOT NULL DEFAULT '[]',
-			compare_enabled INTEGER NOT NULL DEFAULT 0
+			compare_enabled INTEGER NOT NULL DEFAULT 0,
+			training_timezone TEXT,
+			health_source TEXT NOT NULL DEFAULT 'openwearables',
+			proactive_enabled INTEGER NOT NULL DEFAULT 0,
+			proactive_kinds TEXT NOT NULL DEFAULT '{"rideDebrief":true,"readiness":true,"missedWorkout":true}',
+			proactive_push INTEGER NOT NULL DEFAULT 1,
+			proactive_quiet_start TEXT NOT NULL DEFAULT '22:00',
+			proactive_quiet_end TEXT NOT NULL DEFAULT '07:00',
+			proactive_max_pushes_per_day INTEGER NOT NULL DEFAULT 2,
+			proactive_missed_check_date TEXT,
+			proactive_processed_date TEXT,
+			proactive_processed_count INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE TABLE google_tokens (
+			user_id TEXT PRIMARY KEY,
+			tz TEXT,
+			calendar_id TEXT
+		);
+		CREATE TABLE intervals_icu_connections (
+			user_id TEXT PRIMARY KEY,
+			api_key TEXT,
+			key_valid INTEGER
 		);
 	`);
+	database.exec(PROACTIVE_SCHEMA);
 	return database;
 }

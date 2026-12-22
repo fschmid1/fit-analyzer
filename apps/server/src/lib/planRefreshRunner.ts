@@ -1,13 +1,7 @@
 import type { ModelMessage } from "@tanstack/ai";
 import type { PlanSyncResult, UIToolCall } from "@fit-analyzer/shared";
-import { getCoachModelSettings } from "./coachSettings.js";
-import { getProviderConfig } from "./providerConfig.js";
+import { runServerCoachRun } from "./serverCoachRun.js";
 import { getToolDefinitions } from "./tools/registry.js";
-import { createTrainerToolLoop } from "./trainerToolLoop.js";
-import {
-	accumulateChunk,
-	createLoopAccumulator,
-} from "./trainerLoopAccumulator.js";
 import { hasPlanTarget } from "./planGuidance.js";
 import { buildCoachSystemPrompt } from "./coachSystemPrompt.js";
 import { mondayOf, planWeekFor } from "@fit-analyzer/shared";
@@ -123,15 +117,6 @@ export async function runPlanRefresh(
 	});
 
 	try {
-		// ADR-0009: the refresh always uses the athlete's global coach model —
-		// there is no thread to carry an override.
-		const model = (await getCoachModelSettings(userId)).coachModel;
-		const providerConfig = await getProviderConfig(model);
-
-		if (!providerConfig.apiKey) {
-			return fail(`${providerConfig.apiKeyEnvName} is not configured`);
-		}
-
 		if (!hasPlanTarget(userId)) {
 			return fail("No plan target is connected");
 		}
@@ -153,28 +138,16 @@ export async function runPlanRefresh(
 			},
 		];
 
-		const accumulated = createLoopAccumulator();
-
-		const stream = createTrainerToolLoop({
-			baseUrl: providerConfig.baseUrl,
-			apiKey: providerConfig.apiKey,
-			model,
+		const run = await runServerCoachRun({
+			userId,
 			systemPrompt,
 			messages,
-			provider: providerConfig.provider,
-			includeReasoning: false,
-			userId,
 			tools: getToolDefinitions(),
+			includeReasoning: false,
 		});
+		if (!run.ok) return fail(run.error);
 
-		for await (const chunk of stream) {
-			accumulateChunk(accumulated, chunk);
-			if (chunk.type === "RUN_ERROR") {
-				return fail(chunk.error?.message ?? "Plan refresh model error");
-			}
-		}
-
-		const { text: fullText, toolCalls } = accumulated;
+		const { text: fullText, toolCalls } = run;
 
 		const outcome = evaluateRefreshOutcome(toolCalls, fullText);
 		if (!outcome.ok) return fail(outcome.error);

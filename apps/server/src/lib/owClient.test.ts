@@ -12,6 +12,10 @@ beforeAll(async () => {
 	process.env.DB_PATH = DB_PATH;
 	process.env.OW_API_KEY = "test-key";
 	process.env.OW_BASE_URL = "https://ow.test";
+	// Another test file may have imported `env` earlier without these values;
+	// reload it so the dynamic import below sees this test's environment.
+	delete require.cache[require.resolve("../env.js")];
+	delete require.cache[require.resolve("./owClient.js")];
 	ow = await import("./owClient.js");
 });
 

@@ -95,6 +95,27 @@ export type {
 	ProfileChangeSource,
 } from "./types.js";
 
+export type {
+	CheckinKind,
+	CheckinStatus,
+	CheckinPushStatus,
+	CheckinSubject,
+	CheckinAction,
+	CoachCheckin,
+	ProactiveKinds,
+	ProactiveSettings,
+	UpdateProactiveSettingsBody,
+	CoachCheckinsResponse,
+} from "./proactive.js";
+
+export {
+	DEFAULT_PROACTIVE_KINDS,
+	DEFAULT_PROACTIVE_SETTINGS,
+	isCheckinKind,
+	isQuietTime,
+	isKindEnabled,
+} from "./proactive.js";
+
 export {
 	APPROX_CHARS_PER_TOKEN,
 	APPROX_TOKENS_PER_IMAGE,

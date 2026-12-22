@@ -48,6 +48,7 @@ export type SettingsDomainId =
 	| "coachVerbosity"
 	| "coachInstructions"
 	| "planRefresh"
+	| "proactive"
 	| "changelog";
 
 export type LedState = "ok" | "attention" | "off" | "unknown";

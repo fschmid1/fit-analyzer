@@ -96,6 +96,8 @@ export function BoardVariant({
 				return ledFrom(data?.waxedChainReminder.enabled ?? null);
 			case "planRefresh":
 				return ledFrom(data?.planRefresh.enabled ?? null);
+			case "proactive":
+				return ledFrom(data?.proactive.enabled ?? null);
 			default:
 				return "unknown";
 		}

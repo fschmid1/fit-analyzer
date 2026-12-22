@@ -14,6 +14,8 @@ import { RouteMap } from "./RouteMap";
 import { StatsBar } from "./StatsBar";
 import { AutoDetectIntervals } from "./AutoDetectIntervals";
 import { SummaryCards } from "./SummaryCards";
+import { InlineCheckinStrip } from "./InlineCheckinStrip";
+import { useInlineCheckin } from "../hooks/useInlineCheckin";
 import { useEffect, useState } from "react";
 import {
 	getChartHighlights,
@@ -72,6 +74,11 @@ export function AnalysisView({
 		return subscribeChartHighlights(setAllHighlights);
 	}, []);
 
+	const debrief = useInlineCheckin(
+		activityId ? { activityId, kind: "ride_debrief" as const } : null,
+		{ refreshKey: analysisStatus },
+	);
+
 	const chartHighlights = allHighlights.filter(
 		(hl) => !hl.activityId || hl.activityId === activityId,
 	);
@@ -86,6 +93,12 @@ export function AnalysisView({
 					{activity.records.length.toLocaleString()} data points recorded
 				</p>
 			</div>
+
+			{debrief && (
+				<div className="px-6 mb-4">
+					<InlineCheckinStrip checkin={debrief} />
+				</div>
+			)}
 
 			<RouteMap records={activity.records} selectionRange={selectionRange} />
 
