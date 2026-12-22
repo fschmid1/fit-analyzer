@@ -1,25 +1,9 @@
 import type { ActivitySummary, StoredRecord } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
+import { db } from "../db.js";
+import { crossTrainingSessionRepo } from "./crossTrainingSessionRepo.js";
 
-/**
- * Activity queries shared by proactive paths. Lazy db import keeps the pure
- * matching helpers importable without opening the database singleton.
- */
-
-export async function resolveActivityIdByRideKey(
-	userId: string,
-	rideKey: string,
-): Promise<string | null> {
-	const { db } = await import("../db.js");
-	const row = db
-		.prepare(
-			`SELECT id FROM activities
-			  WHERE user_id = ? AND ride_ref = ?
-			  ORDER BY created_at DESC LIMIT 1`,
-		)
-		.get(userId, rideKey) as { id: string } | undefined;
-	return row?.id ?? null;
-}
+/** Activity queries shared by proactive paths. */
 
 /** Batch lookup so a check-in list resolves all ride links in one query. */
 export async function resolveActivityIdsByRideKeys(
@@ -29,7 +13,6 @@ export async function resolveActivityIdsByRideKeys(
 	const result = new Map<string, string>();
 	const unique = Array.from(new Set(rideKeys));
 	if (unique.length === 0) return result;
-	const { db } = await import("../db.js");
 	const placeholders = unique.map(() => "?").join(", ");
 	const rows = db
 		.prepare(
@@ -48,7 +31,6 @@ export async function resolveRideKeyForActivity(
 	userId: string,
 	activityId: string,
 ): Promise<string | null> {
-	const { db } = await import("../db.js");
 	const row = db
 		.prepare("SELECT ride_ref FROM activities WHERE id = ? AND user_id = ?")
 		.get(activityId, userId) as { ride_ref: string | null } | undefined;
@@ -88,4 +70,34 @@ export function loadActivitiesInWindow(
 		summary: JSON.parse(row.summary) as ActivitySummary,
 		records: JSON.parse(row.records) as StoredRecord[],
 	}));
+}
+
+/** Load activities for a user over an inclusive local-date window. */
+export function loadActivitiesInWindowForUser(
+	userId: string,
+	oldest: string,
+	newest: string,
+): ActivityForProactiveMatching[] {
+	return loadActivitiesInWindow(db, userId, oldest, newest);
+}
+
+/** Load cross-training sessions for a user over an inclusive local-date window. */
+export function loadSessionsInWindow(
+	userId: string,
+	oldest: string,
+	newest: string,
+): Array<{
+	date: string;
+	sport: string;
+	durationSeconds: number;
+	name: string;
+}> {
+	return crossTrainingSessionRepo
+		.listInRange(userId, oldest, newest)
+		.map((session) => ({
+			date: session.date,
+			sport: session.sport,
+			durationSeconds: session.durationSeconds,
+			name: session.name,
+		}));
 }

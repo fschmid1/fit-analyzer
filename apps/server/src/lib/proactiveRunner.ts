@@ -10,7 +10,11 @@ import type {
 } from "@fit-analyzer/shared";
 import { addDays, isKindEnabled, isSilentToolName } from "@fit-analyzer/shared";
 import { db } from "../db.js";
-import { loadActivitiesInWindow } from "./proactiveActivityQueries.js";
+import {
+	loadActivitiesInWindowForUser,
+	loadSessionsInWindow,
+} from "./proactiveActivityQueries.js";
+import { isIntervalsIcuConnected } from "./planTargets.js";
 import {
 	hasHealthForLocalDate,
 	resolveActiveHealthContext,
@@ -18,8 +22,7 @@ import {
 } from "./athleteHealthContext.js";
 import type { CoachTrigger, CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { coachTriggerRepo } from "./coachTriggerRepo.js";
-import { crossTrainingSessionRepo } from "./crossTrainingSessionRepo.js";
-import { getIntervalsIcuConnection } from "./intervalsIcuConnection.js";
+
 import { getNtfyTopic } from "./notificationSettings.js";
 import {
 	deriveCheckinPresentation,
@@ -34,12 +37,12 @@ import {
 	PROACTIVE_TOOL_WHITELIST,
 } from "./proactivePrompts.js";
 import {
-	findPlannedRideForActivity,
 	findUnmatchedPlannedWorkouts,
 	isPlannedRideSport,
 	proactiveWorkoutKey,
 	rideWallClock,
 } from "./proactiveMatching.js";
+import { findPlannedWorkoutForRide } from "./plannedWorkoutMatch.js";
 import type { ProactivePlanRead } from "./proactivePlanContext.js";
 import { readProactivePlan } from "./proactivePlanContext.js";
 import { flushPendingPushes } from "./proactivePush.js";
@@ -86,7 +89,10 @@ export interface ProactiveRunnerDeps {
 		newest: string,
 	) => Promise<ProactivePlanRead>;
 	hasHealth: (userId: string, localDate: string, timezone: string) => boolean;
-	resolveHealth: (userId: string) => Promise<HealthSourceResolved>;
+	resolveHealth: (
+		userId: string,
+		options?: { freshDate?: string },
+	) => Promise<HealthSourceResolved>;
 	loadActivityByRideKey: (
 		userId: string,
 		rideKey: string,
@@ -239,7 +245,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 						: planRead.reason,
 			};
 		}
-		const planned = findPlannedRideForActivity(
+		const planned = findPlannedWorkoutForRide(
 			planRead.plan.workouts,
 			wallClock,
 		);
@@ -289,7 +295,9 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		if (!deps.hasHealth(trigger.userId, today, tz)) {
 			return { ok: false, outcome: "no_health" };
 		}
-		const health = await deps.resolveHealth(trigger.userId);
+		const health = await deps.resolveHealth(trigger.userId, {
+			freshDate: today,
+		});
 		if (
 			!health.context ||
 			!health.formatted.trim() ||
@@ -420,6 +428,22 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 				`[proactive] Skipped ${trigger.kind} trigger ${trigger.id} for ${trigger.userId}: ${outcome}`,
 			);
 		};
+		const retryOrFail = (outcome: string) => {
+			if (trigger.attempts < 2) {
+				const nextAttemptAt = new Date(
+					nowDate.getTime() + RETRY_BACKOFF_MS,
+				).toISOString();
+				deps.triggerRepo.scheduleRetry(trigger.id, outcome, nextAttemptAt);
+				console.warn(
+					`[proactive] ${trigger.kind} trigger ${trigger.id} failed (${outcome}); retrying at ${nextAttemptAt}`,
+				);
+			} else {
+				deps.triggerRepo.markFailed(trigger.id, outcome, nowIso);
+				console.error(
+					`[proactive] ${trigger.kind} trigger ${trigger.id} failed permanently: ${outcome}`,
+				);
+			}
+		};
 
 		const settings = deps.settingsRepo.get(trigger.userId);
 		if (!settings.enabled) return skip("disabled");
@@ -469,39 +493,12 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			if (result.reason === "daily_cap") {
 				return skip("daily_cap");
 			}
-			const outcome = result.reason;
-			if (trigger.attempts < 2) {
-				const nextAttemptAt = new Date(
-					nowDate.getTime() + RETRY_BACKOFF_MS,
-				).toISOString();
-				deps.triggerRepo.scheduleRetry(trigger.id, outcome, nextAttemptAt);
-				console.warn(
-					`[proactive] ${trigger.kind} trigger ${trigger.id} failed (${outcome}); retrying at ${nextAttemptAt}`,
-				);
-			} else {
-				deps.triggerRepo.markFailed(trigger.id, outcome, nowIso);
-				console.error(
-					`[proactive] ${trigger.kind} trigger ${trigger.id} failed permanently: ${outcome}`,
-				);
-			}
-			return;
+			return retryOrFail(result.reason);
 		}
 
 		const text = result.text.trim();
 		if (!text) {
-			if (trigger.attempts < 2) {
-				const nextAttemptAt = new Date(
-					nowDate.getTime() + RETRY_BACKOFF_MS,
-				).toISOString();
-				deps.triggerRepo.scheduleRetry(
-					trigger.id,
-					"empty_reply",
-					nextAttemptAt,
-				);
-			} else {
-				deps.triggerRepo.markFailed(trigger.id, "empty_reply", nowIso);
-			}
-			return;
+			return retryOrFail("empty_reply");
 		}
 
 		// Re-check settings after the model call: disabling proactive/kind
@@ -600,14 +597,6 @@ function defaultLoadActivityByRideKey(
 	return Promise.resolve(row ? activityFromRow(row) : null);
 }
 
-function defaultLoadActivitiesInWindow(
-	userId: string,
-	oldest: string,
-	newest: string,
-): ProactiveActivityForMatching[] {
-	return loadActivitiesInWindow(db, userId, oldest, newest);
-}
-
 export const proactiveRunner = createProactiveRunner({
 	triggerRepo: coachTriggerRepo,
 	settingsRepo: proactiveSettingsRepo,
@@ -617,18 +606,9 @@ export const proactiveRunner = createProactiveRunner({
 	hasHealth: hasHealthForLocalDate,
 	resolveHealth: resolveActiveHealthContext,
 	loadActivityByRideKey: defaultLoadActivityByRideKey,
-	loadActivitiesInWindow: defaultLoadActivitiesInWindow,
-	loadSessionsInWindow: (userId, oldest, newest) =>
-		crossTrainingSessionRepo.listInRange(userId, oldest, newest).map((s) => ({
-			date: s.date,
-			sport: s.sport,
-			durationSeconds: s.durationSeconds,
-			name: s.name,
-		})),
-	isIntervalsIcuConnected: (userId) => {
-		const connection = getIntervalsIcuConnection(userId);
-		return Boolean(connection?.api_key) && connection?.key_valid !== 0;
-	},
+	loadActivitiesInWindow: loadActivitiesInWindowForUser,
+	loadSessionsInWindow,
+	isIntervalsIcuConnected,
 	getTools: getToolDefinitions,
 	buildSystemPrompt: buildProactiveSystemPrompt,
 	runCoach: runServerCoachRun,

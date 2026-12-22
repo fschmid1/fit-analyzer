@@ -76,6 +76,21 @@ describe("proactive settings repo", () => {
 		expect(repo.getMissedCheckDate("u1")).toBe("2026-12-15");
 	});
 
+	it("uses the legacy Google timezone when setting the watermark on enable", () => {
+		const db = createTestDb();
+		const repo = createProactiveSettingsRepo(db);
+		db.prepare(
+			"INSERT INTO google_tokens (user_id, tz, calendar_id) VALUES ('legacy', 'Europe/Zurich', 'cal-1')",
+		).run();
+		repo.update(
+			"legacy",
+			{ enabled: true },
+			new Date("2026-12-16T23:30:00.000Z"),
+		);
+		// 23:30 UTC is already 2026-12-17 in Zurich, so yesterday is the 16th.
+		expect(repo.getMissedCheckDate("legacy")).toBe("2026-12-16");
+	});
+
 	it("lists enabled candidates with plan target and UTC fallback timezone", () => {
 		const db = createTestDb();
 		const repo = createProactiveSettingsRepo(db);

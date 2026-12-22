@@ -12,6 +12,8 @@ import {
 } from "../lib/planTargets.js";
 import { readTrainingPlan } from "../lib/trainingPlan.js";
 import { getTrainingTimezone } from "../lib/trainingTimezone.js";
+import { addDays } from "@fit-analyzer/shared";
+import { wallClockMinute } from "../lib/wallClock.js";
 
 /**
  * Plan routes, independent of any one target (ADR-0005): the plan is read back
@@ -30,7 +32,32 @@ plan.get("/", async (c) => {
 		return c.json({ error: "Unauthorized" }, 401);
 	}
 
+	const dateParam = c.req.query("date");
+	if (dateParam !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
+		return c.json({ error: "date must be YYYY-MM-DD" }, 400);
+	}
+
 	try {
+		if (dateParam) {
+			const timezone = getTrainingTimezone(userId);
+			const today = timezone
+				? wallClockMinute(new Date(), timezone).slice(0, 10)
+				: new Date().toISOString().slice(0, 10);
+			const oldest = [
+				addDays(dateParam, -1),
+				addDays(today, -1),
+			].sort()[0] as string;
+			const newest = [
+				addDays(today, 120),
+				addDays(dateParam, 7),
+			].sort()[1] as string;
+			return c.json(
+				await readTrainingPlan(userId, {
+					includeStarted: true,
+					window: { oldest, newest },
+				}),
+			);
+		}
 		return c.json(await readTrainingPlan(userId));
 	} catch (err) {
 		return c.json(

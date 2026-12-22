@@ -2,11 +2,11 @@ import { describe, expect, it } from "bun:test";
 import type { PlanWorkout } from "@fit-analyzer/shared";
 import {
 	computeRideReference,
-	findPlannedRideForActivity,
 	findUnmatchedPlannedWorkouts,
 	rideWallClock,
 	sportsEquivalent,
 } from "./proactiveMatching.js";
+import { findPlannedWorkoutForRide } from "./plannedWorkoutMatch.js";
 
 function workout(overrides: Partial<PlanWorkout> = {}): PlanWorkout {
 	return {
@@ -96,10 +96,10 @@ describe("computeRideReference", () => {
 describe("ride matching", () => {
 	it("matches a planned ride by wall-clock date and start time", () => {
 		const plan = [workout({ startTime: "17:00" })];
-		expect(findPlannedRideForActivity(plan, "2026-12-15T17:30")?.focus).toBe(
+		expect(findPlannedWorkoutForRide(plan, "2026-12-15T17:30")?.focus).toBe(
 			"Threshold 4×8",
 		);
-		expect(findPlannedRideForActivity(plan, "2026-12-16T17:30")).toBeNull();
+		expect(findPlannedWorkoutForRide(plan, "2026-12-16T17:30")).toBeNull();
 	});
 
 	it("finds unmatched rides by wall clock, not summary.date", () => {

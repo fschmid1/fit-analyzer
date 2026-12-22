@@ -5,6 +5,7 @@ import type {
 	ProactiveSettings,
 	UpdateProactiveSettingsBody,
 } from "@fit-analyzer/shared";
+import { PROACTIVE_KIND_BLURBS } from "@fit-analyzer/shared";
 import {
 	sendProactiveTestNotification,
 	updateNtfyTopic,
@@ -185,21 +186,21 @@ export function ProactiveCoachSettings() {
 							</p>
 							<Toggle
 								label="Ride debriefs"
-								description="Compare a fresh planned ride with the plan and suggest one next step."
+								description={PROACTIVE_KIND_BLURBS.ride_debrief}
 								checked={settings.kinds.rideDebrief}
 								disabled={disabled || !settings.enabled}
 								onChange={(value) => updateKind("rideDebrief", value)}
 							/>
 							<Toggle
 								label="Readiness"
-								description="On a training day with fresh sleep or recovery data, give a go / adjust / easy verdict."
+								description={PROACTIVE_KIND_BLURBS.readiness}
 								checked={settings.kinds.readiness}
 								disabled={disabled || !settings.enabled}
 								onChange={(value) => updateKind("readiness", value)}
 							/>
 							<Toggle
 								label="Missed workouts"
-								description="The day after a planned session with no matching training, offer a way forward."
+								description={PROACTIVE_KIND_BLURBS.missed_workout}
 								checked={settings.kinds.missedWorkout}
 								disabled={disabled || !settings.enabled}
 								onChange={(value) => updateKind("missedWorkout", value)}

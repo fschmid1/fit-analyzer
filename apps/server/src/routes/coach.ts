@@ -69,6 +69,18 @@ function toCoachCheckin(
 export function createCoachRoutes(deps: CoachRouteDeps) {
 	const coach = new Hono();
 
+	const serializeCheckin = async (
+		userId: string,
+		record: CoachCheckinRecord,
+	): Promise<CoachCheckin> => {
+		const timezone = deps.getTimezone(userId) || "UTC";
+		const activityIds = await deps.resolveActivityIdsByRideKeys(
+			userId,
+			record.subject.type === "ride" ? [record.subject.rideKey] : [],
+		);
+		return toCoachCheckin(record, timezone, activityIds);
+	};
+
 	const requireUser = (c: {
 		req: { header: (name: string) => string | undefined };
 	}) => {
@@ -165,12 +177,7 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 		if (!userId) return c.json({ error: "Unauthorized" }, 401);
 		const record = deps.checkinRepo.getById(userId, c.req.param("id"));
 		if (!record) return c.json({ error: "Check-in not found" }, 404);
-		const timezone = deps.getTimezone(userId) || "UTC";
-		const activityIds = await deps.resolveActivityIdsByRideKeys(
-			userId,
-			record.subject.type === "ride" ? [record.subject.rideKey] : [],
-		);
-		return c.json(toCoachCheckin(record, timezone, activityIds));
+		return c.json(await serializeCheckin(userId, record));
 	});
 
 	coach.post("/checkins/:id/read", async (c) => {
@@ -178,14 +185,7 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 		if (!userId) return c.json({ error: "Unauthorized" }, 401);
 		const record = deps.checkinRepo.markRead(userId, c.req.param("id"));
 		if (!record) return c.json({ error: "Check-in not found" }, 404);
-		const timezone = deps.getTimezone(userId) || "UTC";
-		const activityIds = await deps.resolveActivityIdsByRideKeys(
-			userId,
-			record.subject.type === "ride" ? [record.subject.rideKey] : [],
-		);
-		return c.json({
-			checkin: toCoachCheckin(record, timezone, activityIds),
-		});
+		return c.json({ checkin: await serializeCheckin(userId, record) });
 	});
 
 	coach.post("/checkins/:id/dismiss", async (c) => {
@@ -193,14 +193,7 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 		if (!userId) return c.json({ error: "Unauthorized" }, 401);
 		const record = deps.checkinRepo.markDismissed(userId, c.req.param("id"));
 		if (!record) return c.json({ error: "Check-in not found" }, 404);
-		const timezone = deps.getTimezone(userId) || "UTC";
-		const activityIds = await deps.resolveActivityIdsByRideKeys(
-			userId,
-			record.subject.type === "ride" ? [record.subject.rideKey] : [],
-		);
-		return c.json({
-			checkin: toCoachCheckin(record, timezone, activityIds),
-		});
+		return c.json({ checkin: await serializeCheckin(userId, record) });
 	});
 
 	return coach;

@@ -94,10 +94,6 @@ export function buildProactiveSystemPrompt(
 		.join("\n\n");
 }
 
-export function formatPlannedWorkoutDetail(workout: PlanWorkout): string {
-	return formatPlanWorkoutForPrompt(workout);
-}
-
 export function buildRideDebriefUserMessage(input: {
 	rideKey: string;
 	activityId: string;
@@ -116,7 +112,7 @@ export function buildRideDebriefUserMessage(input: {
 		`Ride wall-clock start: ${input.rideWallClock}.`,
 		"",
 		"Planned workout:",
-		formatPlannedWorkoutDetail(input.plannedWorkout),
+		formatPlanWorkoutForPrompt(input.plannedWorkout),
 		"",
 		"Recorded ride:",
 		formatRideContext(input.activityId, input.activity),
@@ -145,7 +141,7 @@ export function buildReadinessUserMessage(input: {
 		"",
 		"Today's planned workouts:",
 		...(input.workouts.length > 0
-			? input.workouts.map(formatPlannedWorkoutDetail)
+			? input.workouts.map((workout) => formatPlanWorkoutForPrompt(workout))
 			: ["- (none)"]),
 		"",
 		"Today's fresh health context:",
@@ -165,7 +161,7 @@ export function buildMissedWorkoutUserMessage(input: {
 		"",
 		"Yesterday's unmatched planned workouts:",
 		...(input.workouts.length > 0
-			? input.workouts.map(formatPlannedWorkoutDetail)
+			? input.workouts.map((workout) => formatPlanWorkoutForPrompt(workout))
 			: ["- (none)"]),
 		"",
 		`What was actually recorded that day: ${input.recordedNote || "nothing recorded."}`,

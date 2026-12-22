@@ -9,7 +9,6 @@ import { coachCheckinRepo } from "./coachCheckinRepo.js";
 import {
 	deriveCheckinPresentation,
 	isQuietHours,
-	isPushStale,
 	localDateInTimezone,
 	localTimeInTimezone,
 	plainTextExcerpt,
@@ -229,6 +228,3 @@ export function flushAllPendingPushes(): Promise<void> {
 export function recoverSendingPushes(): number {
 	return proactivePush.recoverSendingPushes();
 }
-
-/** Re-exported so callers/tests can assert staleness without policy imports. */
-export { isPushStale };

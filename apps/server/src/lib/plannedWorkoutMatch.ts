@@ -10,10 +10,16 @@ import type { PlanWorkout } from "@fit-analyzer/shared";
  */
 
 /** Planned sports that a recorded ride can execute. */
-const PLANNED_RIDE_SPORTS = new Set<PlanWorkout["sport"]>([
+export const PLANNED_RIDE_SPORTS = new Set<PlanWorkout["sport"]>([
 	"Ride",
 	"VirtualRide",
 ]);
+
+export function isPlannedRideSport(
+	sport: PlanWorkout["sport"] | null | undefined,
+): boolean {
+	return sport != null && PLANNED_RIDE_SPORTS.has(sport);
+}
 
 /**
  * How far a ride may start from the planned start when the day holds several

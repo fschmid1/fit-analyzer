@@ -70,12 +70,17 @@ export interface PlanFilters {
 	focus: string | null;
 }
 
-export function getConnectedPlanTargets(userId: string): PlanTargetStatus[] {
-	const google = getGoogleConnection(userId);
+export function isIntervalsIcuConnected(userId: string): boolean {
 	const icu = getIntervalsIcuConnection(userId);
 	// A rejected key cannot hold the plan; the target behaves as disconnected so
 	// a Google projection can still carry it until the athlete reconnects.
-	const icuConnected = Boolean(icu?.api_key) && icu?.key_valid !== 0;
+	return Boolean(icu?.api_key) && icu?.key_valid !== 0;
+}
+
+export function getConnectedPlanTargets(userId: string): PlanTargetStatus[] {
+	const google = getGoogleConnection(userId);
+	const icu = getIntervalsIcuConnection(userId);
+	const icuConnected = isIntervalsIcuConnected(userId);
 	const googleConnected = Boolean(google?.calendarId);
 	return [
 		{

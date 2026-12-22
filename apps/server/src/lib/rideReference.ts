@@ -32,3 +32,40 @@ export function computeRideReference(input: {
 		}
 	}
 }
+
+export interface RideReferenceColumns {
+	stravaActivityId?: string | null;
+	wahooActivityId?: string | null;
+	intervalsIcuActivityId?: string | null;
+}
+
+/**
+ * Resolve a ride reference from the legacy source-id columns, falling back to
+ * the FIT reference derived from the row id, records and summary.
+ */
+export function rideReferenceFromSourceColumns(input: {
+	id: string;
+	columns: RideReferenceColumns;
+	records: Pick<StoredRecord, "timestamp">[];
+	summary: Pick<ActivitySummary, "date" | "totalTimerTime">;
+}): string {
+	const { columns } = input;
+	const source: RideReferenceSource = columns.stravaActivityId
+		? "strava"
+		: columns.wahooActivityId
+			? "wahoo"
+			: columns.intervalsIcuActivityId
+				? "intervals-icu"
+				: "fit-upload";
+	const sourceId =
+		columns.stravaActivityId ??
+		columns.wahooActivityId ??
+		columns.intervalsIcuActivityId ??
+		input.id;
+	return computeRideReference({
+		source,
+		sourceId,
+		records: input.records,
+		summary: input.summary,
+	});
+}

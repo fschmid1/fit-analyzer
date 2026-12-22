@@ -4,10 +4,11 @@ import { coachCheckinRepo } from "./coachCheckinRepo.js";
 import type { CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { coachTriggerRepo } from "./coachTriggerRepo.js";
 import { coachTriggerQueue } from "./coachTriggerQueue.js";
-import { crossTrainingSessionRepo } from "./crossTrainingSessionRepo.js";
-import { db } from "../db.js";
-import { loadActivitiesInWindow } from "./proactiveActivityQueries.js";
-import { getIntervalsIcuConnection } from "./intervalsIcuConnection.js";
+import {
+	loadActivitiesInWindowForUser,
+	loadSessionsInWindow,
+} from "./proactiveActivityQueries.js";
+import { isIntervalsIcuConnected } from "./planTargets.js";
 import { hasHealthForLocalDate } from "./athleteHealthContext.js";
 import {
 	findUnmatchedPlannedWorkouts,
@@ -52,14 +53,6 @@ export interface ProactiveSchedulerDeps {
 	pumpQueue: () => Promise<void>;
 	flushPushes: () => Promise<void>;
 	now?: () => Date;
-}
-
-function defaultLoadActivitiesInWindow(
-	userId: string,
-	oldest: string,
-	newest: string,
-) {
-	return loadActivitiesInWindow(db, userId, oldest, newest);
 }
 
 export type ProactiveScheduler = ReturnType<typeof createProactiveScheduler>;
@@ -180,8 +173,8 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 		});
 		deps.triggerRepo.insertMissedCandidatesAndAdvanceWatermark(
 			candidate.userId,
-			yesterday,
 			triggers,
+			() => deps.settingsRepo.setMissedCheckDate(candidate.userId, yesterday),
 			nowDate.toISOString(),
 		);
 	}
@@ -233,15 +226,9 @@ export const proactiveScheduler = createProactiveScheduler({
 		const { getRawHealthContext } = await import("./owClient.js");
 		return getRawHealthContext(userId);
 	},
-	loadActivitiesInWindow: defaultLoadActivitiesInWindow,
-	loadSessionsInWindow: (userId, oldest, newest) =>
-		crossTrainingSessionRepo
-			.listInRange(userId, oldest, newest)
-			.map((session) => ({ date: session.date, sport: session.sport })),
-	isIntervalsIcuConnected: (userId) => {
-		const connection = getIntervalsIcuConnection(userId);
-		return Boolean(connection?.api_key) && connection?.key_valid !== 0;
-	},
+	loadActivitiesInWindow: loadActivitiesInWindowForUser,
+	loadSessionsInWindow,
+	isIntervalsIcuConnected,
 	pumpQueue: () => coachTriggerQueue.pump(),
 	flushPushes: flushAllPendingPushes,
 });

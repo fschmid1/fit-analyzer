@@ -5,7 +5,7 @@ import { db } from "../db.js";
 import { coachTriggerRepo, type CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { hasHealthForLocalDate } from "./athleteHealthContext.js";
 import { localDateInTimezone } from "./proactivePolicy.js";
-import { computeRideReference } from "./rideReference.js";
+import { rideReferenceFromSourceColumns } from "./rideReference.js";
 import { rideWallClock } from "./proactiveMatching.js";
 import {
 	proactiveSettingsRepo,
@@ -69,21 +69,13 @@ export function maybeEnqueueRideDebrief(
 
 	let rideKey = row.ride_ref;
 	if (!rideKey) {
-		const source = row.strava_activity_id
-			? "strava"
-			: row.wahoo_activity_id
-				? "wahoo"
-				: row.intervals_icu_activity_id
-					? "intervals-icu"
-					: "fit-upload";
-		const sourceId =
-			row.strava_activity_id ??
-			row.wahoo_activity_id ??
-			row.intervals_icu_activity_id ??
-			activityId;
-		rideKey = computeRideReference({
-			source,
-			sourceId,
+		rideKey = rideReferenceFromSourceColumns({
+			id: activityId,
+			columns: {
+				stravaActivityId: row.strava_activity_id,
+				wahooActivityId: row.wahoo_activity_id,
+				intervalsIcuActivityId: row.intervals_icu_activity_id,
+			},
 			records,
 			summary,
 		});

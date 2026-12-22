@@ -3,7 +3,7 @@ import { Database } from "bun:sqlite";
 import { env } from "./env.js";
 import { STRAVA_DESCRIPTION_SCHEMA } from "./lib/stravaDescriptionSchema.js";
 import { PROACTIVE_SCHEMA } from "./lib/proactiveSchema.js";
-import { computeRideReference } from "./lib/rideReference.js";
+import { rideReferenceFromSourceColumns } from "./lib/rideReference.js";
 
 const DB_PATH = env.DB_PATH;
 const DB_PATH_ABS = Bun.fileURLToPath(
@@ -774,22 +774,14 @@ try {
 						date: string;
 						totalTimerTime: number;
 					};
-					const source = row.strava_activity_id
-						? "strava"
-						: row.wahoo_activity_id
-							? "wahoo"
-							: row.intervals_icu_activity_id
-								? "intervals-icu"
-								: "fit-upload";
-					const sourceId =
-						row.strava_activity_id ??
-						row.wahoo_activity_id ??
-						row.intervals_icu_activity_id ??
-						row.id;
 					updateRideRef.run(
-						computeRideReference({
-							source,
-							sourceId,
+						rideReferenceFromSourceColumns({
+							id: row.id,
+							columns: {
+								stravaActivityId: row.strava_activity_id,
+								wahooActivityId: row.wahoo_activity_id,
+								intervalsIcuActivityId: row.intervals_icu_activity_id,
+							},
 							records,
 							summary,
 						}),

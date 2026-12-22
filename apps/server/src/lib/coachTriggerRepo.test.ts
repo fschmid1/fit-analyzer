@@ -171,7 +171,6 @@ describe("coachTriggerRepo", () => {
 		).run("u1", null);
 		const result = triggers.insertMissedCandidatesAndAdvanceWatermark(
 			"u1",
-			"2026-12-15",
 			[
 				{
 					kind: "missed_workout",
@@ -186,6 +185,11 @@ describe("coachTriggerRepo", () => {
 					nextAttemptAt: "2026-12-16T12:00:00.000Z",
 				},
 			],
+			() => {
+				db.prepare(
+					"UPDATE user_settings SET proactive_missed_check_date = ? WHERE user_id = ?",
+				).run("2026-12-15", "u1");
+			},
 		);
 		expect(result.inserted).toBe(2);
 		const row = db

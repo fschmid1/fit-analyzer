@@ -68,11 +68,11 @@ export function TrainingPlanPage() {
 		dateParam && /^\d{4}-\d{2}-\d{2}$/.test(dateParam) ? dateParam : null;
 	const ftp = useFtp();
 
-	const load = useCallback(async () => {
+	const load = useCallback(async (focusDate: string | null) => {
 		setLoading(true);
 		setError(null);
 		try {
-			setPlan(await fetchTrainingPlan());
+			setPlan(await fetchTrainingPlan(focusDate));
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Failed to load plan");
 		} finally {
@@ -81,8 +81,8 @@ export function TrainingPlanPage() {
 	}, []);
 
 	useEffect(() => {
-		load();
-	}, [load]);
+		void load(validDateParam);
+	}, [load, validDateParam]);
 
 	useEffect(() => {
 		if (!validDateParam) return;
@@ -94,7 +94,11 @@ export function TrainingPlanPage() {
 		let cancelled = false;
 		fetchCheckins({ date: plan.today, kind: "readiness", limit: 1 })
 			.then((data) => {
-				if (!cancelled) setReadinessCheckin(data.checkins[0] ?? null);
+				if (!cancelled) {
+					setReadinessCheckin(
+						data.checkins.find((c) => c.status !== "dismissed") ?? null,
+					);
+				}
 			})
 			.catch(() => {
 				/* inline strip is best-effort */

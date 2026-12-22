@@ -184,12 +184,6 @@ export function createCoachTriggerRepo(database: Database) {
 		   (user_id, proactive_processed_date, proactive_processed_count)
 		 VALUES (?, ?, ?)`,
 	);
-	const advanceMissedWatermarkStmt = database.prepare(
-		`INSERT INTO user_settings (user_id, proactive_missed_check_date)
-		 VALUES (?, ?)
-		 ON CONFLICT(user_id) DO UPDATE SET
-		   proactive_missed_check_date = excluded.proactive_missed_check_date`,
-	);
 
 	return {
 		/**
@@ -349,13 +343,13 @@ export function createCoachTriggerRepo(database: Database) {
 		 */
 		insertMissedCandidatesAndAdvanceWatermark(
 			userId: string,
-			date: string,
 			candidates: Array<{
 				kind: CheckinKind;
 				dedupeKey: string;
 				payload: Record<string, unknown>;
 				nextAttemptAt: string | null;
 			}>,
+			advanceWatermark: () => void,
 			nowIso = new Date().toISOString(),
 		): { inserted: number } {
 			return database.transaction(() => {
@@ -372,7 +366,7 @@ export function createCoachTriggerRepo(database: Database) {
 					);
 					inserted += result.changes;
 				}
-				advanceMissedWatermarkStmt.run(userId, date);
+				advanceWatermark();
 				return { inserted };
 			})();
 		},

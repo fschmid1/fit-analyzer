@@ -1,22 +1,13 @@
 import type { PlanWorkout, StoredRecord } from "@fit-analyzer/shared";
-import { findPlannedWorkoutForRide } from "./plannedWorkoutMatch.js";
+import {
+	findPlannedWorkoutForRide,
+	isPlannedRideSport,
+} from "./plannedWorkoutMatch.js";
 import { computeRideReference } from "./rideReference.js";
 import { wallClockMinute } from "./wallClock.js";
 
 export { computeRideReference } from "./rideReference.js";
 export type { RideReferenceSource } from "./rideReference.js";
-
-/** Planned sports that a recorded ride can execute. */
-export const PLANNED_RIDE_SPORTS = new Set<PlanWorkout["sport"]>([
-	"Ride",
-	"VirtualRide",
-]);
-
-export function isPlannedRideSport(
-	sport: PlanWorkout["sport"] | null | undefined,
-): boolean {
-	return sport != null && PLANNED_RIDE_SPORTS.has(sport);
-}
 
 /**
  * The ride's wall-clock start "YYYY-MM-DDTHH:MM" in the training timezone,
@@ -36,14 +27,6 @@ export function rideWallClock(
 	} catch {
 		return null;
 	}
-}
-
-/** The planned ride a recorded ride executed, by wall-clock date and start. */
-export function findPlannedRideForActivity(
-	workouts: readonly PlanWorkout[],
-	rideWallClockValue: string,
-): PlanWorkout | null {
-	return findPlannedWorkoutForRide(workouts, rideWallClockValue);
 }
 
 // ─── Sport normalization / equivalence ────────────────────────────────────────
@@ -160,8 +143,4 @@ export function findUnmatchedPlannedWorkouts(input: {
 	});
 }
 
-// Kept here for callers that import matching helpers from one place.
-export {
-	resolveActivityIdByRideKey,
-	resolveRideKeyForActivity,
-} from "./proactiveActivityQueries.js";
+export { isPlannedRideSport };

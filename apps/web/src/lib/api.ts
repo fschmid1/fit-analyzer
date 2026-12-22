@@ -907,9 +907,12 @@ export async function syncIntervalsIcuNow(): Promise<{
 
 // ─── Training plan ────────────────────────────────────────────────────────────
 
-export async function fetchTrainingPlan(): Promise<TrainingPlanResponse> {
+export async function fetchTrainingPlan(
+	date?: string | null,
+): Promise<TrainingPlanResponse> {
+	const query = date ? `?date=${encodeURIComponent(date)}` : "";
 	return request(
-		"/plan",
+		`/plan${query}`,
 		{ cache: "no-store" },
 		"Failed to load training plan",
 	);

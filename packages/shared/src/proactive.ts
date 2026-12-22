@@ -136,14 +136,3 @@ export function isKindEnabled(
 			return settings.kinds.missedWorkout;
 	}
 }
-
-export function kindSettingKey(kind: CheckinKind): keyof ProactiveKinds {
-	switch (kind) {
-		case "ride_debrief":
-			return "rideDebrief";
-		case "readiness":
-			return "readiness";
-		case "missed_workout":
-			return "missedWorkout";
-	}
-}

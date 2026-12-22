@@ -123,6 +123,7 @@ export type HealthSourceResolved = {
 /** Resolve the athlete's active health source exactly as the health_data tool does. */
 export async function resolveActiveHealthContext(
 	userId: string,
+	options: { freshDate?: string } = {},
 ): Promise<HealthSourceResolved> {
 	const getHealthSourceStmt = db.prepare(
 		"SELECT health_source FROM user_settings WHERE user_id = ?",
@@ -166,8 +167,31 @@ export async function resolveActiveHealthContext(
 
 	if (healthSource !== "openwearables") {
 		const haeCtx = await tryHae();
-		if (haeCtx)
-			return finish(haeCtx, "Health Auto Export", "health_auto_export");
+		if (haeCtx) {
+			const resolved = await finish(
+				haeCtx,
+				"Health Auto Export",
+				"health_auto_export",
+			);
+			if (
+				!options.freshDate ||
+				resolved.newestRelevantDate === options.freshDate
+			) {
+				return resolved;
+			}
+			const owCtx = await tryOw();
+			if (owCtx) {
+				const owResolved = await finish(
+					owCtx,
+					"OpenWearables",
+					"openwearables",
+				);
+				if (owResolved.newestRelevantDate === options.freshDate) {
+					return owResolved;
+				}
+			}
+			return resolved;
+		}
 	}
 	const ow = await tryOw();
 	if (ow) return finish(ow, "OpenWearables", "openwearables");

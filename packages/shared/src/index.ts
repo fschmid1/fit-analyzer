@@ -116,7 +116,6 @@ export {
 	isCheckinKind,
 	isQuietTime,
 	isKindEnabled,
-	kindSettingKey,
 } from "./proactive.js";
 
 export {

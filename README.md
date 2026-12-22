@@ -136,6 +136,4 @@ Configure these environment variables:
 | `OPENROUTER_KEY` | AI trainer (OpenRouter) | OpenRouter API key |
 | `OLLAMA_CLOUD_KEY` | AI trainer (Ollama Cloud) | Ollama Cloud API key |
 | `OLLAMA_BASE_URL` | AI trainer (local Ollama) | Local Ollama instance URL |
-| `NTFY_HOST` | Notifications | ntfy server URL (shared topic per athlete) |
-| `NTFY_TOKEN` | Notifications | Optional ntfy access token |
 | `APP_BASE_URL` | Notifications | Public app URL used for deep links in ntfy clicks; no click link when absent |

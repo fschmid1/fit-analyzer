@@ -81,7 +81,11 @@ export function AnalysisView({
 		setDebrief(null);
 		fetchCheckins({ activityId, kind: "ride_debrief", limit: 1 })
 			.then((data) => {
-				if (!cancelled) setDebrief(data.checkins[0] ?? null);
+				if (!cancelled) {
+					setDebrief(
+						data.checkins.find((c) => c.status !== "dismissed") ?? null,
+					);
+				}
 			})
 			.catch(() => {
 				/* inline strip is best-effort */

@@ -195,6 +195,15 @@ export function createProactiveSettingsRepo(database: Database) {
 	const getStmt = database.prepare<SettingsRow, [string]>(
 		`SELECT ${SETTINGS_COLUMNS} FROM user_settings WHERE user_id = ?`,
 	);
+	const getTimezoneStmt = database.prepare<
+		{ tz: string | null },
+		[string, string]
+	>(
+		`SELECT COALESCE(
+		   (SELECT training_timezone FROM user_settings WHERE user_id = ?),
+		   (SELECT tz FROM google_tokens WHERE user_id = ?)
+		 ) AS tz`,
+	);
 	const getWatermarkStmt = database.prepare<
 		{ proactive_missed_check_date: string | null },
 		[string]
@@ -287,13 +296,9 @@ export function createProactiveSettingsRepo(database: Database) {
 				maxPushesPerDay: patch.maxPushesPerDay ?? current.maxPushesPerDay,
 			};
 			const enablingProactive = next.enabled && !current.enabled;
-			const enablingMissed =
-				next.enabled &&
-				next.kinds.missedWorkout &&
-				!current.kinds.missedWorkout;
 			let watermark = row?.proactive_missed_check_date ?? null;
-			if (enablingProactive || enablingMissed) {
-				const tz = row?.training_timezone?.trim() || "UTC";
+			if (enablingProactive) {
+				const tz = getTimezoneStmt.get(userId, userId)?.tz?.trim() || "UTC";
 				const today = wallClockMinute(now, tz).slice(0, 10);
 				watermark = addDays(today, -1);
 			}
