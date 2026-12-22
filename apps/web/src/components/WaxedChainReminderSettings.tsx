@@ -19,7 +19,7 @@ function formatLastNotifiedAt(value: string | null): string {
 }
 
 export function WaxedChainReminderSettings() {
-	const { data, loading, error } = useSettings();
+	const { data, loading, error, refresh } = useSettings();
 	const [settings, setSettings] =
 		useState<WaxedChainReminderSettingsData | null>(null);
 	const [enabled, setEnabled] = useState(false);
@@ -61,6 +61,7 @@ export function WaxedChainReminderSettings() {
 			setEnabled(nextSettings.enabled);
 			setThresholdKm(String(nextSettings.thresholdKm));
 			setNtfyTopic(nextSettings.ntfyTopic);
+			refresh();
 			setNotification({
 				type: "success",
 				message: "Waxed chain reminders updated.",

@@ -12,7 +12,10 @@ import {
 	type ProactiveSessionSummary,
 } from "./proactiveActivityQueries.js";
 import { isIntervalsIcuConnected } from "./planTargets.js";
-import { hasHealthForLocalDate } from "./athleteHealthContext.js";
+import {
+	hasHealthForLocalDate,
+	isOpenWearablesFreshnessSource,
+} from "./athleteHealthContext.js";
 import { proactiveWorkoutKey } from "./proactiveMatching.js";
 import { readProactivePlan } from "./proactivePlanContext.js";
 import { flushAllPendingPushes } from "./proactivePush.js";
@@ -36,6 +39,7 @@ export interface ProactiveSchedulerDeps {
 	readPlan: typeof readProactivePlan;
 	hasHealth: (userId: string, localDate: string, timezone: string) => boolean;
 	fetchOpenWearablesHealth: (userId: string) => Promise<unknown>;
+	shouldFetchOpenWearables: (userId: string) => boolean;
 	loadActivitiesInWindow: (
 		userId: string,
 		oldest: string,
@@ -76,7 +80,7 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 		}
 
 		let fresh = deps.hasHealth(candidate.userId, today, timezone);
-		if (!fresh && candidate.healthSource !== "health_auto_export") {
+		if (!fresh && deps.shouldFetchOpenWearables(candidate.userId)) {
 			try {
 				await deps.fetchOpenWearablesHealth(candidate.userId);
 			} catch (error) {
@@ -222,6 +226,7 @@ export const proactiveScheduler = createProactiveScheduler({
 		const { getRawHealthContext } = await import("./owClient.js");
 		return getRawHealthContext(userId);
 	},
+	shouldFetchOpenWearables: isOpenWearablesFreshnessSource,
 	loadActivitiesInWindow: loadActivitiesInWindowForUser,
 	loadSessionsInWindow,
 	isIntervalsIcuConnected,

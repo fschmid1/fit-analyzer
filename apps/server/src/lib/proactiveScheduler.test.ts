@@ -81,6 +81,7 @@ function harness(options: HarnessOptions = {}) {
 		fetchOpenWearablesHealth: async (userId) => {
 			fetchCalls.push(userId);
 		},
+		shouldFetchOpenWearables: () => true,
 		loadActivitiesInWindow: () => options.activities ?? [],
 		loadSessionsInWindow: () => options.sessions ?? [],
 		isIntervalsIcuConnected: () => options.intervalsConnected ?? false,

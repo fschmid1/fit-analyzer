@@ -28,7 +28,7 @@ function statusLabel(settings: PlanRefreshSettings): string {
 }
 
 export function PlanRefreshSettingsCard() {
-	const { data, loading, error } = useSettings();
+	const { data, loading, error, refresh } = useSettings();
 	const [settings, setSettings] = useState<PlanRefreshSettings | null>(null);
 	const [enabled, setEnabled] = useState(false);
 	const [targetConnected, setTargetConnected] = useState<boolean | null>(null);
@@ -135,6 +135,7 @@ export function PlanRefreshSettingsCard() {
 						<NtfyTopicField
 							topic={data?.waxedChainReminder.ntfyTopic ?? ""}
 							onNotify={setNotification}
+							onSaved={refresh}
 							helperText="Shared with waxed-chain reminders — one topic per user."
 						/>
 

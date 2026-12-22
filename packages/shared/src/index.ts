@@ -111,8 +111,6 @@ export type {
 export {
 	DEFAULT_PROACTIVE_KINDS,
 	DEFAULT_PROACTIVE_SETTINGS,
-	PROACTIVE_KIND_LABELS,
-	PROACTIVE_KIND_BLURBS,
 	isCheckinKind,
 	isQuietTime,
 	isKindEnabled,

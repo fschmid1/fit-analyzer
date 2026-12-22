@@ -286,6 +286,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 	async function verifyMissedWorkout(
 		trigger: CoachTrigger,
 		timezone: string | null,
+		nowDate: Date,
 	): Promise<
 		| {
 				ok: true;
@@ -305,6 +306,10 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 				: null;
 		if (!date || !workoutKey) return { ok: false, outcome: "invalid_payload" };
 		const tz = timezone ?? "UTC";
+		const today = localDateInTimezone(nowDate, tz);
+		if (date !== addDays(today, -1)) {
+			return { ok: false, outcome: "stale" };
+		}
 		const planRead = await deps.readPlan(
 			trigger.userId,
 			date,
@@ -355,7 +360,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		nowDate: Date,
 		timezone: string | null,
 	): Promise<PreparedProactiveRun | SkippedPreparation> {
-		const verified = await verifyMissedWorkout(trigger, timezone);
+		const verified = await verifyMissedWorkout(trigger, timezone, nowDate);
 		if (!verified.ok) return verified;
 		const tz = timezone ?? "UTC";
 		const today = localDateInTimezone(nowDate, tz);
@@ -372,7 +377,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 				recordedNote: verified.recordedNote,
 			}),
 			beforeStore: async () => {
-				const again = await verifyMissedWorkout(trigger, timezone);
+				const again = await verifyMissedWorkout(trigger, timezone, now());
 				return again.ok ? { ok: true } : { ok: false, outcome: again.outcome };
 			},
 		};

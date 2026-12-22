@@ -5,7 +5,7 @@ import type {
 	ProactiveSettings,
 	UpdateProactiveSettingsBody,
 } from "@fit-analyzer/shared";
-import { PROACTIVE_KIND_BLURBS } from "@fit-analyzer/shared";
+import { PROACTIVE_KIND_BLURBS } from "../lib/proactiveCopy";
 import {
 	sendProactiveTestNotification,
 	updateProactiveSettings,

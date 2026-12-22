@@ -70,18 +70,29 @@ export interface PlanFilters {
 	focus: string | null;
 }
 
-export function isIntervalsIcuConnected(userId: string): boolean {
-	const icu = getIntervalsIcuConnection(userId);
+export function isIntervalsIcuConnectionActive(
+	connection: { api_key?: string | null; key_valid?: number | null } | null,
+): boolean {
 	// A rejected key cannot hold the plan; the target behaves as disconnected so
 	// a Google projection can still carry it until the athlete reconnects.
-	return Boolean(icu?.api_key) && icu?.key_valid !== 0;
+	return Boolean(connection?.api_key?.trim()) && connection?.key_valid !== 0;
+}
+
+export function isGoogleConnectionActive(
+	connection: { calendarId?: string | null } | null,
+): boolean {
+	return Boolean(connection?.calendarId?.trim());
+}
+
+export function isIntervalsIcuConnected(userId: string): boolean {
+	return isIntervalsIcuConnectionActive(getIntervalsIcuConnection(userId));
 }
 
 export function getConnectedPlanTargets(userId: string): PlanTargetStatus[] {
 	const google = getGoogleConnection(userId);
 	const icu = getIntervalsIcuConnection(userId);
-	const icuConnected = isIntervalsIcuConnected(userId);
-	const googleConnected = Boolean(google?.calendarId);
+	const icuConnected = isIntervalsIcuConnectionActive(icu);
+	const googleConnected = isGoogleConnectionActive(google);
 	return [
 		{
 			target: "intervalsIcu",

@@ -156,6 +156,16 @@ function healthSourcePolicy(
 	return { setting, haeHasHistory, freshnessSources };
 }
 
+/** True when OpenWearables is one of the active freshness sources for this user. */
+export function isOpenWearablesFreshnessSource(
+	userId: string,
+	database: Database = db,
+): boolean {
+	return healthSourcePolicy(userId, database).freshnessSources.includes(
+		"openwearables",
+	);
+}
+
 export type HealthSourceResolved = {
 	context: HealthContext | null;
 	sourceLabel: string;

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCheck, Inbox as InboxIcon, Loader2 } from "lucide-react";
 import type { CheckinKind, CoachCheckin } from "@fit-analyzer/shared";
-import { PROACTIVE_KIND_LABELS } from "@fit-analyzer/shared";
+import { PROACTIVE_KIND_LABELS } from "../lib/proactiveCopy";
 import { CheckinCard } from "../components/CheckinCard";
 import {
 	dismissCheckin,

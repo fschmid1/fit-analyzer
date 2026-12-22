@@ -11,6 +11,10 @@ import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
 import { wallClockMinute } from "./wallClock.js";
 import { resolveTrainingTimezone } from "./trainingTimezone.js";
+import {
+	isGoogleConnectionActive,
+	isIntervalsIcuConnectionActive,
+} from "./planTargets.js";
 
 interface SettingsRow {
 	proactive_enabled: number | null;
@@ -234,7 +238,9 @@ export function createProactiveSettingsRepo(database: Database) {
 			user_id: string;
 			timezone: string | null;
 			schedule_timezone: string;
-			has_plan_target: number;
+			calendar_id: string | null;
+			api_key: string | null;
+			key_valid: number | null;
 			proactive_kinds: string | null;
 			health_source: string | null;
 		},
@@ -243,11 +249,9 @@ export function createProactiveSettingsRepo(database: Database) {
 		`SELECT s.user_id AS user_id,
 		        COALESCE(s.training_timezone, g.tz) AS timezone,
 		        COALESCE(s.training_timezone, g.tz, 'UTC') AS schedule_timezone,
-		        CASE
-		          WHEN g.calendar_id IS NOT NULL
-		            OR (i.api_key IS NOT NULL AND i.key_valid IS NOT 0)
-		          THEN 1 ELSE 0
-		        END AS has_plan_target,
+		        g.calendar_id AS calendar_id,
+		        i.api_key AS api_key,
+		        i.key_valid AS key_valid,
 		        s.proactive_kinds AS proactive_kinds,
 		        COALESCE(s.health_source, 'openwearables') AS health_source
 		   FROM user_settings s
@@ -261,7 +265,12 @@ export function createProactiveSettingsRepo(database: Database) {
 			userId: row.user_id,
 			timezone: row.timezone,
 			scheduleTimezone: row.schedule_timezone,
-			hasPlanTarget: row.has_plan_target === 1,
+			hasPlanTarget:
+				isGoogleConnectionActive({ calendarId: row.calendar_id }) ||
+				isIntervalsIcuConnectionActive({
+					api_key: row.api_key,
+					key_valid: row.key_valid,
+				}),
 			kinds: parseKinds(row.proactive_kinds),
 			healthSource:
 				row.health_source === "health_auto_export" ||

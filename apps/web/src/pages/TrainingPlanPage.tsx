@@ -88,7 +88,9 @@ export function TrainingPlanPage() {
 		setNotice(null);
 		try {
 			const result = await refreshTrainingPlan();
-			setPlan(result.plan);
+			setPlan(
+				validDateParam ? await fetchTrainingPlan(validDateParam) : result.plan,
+			);
 			setTrainingStateReloadKey((k) => k + 1);
 			setNotice(`Plan refreshed for ${result.weekKey}.`);
 		} catch (err) {
@@ -96,7 +98,7 @@ export function TrainingPlanPage() {
 		} finally {
 			setRefreshing(false);
 		}
-	}, []);
+	}, [validDateParam]);
 
 	const weeks = useMemo(() => groupByWeek(plan?.workouts ?? []), [plan]);
 
