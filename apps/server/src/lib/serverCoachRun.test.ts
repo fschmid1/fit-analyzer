@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import type { ProviderConfig } from "./providerConfig.js";
-import { runServerCoachRun } from "./runServerCoachRun.js";
+import { runServerCoachRun } from "./serverCoachRun.js";
 
 const provider: ProviderConfig = {
 	provider: "openrouter",

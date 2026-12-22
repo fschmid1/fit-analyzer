@@ -21,7 +21,7 @@ import type { ProactivePlanRead } from "./proactivePlanContext.js";
 import type {
 	ServerCoachRunOptions,
 	ServerCoachRunResult,
-} from "./runServerCoachRun.js";
+} from "./serverCoachRun.js";
 
 const NOW = new Date("2026-12-16T10:00:00.000Z");
 

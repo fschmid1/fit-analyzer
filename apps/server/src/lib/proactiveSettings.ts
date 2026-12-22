@@ -187,7 +187,6 @@ export interface ProactiveCandidate {
 	scheduleTimezone: string;
 	hasPlanTarget: boolean;
 	kinds: ProactiveKinds;
-	healthSource: "openwearables" | "health_auto_export" | "auto";
 }
 
 export type MissedCandidate = ProactiveCandidate & {
@@ -242,7 +241,6 @@ export function createProactiveSettingsRepo(database: Database) {
 			api_key: string | null;
 			key_valid: number | null;
 			proactive_kinds: string | null;
-			health_source: string | null;
 		},
 		[]
 	>(
@@ -252,8 +250,7 @@ export function createProactiveSettingsRepo(database: Database) {
 		        g.calendar_id AS calendar_id,
 		        i.api_key AS api_key,
 		        i.key_valid AS key_valid,
-		        s.proactive_kinds AS proactive_kinds,
-		        COALESCE(s.health_source, 'openwearables') AS health_source
+		        s.proactive_kinds AS proactive_kinds
 		   FROM user_settings s
 		   LEFT JOIN google_tokens g ON g.user_id = s.user_id
 		   LEFT JOIN intervals_icu_connections i ON i.user_id = s.user_id
@@ -272,11 +269,6 @@ export function createProactiveSettingsRepo(database: Database) {
 					key_valid: row.key_valid,
 				}),
 			kinds: parseKinds(row.proactive_kinds),
-			healthSource:
-				row.health_source === "health_auto_export" ||
-				row.health_source === "auto"
-					? row.health_source
-					: "openwearables",
 		}));
 
 	return {

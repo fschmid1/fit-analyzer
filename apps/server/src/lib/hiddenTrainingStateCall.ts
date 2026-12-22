@@ -1,5 +1,5 @@
 import type { ModelMessage } from "@tanstack/ai";
-import { runServerCoachRun } from "./runServerCoachRun.js";
+import { runServerCoachRun } from "./serverCoachRun.js";
 import { recordTrainingNoteDefinition } from "./tools/recordTrainingNote.js";
 import { buildTrainingStateGuidance } from "./trainingStateGuidance.js";
 
@@ -34,7 +34,9 @@ export async function runHiddenTrainingStateCall(
 ): Promise<boolean> {
 	const systemPrompt = [
 		options.instructionPrompt,
-		buildTrainingStateGuidance(options.userId),
+		buildTrainingStateGuidance(options.userId, new Date(), {
+			readOnly: true,
+		}),
 	].join("\n\n");
 
 	const messages: ModelMessage[] = [

@@ -248,7 +248,8 @@ export async function* createTrainerToolLoop(
 				userId: options.userId,
 				threadId: options.threadId,
 			};
-			const toolResult = allowedToolNames.has(obs.name)
+			const allowed = allowedToolNames.has(obs.name);
+			const toolResult = allowed
 				? await executeTool(obs.name, obs.arguments, toolContext)
 				: {
 						id: "",
@@ -258,7 +259,7 @@ export async function* createTrainerToolLoop(
 						error: `Tool not allowed: ${obs.name}`,
 					};
 
-			if (!isSilentToolName(obs.name)) {
+			if (!allowed || !isSilentToolName(obs.name)) {
 				yield {
 					type: "TOOL_RESULT",
 					toolCallId: obs.id,

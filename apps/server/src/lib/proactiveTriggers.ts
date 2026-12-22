@@ -75,6 +75,11 @@ export function maybeEnqueueRideDebrief(
 			records,
 			summary,
 		});
+		database
+			.prepare(
+				"UPDATE activities SET ride_ref = ? WHERE id = ? AND user_id = ?",
+			)
+			.run(rideKey, activityId, userId);
 	}
 
 	const repo = deps.triggerRepo ?? coachTriggerRepo;

@@ -234,7 +234,7 @@ export function createCoachCheckinRepo(database: Database) {
 			options: CheckinListOptions = {},
 		): { items: CoachCheckinRecord[]; nextCursor: string | null } {
 			const limit = Math.min(200, Math.max(1, options.limit ?? 50));
-			const clauses = ["user_id = ?"];
+			const clauses = ["user_id = ?", "status != 'dismissed'"];
 			const params: (string | number)[] = [userId];
 			if (options.kind) {
 				clauses.push("kind = ?");

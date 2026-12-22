@@ -1,6 +1,6 @@
 import type { ModelMessage } from "@tanstack/ai";
 import type { PlanSyncResult, UIToolCall } from "@fit-analyzer/shared";
-import { runServerCoachRun } from "./runServerCoachRun.js";
+import { runServerCoachRun } from "./serverCoachRun.js";
 import { getToolDefinitions } from "./tools/registry.js";
 import { hasPlanTarget } from "./planGuidance.js";
 import { buildCoachSystemPrompt } from "./coachSystemPrompt.js";

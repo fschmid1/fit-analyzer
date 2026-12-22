@@ -51,8 +51,8 @@ import {
 import type {
 	ServerCoachRunOptions,
 	ServerCoachRunResult,
-} from "./runServerCoachRun.js";
-import { runServerCoachRun } from "./runServerCoachRun.js";
+} from "./serverCoachRun.js";
+import { runServerCoachRun } from "./serverCoachRun.js";
 import { getToolDefinitions } from "./tools/registry.js";
 import { getTrainingTimezone } from "./trainingTimezone.js";
 
