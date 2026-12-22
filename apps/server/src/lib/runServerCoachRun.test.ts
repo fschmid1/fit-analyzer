@@ -174,6 +174,43 @@ describe("runServerCoachRun", () => {
 		});
 	});
 
+	it("returns aborted when an external abort signal fires", async () => {
+		const controller = new AbortController();
+		let signalStarted: () => void = () => {};
+		const started = new Promise<void>((resolve) => {
+			signalStarted = resolve;
+		});
+		const run = runServerCoachRun(
+			baseOptions({
+				abortSignal: controller.signal,
+				deps: {
+					resolveCoach: async () => ({
+						model: "test-model",
+						providerConfig: provider,
+					}),
+					createLoop: (loopOptions) => {
+						return (async function* () {
+							signalStarted();
+							await new Promise<void>((resolve) => {
+								loopOptions.abortSignal?.addEventListener("abort", () =>
+									resolve(),
+								);
+							});
+							yield undefined as never;
+						})();
+					},
+				},
+			}),
+		);
+		await started;
+		controller.abort();
+		expect(await run).toEqual({
+			ok: false,
+			reason: "aborted",
+			error: "Coach run was aborted",
+		});
+	});
+
 	it("aborts a stalled loop at the run deadline and returns timeout", async () => {
 		let sawAbort = false;
 		const started = Date.now();

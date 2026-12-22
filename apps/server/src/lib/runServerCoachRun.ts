@@ -34,6 +34,7 @@ export interface ServerCoachRunOptions {
 	maxToolRounds?: number;
 	includeReasoning?: boolean;
 	timeoutMs?: number;
+	abortSignal?: AbortSignal;
 	/**
 	 * Called after the provider key is confirmed present and immediately before
 	 * the model request. Return false to stop without calling the provider
@@ -92,7 +93,7 @@ export async function runServerCoachRun(
 		};
 	}
 
-	const deadline = createRunDeadline(options.timeoutMs);
+	const deadline = createRunDeadline(options.timeoutMs, options.abortSignal);
 	const accumulated = createLoopAccumulator();
 	let runError: string | null = null;
 

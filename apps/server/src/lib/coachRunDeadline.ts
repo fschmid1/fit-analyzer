@@ -14,9 +14,14 @@ export interface RunDeadline {
 
 export function createRunDeadline(
 	timeoutMs: number = RUN_TIMEOUT_MS,
+	externalSignal?: AbortSignal,
 ): RunDeadline {
 	const controller = new AbortController();
 	let timedOut = false;
+	const onExternalAbort = () => controller.abort();
+	if (externalSignal?.aborted) controller.abort();
+	else
+		externalSignal?.addEventListener("abort", onExternalAbort, { once: true });
 	const timer = setTimeout(() => {
 		timedOut = true;
 		controller.abort();
@@ -25,6 +30,9 @@ export function createRunDeadline(
 	return {
 		signal: controller.signal,
 		didTimeout: () => timedOut,
-		clear: () => clearTimeout(timer),
+		clear: () => {
+			clearTimeout(timer);
+			externalSignal?.removeEventListener("abort", onExternalAbort);
+		},
 	};
 }

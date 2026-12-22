@@ -149,7 +149,7 @@ export function TrainerView({
 				setActiveThreadId(urlThreadId);
 				return;
 			}
-			if (list.length === 0 && !onboarded) {
+			if (list.length === 0 && !onboarded && !fromCheckinIdRef.current) {
 				setActiveThreadId(null);
 				return;
 			}
