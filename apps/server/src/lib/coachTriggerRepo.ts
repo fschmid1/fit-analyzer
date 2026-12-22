@@ -150,7 +150,7 @@ export function createCoachTriggerRepo(database: Database) {
 	);
 	const markDoneStmt = database.prepare(
 		`UPDATE coach_triggers
-		    SET status = 'done', checkin_id = ?, processed_at = ?
+		    SET status = 'done', outcome = NULL, checkin_id = ?, processed_at = ?
 		  WHERE id = ?`,
 	);
 	const requeueStmt = database.prepare(

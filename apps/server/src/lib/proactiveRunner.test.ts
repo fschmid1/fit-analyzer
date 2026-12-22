@@ -82,7 +82,6 @@ function activity(
 ): ProactiveActivity {
 	return {
 		id: "act-1",
-		rideRef: "strava:1",
 		summary: summary(),
 		records: recordsAt("2026-12-16T10:05:00.000Z"),
 		laps: [],
@@ -150,7 +149,7 @@ function harness(options: HarnessOptions = {}) {
 			newestRelevantDate: "2026-12-16",
 		}),
 		loadActivityByRideKey: async (_userId, rideKey) =>
-			activities.find((a) => a.rideRef === rideKey) ?? null,
+			rideKey === "strava:1" ? (activities[0] ?? null) : null,
 		loadActivitiesInWindow: () => activities,
 		loadSessionsInWindow: () => [],
 		isIntervalsIcuConnected: () => options.intervalsConnected ?? false,

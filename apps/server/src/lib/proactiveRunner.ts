@@ -11,6 +11,7 @@ import type {
 import { addDays, isKindEnabled, isSilentToolName } from "@fit-analyzer/shared";
 import { db } from "../db.js";
 import {
+	type ActivityForProactiveMatching,
 	loadActivitiesInWindowForUser,
 	loadSessionsInWindow,
 } from "./proactiveActivityQueries.js";
@@ -64,18 +65,11 @@ export const RETRY_BACKOFF_MS = 15 * 60 * 1000;
 
 export interface ProactiveActivity {
 	id: string;
-	rideRef: string | null;
 	summary: ActivitySummary;
 	records: StoredRecord[];
 	laps: LapMarker[];
 	intervals: Interval[];
 	analysis: string | null;
-}
-
-export interface ProactiveActivityForMatching {
-	id: string;
-	summary: ActivitySummary;
-	records: StoredRecord[];
 }
 
 export interface ProactiveRunnerDeps {
@@ -101,7 +95,7 @@ export interface ProactiveRunnerDeps {
 		userId: string,
 		oldest: string,
 		newest: string,
-	) => ProactiveActivityForMatching[];
+	) => ActivityForProactiveMatching[];
 	loadSessionsInWindow: (
 		userId: string,
 		oldest: string,
@@ -147,7 +141,6 @@ interface SkippedPreparation {
 
 function activityFromRow(row: {
 	id: string;
-	ride_ref: string | null;
 	summary: string;
 	records: string;
 	laps: string;
@@ -156,7 +149,6 @@ function activityFromRow(row: {
 }): ProactiveActivity {
 	return {
 		id: row.id,
-		rideRef: row.ride_ref,
 		summary: JSON.parse(row.summary) as ActivitySummary,
 		records: JSON.parse(row.records) as StoredRecord[],
 		laps: JSON.parse(row.laps) as LapMarker[],
@@ -173,7 +165,7 @@ function formatDurationSeconds(seconds: number): string {
 function formatRecordedNote(
 	date: string,
 	timezone: string,
-	activities: ProactiveActivityForMatching[],
+	activities: ActivityForProactiveMatching[],
 	sessions: Array<{
 		date: string;
 		sport: string;
@@ -610,14 +602,13 @@ function defaultLoadActivityByRideKey(
 ): Promise<ProactiveActivity | null> {
 	const row = db
 		.prepare(
-			`SELECT id, ride_ref, summary, records, laps, intervals, analysis
+			`SELECT id, summary, records, laps, intervals, analysis
 			   FROM activities WHERE user_id = ? AND ride_ref = ?
 			   ORDER BY created_at DESC LIMIT 1`,
 		)
 		.get(userId, rideKey) as
 		| {
 				id: string;
-				ride_ref: string | null;
 				summary: string;
 				records: string;
 				laps: string;

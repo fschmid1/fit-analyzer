@@ -57,6 +57,7 @@ export type ProactivePush = ReturnType<typeof createProactivePush>;
 
 export function createProactivePush(deps: ProactivePushDeps) {
 	const locks = new Map<string, Promise<void>>();
+	const rerunRequested = new Set<string>();
 	const now = () => deps.now?.() ?? new Date();
 
 	async function flushUser(userId: string): Promise<void> {
@@ -178,10 +179,20 @@ export function createProactivePush(deps: ProactivePushDeps) {
 	/** Flush pending check-ins for one user, serialized by an in-process lock. */
 	function flushPendingPushes(userId: string): Promise<void> {
 		const existing = locks.get(userId);
-		if (existing) return existing;
-		const task = flushUser(userId).finally(() => {
-			locks.delete(userId);
-		});
+		if (existing) {
+			rerunRequested.add(userId);
+			return existing;
+		}
+		const task = (async () => {
+			try {
+				do {
+					rerunRequested.delete(userId);
+					await flushUser(userId);
+				} while (rerunRequested.has(userId));
+			} finally {
+				locks.delete(userId);
+			}
+		})();
 		locks.set(userId, task);
 		return task;
 	}

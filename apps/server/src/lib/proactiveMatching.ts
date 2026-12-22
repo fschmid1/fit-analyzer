@@ -3,7 +3,6 @@ import {
 	findPlannedWorkoutForRide,
 	isPlannedRideSport,
 } from "./plannedWorkoutMatch.js";
-import { computeRideReference } from "./rideReference.js";
 import { wallClockMinute } from "./wallClock.js";
 import { planSyncKey } from "./planSyncCore.js";
 

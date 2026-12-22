@@ -40,7 +40,7 @@ export async function resolveRideKeyForActivity(
 export interface ActivityForProactiveMatching {
 	id: string;
 	summary: ActivitySummary;
-	records: StoredRecord[];
+	records: Array<Pick<StoredRecord, "timestamp">>;
 }
 
 /**

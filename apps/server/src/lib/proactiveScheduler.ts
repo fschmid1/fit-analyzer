@@ -5,6 +5,7 @@ import type { CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { coachTriggerRepo } from "./coachTriggerRepo.js";
 import { coachTriggerQueue } from "./coachTriggerQueue.js";
 import {
+	type ActivityForProactiveMatching,
 	loadActivitiesInWindowForUser,
 	loadSessionsInWindow,
 } from "./proactiveActivityQueries.js";
@@ -39,11 +40,7 @@ export interface ProactiveSchedulerDeps {
 		userId: string,
 		oldest: string,
 		newest: string,
-	) => Array<{
-		id: string;
-		summary: unknown;
-		records: Array<{ timestamp: string }>;
-	}>;
+	) => ActivityForProactiveMatching[];
 	loadSessionsInWindow: (
 		userId: string,
 		oldest: string,

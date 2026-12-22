@@ -57,7 +57,7 @@ export async function runHiddenTrainingStateCall(
 
 	if (!result.ok) {
 		if (result.reason === "missing_api_key") {
-			options.onMissingApiKey(result.error.replace(/ is not configured$/, ""));
+			options.onMissingApiKey(result.apiKeyEnvName ?? "provider");
 			return false;
 		}
 		throw new Error(result.error || options.failureMessage);

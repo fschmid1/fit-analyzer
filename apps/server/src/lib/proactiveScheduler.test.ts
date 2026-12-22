@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { PlanWorkout } from "@fit-analyzer/shared";
+import type { ActivitySummary, PlanWorkout } from "@fit-analyzer/shared";
 import { createTestDb } from "./testDb.js";
 import { createCoachCheckinRepo } from "./coachCheckinRepo.js";
 import { createCoachTriggerRepo } from "./coachTriggerRepo.js";
@@ -48,7 +48,7 @@ interface HarnessOptions {
 	sessions?: Array<{ date: string; sport: string }>;
 	activities?: Array<{
 		id: string;
-		summary: unknown;
+		summary: ActivitySummary;
 		records: Array<{ timestamp: string }>;
 	}>;
 }

@@ -165,7 +165,11 @@ export async function resolveActiveHealthContext(
 			: null,
 	});
 
-	if (healthSource !== "openwearables") {
+	if (healthSource === "health_auto_export") {
+		const haeCtx = await tryHae();
+		return finish(haeCtx, "Health Auto Export", "health_auto_export");
+	}
+	if (healthSource === "auto") {
 		const haeCtx = await tryHae();
 		if (haeCtx) {
 			const resolved = await finish(
@@ -289,9 +293,11 @@ export function hasHealthForLocalDate(
 		.get(userId) as { health_source: string | null } | undefined;
 	const healthSource = sourceRow?.health_source ?? "openwearables";
 	const sources: Array<"health_auto_export" | "openwearables"> =
-		healthSource === "openwearables"
-			? ["openwearables"]
-			: ["health_auto_export", "openwearables"];
+		healthSource === "auto"
+			? ["health_auto_export", "openwearables"]
+			: healthSource === "health_auto_export"
+				? ["health_auto_export"]
+				: ["openwearables"];
 	const rows = database
 		.prepare(
 			`SELECT source, data FROM health_daily_history

@@ -220,6 +220,31 @@ describe("proactivePush", () => {
 		expect(h.checkinRepo.getById("u1", "a")?.pushStatus).toBe("sent");
 	});
 
+	it("reruns a flush requested while a send is in flight", async () => {
+		const h = setup();
+		h.add("a");
+		let releaseFirst: () => void = () => {};
+		let sends = 0;
+		h.setSendImpl(async () => {
+			sends++;
+			if (sends === 1) {
+				await new Promise<void>((resolve) => {
+					releaseFirst = resolve;
+				});
+			}
+		});
+		const first = h.push.flushPendingPushes("u1");
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		h.add("b", { createdAt: "2026-12-16T11:30:00.000Z" });
+		const second = h.push.flushPendingPushes("u1");
+		expect(second).toBe(first);
+		releaseFirst();
+		await first;
+		expect(sends).toBe(2);
+		expect(h.checkinRepo.getById("u1", "a")?.pushStatus).toBe("sent");
+		expect(h.checkinRepo.getById("u1", "b")?.pushStatus).toBe("sent");
+	});
+
 	it("marks transport failures as error and recovers interrupted sends", async () => {
 		const h = setup();
 		h.add("a");
