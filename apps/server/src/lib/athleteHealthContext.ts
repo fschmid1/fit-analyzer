@@ -1,6 +1,7 @@
 import type { HealthContext } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
+import { HEALTH_CONTEXT_DAYS, healthHistoryDateRange } from "./healthDates.js";
 
 function formatSleepDuration(minutes: number): string {
 	const h = Math.floor(minutes / 60);
@@ -302,13 +303,20 @@ export function hasHealthForLocalDate(
 		.prepare("SELECT health_source FROM user_settings WHERE user_id = ?")
 		.get(userId) as { health_source: string | null } | undefined;
 	const healthSource = sourceRow?.health_source ?? "openwearables";
+	const haeWindow = healthHistoryDateRange(
+		HEALTH_CONTEXT_DAYS + 1,
+		new Date(`${localDate}T12:00:00Z`),
+	);
 	const hasHaeHistory =
 		healthSource === "health_auto_export" &&
 		database
 			.prepare(
-				"SELECT 1 AS present FROM health_daily_history WHERE user_id = ? AND source = 'health_auto_export' LIMIT 1",
+				`SELECT 1 AS present FROM health_daily_history
+				  WHERE user_id = ? AND source = 'health_auto_export'
+				    AND date >= ? AND date <= ?
+				  LIMIT 1`,
 			)
-			.get(userId) != null;
+			.get(userId, haeWindow.startDate, haeWindow.endDate) != null;
 	const sources: Array<"health_auto_export" | "openwearables"> =
 		healthSource === "auto"
 			? ["health_auto_export", "openwearables"]

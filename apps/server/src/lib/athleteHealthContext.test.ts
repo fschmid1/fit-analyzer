@@ -149,5 +149,27 @@ describe("hasHealthForLocalDate", () => {
 				"2026-12-16",
 			),
 		).toBe("2026-12-16");
+
+		db.prepare(
+			"INSERT INTO user_settings (user_id, health_source) VALUES ('u4', 'health_auto_export')",
+		).run();
+		db.prepare(
+			"INSERT INTO health_daily_history (user_id, source, date, data) VALUES (?, ?, ?, ?)",
+		).run(
+			"u4",
+			"health_auto_export",
+			"2026-12-01",
+			JSON.stringify({ hrv: 55 }),
+		);
+		db.prepare(
+			"INSERT INTO health_daily_history (user_id, source, date, data) VALUES (?, ?, ?, ?)",
+		).run(
+			"u4",
+			"openwearables",
+			"2026-12-16",
+			JSON.stringify({ dailyRestingHeartRateBpm: 48 }),
+		);
+		// Old HAE history outside the 8-day context window falls back to OW.
+		expect(hasHealthForLocalDate("u4", "2026-12-16", "UTC", db)).toBe(true);
 	});
 });

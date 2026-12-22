@@ -1,6 +1,5 @@
 import type {
 	AnalysisStatus,
-	CoachCheckin,
 	Interval,
 	ParsedActivity,
 	ChartHighlight,
@@ -16,7 +15,7 @@ import { StatsBar } from "./StatsBar";
 import { AutoDetectIntervals } from "./AutoDetectIntervals";
 import { SummaryCards } from "./SummaryCards";
 import { InlineCheckinStrip } from "./InlineCheckinStrip";
-import { fetchCheckins } from "../lib/api";
+import { useInlineCheckin } from "../hooks/useInlineCheckin";
 import { useEffect, useState } from "react";
 import {
 	getChartHighlights,
@@ -70,34 +69,15 @@ export function AnalysisView({
 }: AnalysisViewProps) {
 	const [allHighlights, setAllHighlights] =
 		useState<ChartHighlight[]>(getChartHighlights);
-	const [debrief, setDebrief] = useState<CoachCheckin | null>(null);
 
 	useEffect(() => {
 		return subscribeChartHighlights(setAllHighlights);
 	}, []);
 
-	useEffect(() => {
-		if (!activityId) {
-			setDebrief(null);
-			return;
-		}
-		let cancelled = false;
-		setDebrief(null);
-		fetchCheckins({ activityId, kind: "ride_debrief", limit: 1 })
-			.then((data) => {
-				if (!cancelled) {
-					setDebrief(
-						data.checkins.find((c) => c.status !== "dismissed") ?? null,
-					);
-				}
-			})
-			.catch(() => {
-				/* inline strip is best-effort */
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [activityId]);
+	const debrief = useInlineCheckin(
+		activityId ? { activityId, kind: "ride_debrief" as const } : null,
+		{ refreshKey: analysisStatus },
+	);
 
 	const chartHighlights = allHighlights.filter(
 		(hl) => !hl.activityId || hl.activityId === activityId,
