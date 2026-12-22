@@ -445,16 +445,21 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			);
 		};
 		const retryOrFail = (outcome: string) => {
+			const failureAt = now();
 			if (trigger.attempts < 2) {
 				const nextAttemptAt = new Date(
-					nowDate.getTime() + RETRY_BACKOFF_MS,
+					failureAt.getTime() + RETRY_BACKOFF_MS,
 				).toISOString();
 				deps.triggerRepo.scheduleRetry(trigger.id, outcome, nextAttemptAt);
 				console.warn(
 					`[proactive] ${trigger.kind} trigger ${trigger.id} failed (${outcome}); retrying at ${nextAttemptAt}`,
 				);
 			} else {
-				deps.triggerRepo.markFailed(trigger.id, outcome, nowIso);
+				deps.triggerRepo.markFailed(
+					trigger.id,
+					outcome,
+					failureAt.toISOString(),
+				);
 				console.error(
 					`[proactive] ${trigger.kind} trigger ${trigger.id} failed permanently: ${outcome}`,
 				);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { CheckCheck, Inbox as InboxIcon, Loader2 } from "lucide-react";
 import type { CheckinKind, CoachCheckin } from "@fit-analyzer/shared";
@@ -48,7 +48,7 @@ export function InboxPage() {
 	const [error, setError] = useState<string | null>(null);
 	const [filter, setFilter] = useState<CheckinKind | "all">("all");
 	const [highlightedId, setHighlightedId] = useState<string | null>(null);
-	const [consumedDeepLink, setConsumedDeepLink] = useState<string | null>(null);
+	const consumedDeepLinkRef = useRef<string | null>(null);
 
 	// Load the list, then consume a deep link sequentially so a stale initial
 	// list response cannot overwrite the deep link's read state or unread count.
@@ -66,8 +66,7 @@ export function InboxPage() {
 				let list = data.checkins;
 				let unread = data.unreadCount;
 				const cursor = data.nextCursor;
-				if (deepLinkId && consumedDeepLink !== deepLinkId) {
-					setConsumedDeepLink(deepLinkId);
+				if (deepLinkId && consumedDeepLinkRef.current !== deepLinkId) {
 					try {
 						let checkin = await fetchCheckin(deepLinkId);
 						if (cancelled) return;
@@ -77,6 +76,7 @@ export function InboxPage() {
 							unread = Math.max(0, unread - 1);
 							notifyCheckinsChanged();
 						}
+						consumedDeepLinkRef.current = deepLinkId;
 						list = mergeCheckins(list, [checkin]);
 						setHighlightedId(checkin.id);
 						window.setTimeout(() => {
@@ -104,7 +104,7 @@ export function InboxPage() {
 		return () => {
 			cancelled = true;
 		};
-	}, [filter, deepLinkId, consumedDeepLink]);
+	}, [filter, deepLinkId]);
 
 	const handleLoadMore = useCallback(async () => {
 		if (!nextCursor || loadingMore) return;

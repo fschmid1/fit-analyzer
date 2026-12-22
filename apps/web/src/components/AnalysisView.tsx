@@ -77,6 +77,10 @@ export function AnalysisView({
 	}, []);
 
 	useEffect(() => {
+		if (!activityId) {
+			setDebrief(null);
+			return;
+		}
 		let cancelled = false;
 		setDebrief(null);
 		fetchCheckins({ activityId, kind: "ride_debrief", limit: 1 })

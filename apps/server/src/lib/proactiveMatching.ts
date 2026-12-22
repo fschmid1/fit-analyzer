@@ -5,6 +5,7 @@ import {
 } from "./plannedWorkoutMatch.js";
 import { computeRideReference } from "./rideReference.js";
 import { wallClockMinute } from "./wallClock.js";
+import { planSyncKey } from "./planSyncCore.js";
 
 export { computeRideReference } from "./rideReference.js";
 export type { RideReferenceSource } from "./rideReference.js";
@@ -77,10 +78,7 @@ export interface PlannedWorkoutKeyLike {
 
 /** Same identity Plan sync uses: date + normalized start time + focus. */
 export function proactiveWorkoutKey(workout: PlannedWorkoutKeyLike): string {
-	const start = /^([01]\d|2[0-3]):[0-5]\d$/.test(workout.startTime ?? "")
-		? (workout.startTime as string)
-		: "17:00";
-	return `${workout.date}T${start}|${workout.focus.trim().toLowerCase()}`;
+	return planSyncKey(workout);
 }
 
 export interface ProactiveActivityForMatching {

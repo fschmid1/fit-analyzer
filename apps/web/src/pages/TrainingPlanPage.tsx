@@ -85,8 +85,7 @@ export function TrainingPlanPage() {
 	}, [load, validDateParam]);
 
 	useEffect(() => {
-		if (!validDateParam) return;
-		setSelectedWeekKey(planWeekFor(validDateParam).key);
+		setSelectedWeekKey(validDateParam ? planWeekFor(validDateParam).key : null);
 	}, [validDateParam]);
 
 	useEffect(() => {
