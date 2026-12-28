@@ -5,6 +5,7 @@ import {
 	type ImportPayload,
 	type ImportSideEffects,
 } from "./activityImporter.js";
+import { intervalsIcuActivityToPayload } from "./intervalsIcuImportAdapter.js";
 import {
 	ACTIVITY_TOMBSTONE_SCHEMA,
 	deleteActivity,
@@ -55,10 +56,14 @@ function makeTestDb(): Database {
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       analysis TEXT,
       analysis_tool_calls TEXT,
+      analysis_status TEXT,
       strava_activity_id TEXT,
       wahoo_activity_id TEXT,
       intervals_icu_activity_id TEXT,
-      ride_ref TEXT
+      ride_ref TEXT,
+      ride_metrics TEXT,
+      started_at TEXT,
+      ended_at TEXT
     );
     CREATE UNIQUE INDEX idx_activities_strava_id
       ON activities(user_id, strava_activity_id)
@@ -250,7 +255,7 @@ describe("importActivity", () => {
 		expect(row.wahoo_activity_id).toBe("wahoo-456");
 	});
 
-	it("re-import updates the existing row (delete+insert) and keeps a single row", async () => {
+	it("re-import updates the existing row in place", async () => {
 		const db = makeTestDb();
 		const fx = recordingSideEffects();
 		const payload = makePayload();
@@ -259,6 +264,12 @@ describe("importActivity", () => {
 			sideEffects: fx.sideEffects,
 		});
 		expect(first.status).toBe("imported");
+
+		db.run(
+			`UPDATE activities SET intervals = '[1]', custom_ranges = '[2]',
+			   interval_minutes = '5', analysis = 'report', ride_metrics = '{}',
+			   created_at = 'then'`,
+		);
 
 		// New summary data — re-import should replace, not duplicate.
 		const updatedPayload = makePayload({
@@ -269,9 +280,26 @@ describe("importActivity", () => {
 		});
 
 		expect(second.status).toBe("updated");
-		expect(second.id).not.toBe(first.id);
+		expect(second.id).toBe(first.id);
 		expect(countRows(db, "user-1", "strava-123")).toBe(1);
 		expect(readRow(db, expectId(second)).date).toBe("2025-01-02");
+		// What the athlete and the coach added stays; derived values start over.
+		expect(
+			db
+				.prepare(
+					`SELECT intervals, custom_ranges, interval_minutes, analysis,
+					        ride_metrics, created_at, ride_ref FROM activities`,
+				)
+				.get(),
+		).toEqual({
+			intervals: "[1]",
+			custom_ranges: "[2]",
+			interval_minutes: "5",
+			analysis: "report",
+			ride_metrics: null,
+			created_at: "then",
+			ride_ref: "strava:strava-123",
+		});
 	});
 
 	it("fit-upload source never dedups — always inserts a fresh row", async () => {
@@ -311,12 +339,10 @@ describe("importActivity", () => {
 		);
 		const stravaId = expectId(stravaRow);
 
-		// Same wall-clock start (within a minute) and the same duration, compared
-		// in a non-UTC training timezone so the offset is actually applied.
+		// Same start (within a minute) and the same duration.
 		const icuPayload = makePayload({
 			source: "intervals-icu",
 			sourceActivityId: "i-999",
-			timezone: "Europe/Zurich",
 			records: [recordAt(30), recordAt(31), recordAt(32)],
 		});
 		const result = await importActivity(db, icuPayload, {
@@ -336,7 +362,7 @@ describe("importActivity", () => {
 		).toBe(1);
 	});
 
-	it("preserves a FIT ride reference when stamped and re-imported from intervals.icu", async () => {
+	it("keeps a FIT upload that was linked to intervals.icu when that ride changes there", async () => {
 		const db = makeTestDb();
 		const fx = recordingSideEffects();
 		const fitRow = await importActivity(
@@ -344,7 +370,6 @@ describe("importActivity", () => {
 			makePayload({
 				source: "fit-upload",
 				sourceActivityId: "upload-1",
-				timezone: "UTC",
 			}),
 			{ sideEffects: fx.sideEffects },
 		);
@@ -359,26 +384,23 @@ describe("importActivity", () => {
 			makePayload({
 				source: "intervals-icu",
 				sourceActivityId: "i-777",
-				timezone: "UTC",
 			}),
 			{ sideEffects: fx.sideEffects },
 		);
 		expect(stamped.status).toBe("skipped");
 		expect(readRow(db, fitId).ride_ref).toBe(originalRef);
 
-		const updated = await importActivity(
+		const again = await importActivity(
 			db,
 			makePayload({
 				source: "intervals-icu",
 				sourceActivityId: "i-777",
-				timezone: "UTC",
 				summary: { ...makeSummary(), totalDistanceKm: 42.1 },
 			}),
 			{ sideEffects: fx.sideEffects },
 		);
-		expect(updated.status).toBe("updated");
-		expect(updated.id).not.toBe(fitId);
-		expect(readRow(db, expectId(updated)).ride_ref).toBe(originalRef);
+		expect(again).toEqual({ status: "skipped", id: fitId });
+		expect(readRow(db, fitId).ride_ref).toBe(originalRef);
 	});
 
 	it("does not merge intervals.icu rides that start at a different time", async () => {
@@ -394,7 +416,6 @@ describe("importActivity", () => {
 		const icuPayload = makePayload({
 			source: "intervals-icu",
 			sourceActivityId: "i-999",
-			timezone: "UTC",
 			records: [recordAt(10 * 60), recordAt(10 * 60 + 1)],
 			summary: { ...makeSummary(), totalTimerTime: 601 },
 		});
@@ -420,7 +441,11 @@ describe("importActivity", () => {
 		);
 		const wahooRow = await importActivity(
 			db,
-			makePayload({ source: "wahoo", sourceActivityId: "shared-99" }),
+			makePayload({
+				source: "wahoo",
+				sourceActivityId: "shared-99",
+				records: [recordAt(3600), recordAt(3601)],
+			}),
 			{ sideEffects: fx.sideEffects },
 		);
 
@@ -461,7 +486,7 @@ describe("importActivity", () => {
 		});
 		// Same content again: nothing new was stored, so nothing to analyse.
 		await importActivity(db, payload, { sideEffects: fx.sideEffects });
-		// Changed content replaces the row: the new row is analysed again.
+		// Changed content needs a new report on the same row.
 		const updated = await importActivity(
 			db,
 			makePayload({ summary: makeSummary("2025-01-02") }),
@@ -508,7 +533,7 @@ describe("importActivity", () => {
 		expect(fx.locationCalls).toEqual(["user-1"]);
 	});
 
-	it("skips (no delete+insert) when re-importing identical content", async () => {
+	it("skips when re-importing identical content", async () => {
 		const db = makeTestDb();
 		const fx = recordingSideEffects();
 		const payload = makePayload();
@@ -527,7 +552,6 @@ describe("importActivity", () => {
 
 		expect(second.status).toBe("skipped");
 		expect(second.id).toBe(firstId);
-		// Row identity preserved — no delete+insert happened.
 		expect(readRow(db, firstId).id).toBe(firstId);
 		// Side effects fired exactly once (on the first import), not twice.
 		expect(fx.notifyCalls).toHaveLength(1);
@@ -551,8 +575,7 @@ describe("importActivity", () => {
 			sideEffects: fx.sideEffects,
 		});
 
-		expect(second.status).toBe("updated");
-		expect(second.id).not.toBe(first.id);
+		expect(second).toEqual({ status: "updated", id: expectId(first) });
 	});
 
 	it("keeps the stored ride when a re-import arrives without records", async () => {
@@ -571,13 +594,40 @@ describe("importActivity", () => {
 		expect(JSON.parse(readRow(db, id).records)).toHaveLength(3);
 	});
 
+	it("drops a report written without records once they arrive", async () => {
+		const db = makeTestDb();
+		const { sideEffects } = recordingSideEffects();
+		const base = { source: "strava", sourceActivityId: "s1" } as const;
+		const first = await importActivity(
+			db,
+			makePayload({ ...base, records: [] }),
+			{ sideEffects },
+		);
+		db.prepare(
+			"UPDATE activities SET analysis = 'no data', analysis_status = 'done' WHERE id = ?",
+		).run(first.id);
+
+		await importActivity(db, makePayload(base), { sideEffects });
+
+		expect(
+			db
+				.prepare(
+					"SELECT analysis, analysis_status FROM activities WHERE id = ?",
+				)
+				.get(first.id),
+		).toEqual({ analysis: null, analysis_status: null });
+	});
+
 	it("fills in a ride that was stored without records", async () => {
 		const db = makeTestDb();
-		const options = { sideEffects: recordingSideEffects().sideEffects };
+		const fx = recordingSideEffects();
+		const options = { sideEffects: fx.sideEffects };
 		await importActivity(db, makePayload({ records: [] }), options);
 
 		const result = await importActivity(db, makePayload(), options);
 		expect(result.status).toBe("updated");
+		// The chain only now learns the distance.
+		expect(fx.notifyCalls.map((c) => c.records.length)).toEqual([0, 3]);
 	});
 
 	it("counts chain distance once, not again on a re-import", async () => {
@@ -601,7 +651,6 @@ describe("importActivity", () => {
 		const fromIcu = makePayload({
 			source: "intervals-icu",
 			sourceActivityId: "i-999",
-			timezone: "UTC",
 		});
 		await importActivity(db, makePayload(), options);
 		// Stamps i-999 on the Strava row; a later update must keep that stamp.
@@ -631,80 +680,387 @@ describe("importActivity", () => {
 			);
 		}
 	});
+});
 
-	it("transaction rolls back when the insert throws — original row survives", async () => {
+// ─── Same ride from several providers ─────────────────────────────────────────
+
+/** One ride as each provider's real adapter delivers it. */
+const RIDE_SECONDS = 3600;
+
+async function fromStrava(
+	startUtc: string,
+	id = 111,
+	durationSeconds = RIDE_SECONDS,
+): Promise<ImportPayload> {
+	const result = await stravaActivityToPayload("user-1", id, "tok", {
+		fetchActivity: async () => ({
+			id,
+			name: "Ride",
+			type: "Ride",
+			sport_type: "Ride",
+			start_date: startUtc,
+			moving_time: durationSeconds,
+			elapsed_time: durationSeconds + 300,
+			distance: 30_000,
+		}),
+		fetchStreams: async () => ({
+			time: { type: "time", data: [0, 1, 2] },
+			watts: { type: "watts", data: [200, 210, 220] },
+		}),
+		fetchLaps: async () => [],
+	});
+	if ("skipped" in result) throw new Error(result.skipped);
+	return result.payload;
+}
+
+async function fromIntervals(
+	startLocal: string,
+	timezone: string,
+): Promise<ImportPayload> {
+	const realFetch = globalThis.fetch;
+	globalThis.fetch = (async () =>
+		Response.json([
+			{ type: "time", data: [0, 1, 2] },
+			{ type: "watts", data: [201, 211, 221] },
+		])) as unknown as typeof fetch;
+	try {
+		const result = await intervalsIcuActivityToPayload(
+			"user-1",
+			"key",
+			{
+				id: "i222",
+				type: "Ride",
+				start_date_local: startLocal,
+				moving_time: RIDE_SECONDS + 20,
+				distance: 30_010,
+			},
+			timezone,
+		);
+		if ("skipped" in result) throw new Error(result.skipped);
+		return result.payload;
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+}
+
+async function fromWahoo(startUtc: string): Promise<ImportPayload> {
+	const start = new Date(startUtc);
+	const result = await wahooWorkoutToPayload(
+		"user-1",
+		{
+			id: 333,
+			workout_type_id: 15,
+			workout_summary: { file: { url: "https://wahoo.example/333.fit" } },
+		} as WahooWorkout,
+		{
+			downloader: { downloadFit: async () => new ArrayBuffer(0) },
+			parser: {
+				parse: () => ({
+					records: [0, 1, 2].map((elapsed) => ({
+						...recordAt(elapsed),
+						timestamp: new Date(start.getTime() + elapsed * 1000),
+					})),
+					// The FIT parser dates a ride by its UTC day.
+					summary: {
+						...makeSummary(startUtc.slice(0, 10)),
+						totalTimerTime: RIDE_SECONDS,
+					},
+					laps: [],
+				}),
+			},
+		},
+	);
+	if ("skipped" in result) throw new Error(result.skipped);
+	return result.payload;
+}
+
+describe("importActivity links the same ride across providers", () => {
+	function setup() {
 		const db = makeTestDb();
 		const fx = recordingSideEffects();
-
-		// Insert an initial row we'll attempt to "re-import".
-		const original = await importActivity(
+		const described: string[] = [];
+		const sideEffects: Partial<ImportSideEffects> = {
+			...fx.sideEffects,
+			queueDescription: (_userId, activityId) => {
+				described.push(activityId);
+			},
+		};
+		return {
 			db,
-			makePayload({ source: "strava", sourceActivityId: "tx-1" }),
-			{ sideEffects: fx.sideEffects },
+			fx,
+			described,
+			run: (payload: ImportPayload) =>
+				importActivity(db, payload, { sideEffects }),
+			rows: () =>
+				(
+					db.prepare("SELECT COUNT(*) AS c FROM activities").get() as {
+						c: number;
+					}
+				).c,
+		};
+	}
+
+	// The UTC day differs from the local day in the last two.
+	const starts = [
+		["Europe/Zurich", "2026-07-15T08:00:00", "2026-07-15T06:00:00Z"],
+		["Europe/Zurich", "2026-07-15T00:30:00", "2026-07-14T22:30:00Z"],
+		["America/Los_Angeles", "2026-07-14T18:00:00", "2026-07-15T01:00:00Z"],
+	] as const;
+
+	it.each(starts)(
+		"in %s at %s, whichever provider delivers it first",
+		async (timezone, local, utc) => {
+			const payloads = [
+				await fromStrava(utc),
+				await fromIntervals(local, timezone),
+				await fromWahoo(utc),
+			];
+			for (const order of [
+				[0, 1, 2],
+				[0, 2, 1],
+				[1, 0, 2],
+				[1, 2, 0],
+				[2, 0, 1],
+				[2, 1, 0],
+			]) {
+				const { db, fx, run, rows } = setup();
+				const [first, ...later] = order.map((index) => payloads[index]);
+				const id = expectId(await run(first));
+				const stored = readRow(db, id);
+				for (const payload of later) {
+					expect(await run(payload)).toEqual({ status: "skipped", id });
+				}
+
+				expect(rows()).toBe(1);
+				// The first import's data and reference stay; only ids are added.
+				expect(readRow(db, id)).toEqual({
+					...stored,
+					strava_activity_id: "111",
+					intervals_icu_activity_id: "i222",
+					wahoo_activity_id: "333",
+				});
+				expect(fx.notifyCalls).toHaveLength(1);
+				expect(fx.analysisCalls).toHaveLength(1);
+			}
+		},
+	);
+
+	it("queues one Strava description when a stored ride gets its Strava id", async () => {
+		const { run, described } = setup();
+		const strava = await fromStrava("2026-07-15T06:00:00Z");
+		const id = expectId(
+			await run(await fromIntervals("2026-07-15T08:00:00", "Europe/Zurich")),
 		);
-		expect(original.status).toBe("imported");
-		const originalId = expectId(original);
+		described.length = 0;
 
-		// Drop the activities table mid-test, then attempt a re-import with
-		// changed content (so the skip path doesn't short-circuit). The
-		// importer's transaction will: (1) fetch existing — succeeds because
-		// the row is still there, (2) begin tx, (3) DELETE — succeeds, (4)
-		// INSERT — throws because the table was dropped. The transaction
-		// wrapper must roll back step (3), leaving the original row intact.
-		//
-		// We can't drop the table between (1) and (2) from inside the same
-		// connection the importer uses, so instead we sabotage the cached
-		// INSERT statement by dropping the `laps` column it references. The
-		// DELETE (which doesn't reference `laps`) still succeeds, but the
-		// INSERT throws — proving the rollback restores the deleted row.
-		//
-		// SQLite doesn't support DROP COLUMN directly; we rebuild the table
-		// without `laps` to force the INSERT to fail.
-		db.exec("ALTER TABLE activities RENAME TO activities_old");
-		db.exec(`
-      CREATE TABLE activities (
-        id TEXT PRIMARY KEY,
-        date TEXT NOT NULL,
-        summary TEXT NOT NULL,
-        records TEXT NOT NULL,
-        intervals TEXT NOT NULL DEFAULT '[]',
-        user_id TEXT NOT NULL DEFAULT '',
-        created_at TEXT NOT NULL DEFAULT (datetime('now')),
-        strava_activity_id TEXT,
-        wahoo_activity_id TEXT,
-        intervals_icu_activity_id TEXT,
-        ride_ref TEXT
-      );
-    `);
-		// Copy the original row into the new table (without laps).
-		db.exec(`
-      INSERT INTO activities (id, date, summary, records, intervals, user_id, created_at, strava_activity_id, ride_ref)
-      SELECT id, date, summary, records, intervals, user_id, created_at, strava_activity_id, ride_ref
-      FROM activities_old;
-    `);
-		db.exec("DROP TABLE activities_old");
+		await run(strava);
+		// Later syncs deliver the linked ride again: no replacement, no publish.
+		expect(await run(strava)).toEqual({ status: "skipped", id });
+		await run(await fromWahoo("2026-07-15T06:00:00Z"));
+		expect(described).toEqual([id]);
+	});
 
-		// Re-import with changed content so the skip path doesn't short-circuit.
-		// The INSERT will throw (no `laps` column), the transaction rolls back
-		// the DELETE, and the original row survives.
-		const changed = makePayload({
-			source: "strava",
-			sourceActivityId: "tx-1",
-			summary: makeSummary("2025-01-02"),
+	it("still updates a ride from the provider it was first imported from", async () => {
+		const { db, run, rows } = setup();
+		await run(await fromStrava("2026-07-15T06:00:00Z"));
+		await run(await fromIntervals("2026-07-15T08:00:00", "Europe/Zurich"));
+		const edited = await fromStrava("2026-07-15T06:00:00Z", 111, 3500);
+		const updated = await run(edited);
+
+		expect(updated.status).toBe("updated");
+		expect(rows()).toBe(1);
+		const row = readRow(db, expectId(updated));
+		expect(row.intervals_icu_activity_id).toBe("i222");
+		expect(row.ride_ref).toBe("strava:111");
+	});
+
+	it("keeps a deleted ride deleted under every linked id", async () => {
+		const { db, run, rows } = setup();
+		const payloads = [
+			await fromIntervals("2026-07-15T08:00:00", "Europe/Zurich"),
+			await fromStrava("2026-07-15T06:00:00Z"),
+			await fromWahoo("2026-07-15T06:00:00Z"),
+		];
+		let id = "";
+		for (const payload of payloads) id = expectId(await run(payload));
+		deleteActivity(db, "user-1", id);
+
+		for (const payload of payloads) {
+			expect(await run(payload)).toEqual({ status: "skipped", id: null });
+		}
+		expect(rows()).toBe(0);
+		expect(isActivityKnown(db, "strava", "111", "user-1")).toBe(true);
+	});
+
+	it("keeps rides apart that differ in start, length, athlete or provider id", async () => {
+		const { run, rows } = setup();
+		await run(await fromIntervals("2026-07-15T08:00:00", "Europe/Zurich"));
+		const others = [
+			await fromStrava("2026-07-15T06:03:00Z", 1),
+			await fromStrava("2026-07-15T06:00:00Z", 2, RIDE_SECONDS + 300),
+			// The same wall clock in UTC is another instant.
+			await fromStrava("2026-07-15T08:00:00Z", 3),
+			await fromStrava("2026-07-14T06:00:00Z", 4),
+			{ ...(await fromStrava("2026-07-15T06:00:00Z", 5)), userId: "user-2" },
+			await fromStrava("2026-07-15T06:00:00Z", 6),
+			// Id 6 took the link, so a second Strava activity is its own ride.
+			await fromStrava("2026-07-15T06:00:00Z", 7),
+		];
+		const statuses: string[] = [];
+		for (const payload of others) statuses.push((await run(payload)).status);
+
+		expect(statuses).toEqual([
+			"imported",
+			"imported",
+			"imported",
+			"imported",
+			"imported",
+			"skipped",
+			"imported",
+		]);
+		expect(rows()).toBe(7);
+	});
+
+	/** The payload with its stops counted differently. */
+	const recorded = (
+		payload: ImportPayload,
+		timerSeconds: number,
+		elapsedSeconds: number,
+	): ImportPayload => {
+		const start = Date.parse(payload.records[0].timestamp);
+		return {
+			...payload,
+			summary: { ...payload.summary, totalTimerTime: timerSeconds },
+			records: [0, elapsedSeconds].map((elapsed) => ({
+				...recordAt(elapsed),
+				timestamp: new Date(start + elapsed * 1000).toISOString(),
+			})),
+		};
+	};
+	const UTC = "2026-07-15T06:00:00Z";
+
+	it("links a ride whose stops one provider counts and the other does not", async () => {
+		for (const wahooFirst of [true, false]) {
+			const { run, rows } = setup();
+			const payloads = [
+				recorded(await fromWahoo(UTC), 7200, 7200),
+				recorded(await fromStrava(UTC), 6900, 7200),
+			];
+			if (!wahooFirst) payloads.reverse();
+			await run(payloads[0]);
+			expect((await run(payloads[1])).status).toBe("skipped");
+			expect(rows()).toBe(1);
+		}
+	});
+
+	it("does not link a short aborted recording to the ride after it", async () => {
+		const { run, rows } = setup();
+		await run(recorded(await fromWahoo(UTC), 60, 60));
+		const next = await fromStrava("2026-07-15T06:01:30Z", 1);
+		await run(recorded(next, 7200, 7200));
+		// Similar lengths do not help when one ended before the other began.
+		await run(recorded(await fromStrava("2026-07-15T06:01:10Z", 2), 90, 90));
+		expect(rows()).toBe(3);
+	});
+
+	it("matches rows stored before the recorded span had its own columns", async () => {
+		const { db, run } = setup();
+		const id = expectId(await run(recorded(await fromWahoo(UTC), 7200, 7200)));
+		db.run("UPDATE activities SET started_at = NULL, ended_at = NULL");
+		expect(await run(recorded(await fromStrava(UTC), 6900, 7200))).toEqual({
+			status: "skipped",
+			id,
 		});
+	});
 
-		await expect(
-			importActivity(db, changed, { sideEffects: fx.sideEffects }),
-		).rejects.toThrow();
+	it("links a ride that arrives without records", async () => {
+		const { run, rows } = setup();
+		const empty = { ...(await fromStrava(UTC)), records: [], laps: [] };
+		const id = expectId(await run(await fromWahoo(UTC)));
+		expect(await run(empty)).toEqual({ status: "skipped", id });
+		expect(await run(await fromStrava(UTC))).toEqual({ status: "skipped", id });
+		expect(rows()).toBe(1);
+	});
 
-		// Original row survived the failed transaction (DELETE was rolled back).
-		const row = db
-			.prepare(
-				"SELECT id, summary FROM activities WHERE strava_activity_id = ?",
-			)
-			.get("tx-1") as { id: string; summary: string };
-		expect(row.id).toBe(originalId);
-		expect(JSON.parse(row.summary).date).toBe("2025-01-01");
+	it("fills in a ride stored without records from the provider that has them", async () => {
+		const { db, fx, run, rows } = setup();
+		const empty = { ...(await fromStrava(UTC)), records: [], laps: [] };
+		const id = expectId(await run(empty));
+		expect(await run(await fromWahoo(UTC))).toEqual({ status: "updated", id });
+		expect(rows()).toBe(1);
+		const row = readRow(db, id);
+		expect(JSON.parse(row.records)).toHaveLength(3);
+		expect(row.ride_ref).toBe("strava:111");
+		expect(row.wahoo_activity_id).toBe("333");
+		expect(fx.notifyCalls.map((c) => c.records.length)).toEqual([0, 3]);
+		// Still empty at Strava: the records stay.
+		expect(await run(empty)).toEqual({ status: "skipped", id });
+	});
+
+	it("keeps a deleted ride deleted for a provider that delivers it later", async () => {
+		const strava = await fromStrava(UTC);
+		for (const source of ["strava", "fit-upload"] as const) {
+			const { db, run, rows } = setup();
+			const id = expectId(await run({ ...strava, source }));
+			deleteActivity(db, "user-1", id);
+			expect(await run(await fromWahoo(UTC))).toEqual({
+				status: "skipped",
+				id: null,
+			});
+			// The next poll does not even download it.
+			expect(isActivityKnown(db, "wahoo", "333", "user-1")).toBe(true);
+			expect(rows()).toBe(0);
+		}
+	});
+
+	it("still imports other rides and new uploads after a deletion", async () => {
+		const { db, run } = setup();
+		deleteActivity(db, "user-1", expectId(await run(await fromStrava(UTC))));
+		for (const other of [
+			await fromWahoo("2026-07-15T09:00:00Z"),
+			await fromStrava(UTC, 112),
+		]) {
+			expect((await run(other)).status).toBe("imported");
+		}
+	});
+
+	it("hands the provider ids to the FIT upload that restores a deleted ride", async () => {
+		const { db, run, rows } = setup();
+		const strava = await fromStrava(UTC);
+		const wahoo = await fromWahoo(UTC);
+		await run(strava);
+		deleteActivity(db, "user-1", expectId(await run(wahoo)));
+
+		const fit = { ...wahoo, source: "fit-upload" as const };
+		const restored = await run(fit);
+		expect(restored.status).toBe("imported");
+		const id = expectId(restored);
+		const row = readRow(db, id);
+		expect(row.strava_activity_id).toBe("111");
+		expect(row.wahoo_activity_id).toBe("333");
+		expect(row.ride_ref).toStartWith("fit:");
+
+		for (const payload of [
+			strava,
+			wahoo,
+			await fromIntervals("2026-07-15T08:00:00", "Europe/Zurich"),
+		]) {
+			expect(await run(payload)).toEqual({ status: "skipped", id });
+		}
+		expect(rows()).toBe(1);
+
+		// Deleting it again holds for every provider.
+		deleteActivity(db, "user-1", id);
+		expect(await run(strava)).toEqual({ status: "skipped", id: null });
+		expect(await run(wahoo)).toEqual({ status: "skipped", id: null });
+	});
+
+	it("links to the closest start when two rides qualify", async () => {
+		const { db, run } = setup();
+		await run(await fromStrava("2026-07-15T06:01:30Z", 1));
+		const near = await run(await fromStrava("2026-07-15T06:00:05Z", 2));
+		await run(await fromIntervals("2026-07-15T08:00:00", "Europe/Zurich"));
+		expect(readRow(db, expectId(near)).intervals_icu_activity_id).toBe("i222");
 	});
 });
 

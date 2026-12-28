@@ -38,7 +38,7 @@ _Avoid_: notification (that is the ntfy push of a check-in)
 `ride_debrief`, `readiness`, or `missed_workout`.
 
 **Ride reference**:
-The stable identity of a ride across re-imports and source stamping (`strava:<id>`, `wahoo:<id>`, `intervals-icu:<id>`, or `fit:<startInstant>:<totalTimerTime>`), persisted as `activities.ride_ref` and preserved on updates. Used in trigger dedupe keys and check-in subjects because a local `activities.id` changes when an import replaces the row (ADR-0010).
+The stable identity of a ride across re-imports and source stamping (`strava:<id>`, `wahoo:<id>`, `intervals-icu:<id>`, or `fit:<startInstant>:<totalTimerTime>`), persisted as `activities.ride_ref` and preserved on updates. Used in trigger dedupe keys and check-in subjects because a ride that is deleted and restored gets a new `activities.id` (ADR-0010).
 
 **Inbox**:
 The page listing stored Coach check-ins newest first, grouped by the athlete's training-timezone local day.
@@ -56,8 +56,12 @@ _Avoid_: rider, client, trainee
 A recorded ride: the FIT-derived summary, records, laps and intervals the app stores and analyses. Distinct from a **Planned workout**, which is prescribed rather than recorded.
 _Avoid_: session, workout (that word belongs to a Planned workout)
 
+**Same ride**:
+One recording delivered by several providers (Strava, Wahoo, intervals.icu) or a FIT upload. Two recordings are the same ride when they start within two minutes, overlap, and either their durations or their whole recorded spans, stops included, are about as long (`lib/sameRide.ts`). An import that matches a stored ride links its provider id to that row, whichever arrived first. The stored row keeps its data, analysis and Ride reference; only the source it was first imported from may update it later, or any source while the row has no records. A FIT upload is always stored as its own row.
+_Avoid_: duplicate, merge (no data is combined)
+
 **Activity tombstone**:
-The record that the athlete deleted a provider ride here, one per provider id the ride carried. Every import skips it, so a deleted ride does not come back; a FIT upload restores it.
+The record that the athlete deleted a provider ride here, one per provider id the ride carried, with the time it was recorded. Every import skips it, also from a provider that delivers the Same ride only later, so a deleted ride does not come back. A FIT upload restores it: the new row takes over the provider ids and the tombstones go.
 _Avoid_: soft delete, archive, blocklist
 
 **Activity analysis**:
@@ -85,11 +89,11 @@ The managed block's headline: the **Planned workout**'s title when the Activity 
 _Avoid_: focus, zone, ride type
 
 **Description sync**:
-The per-(athlete, Strava activity) record of the managed description block: rendered and last published text, hashes, status and error. Keyed by the Strava activity id because a re-import replaces the local activity row and its id.
+The per-(athlete, Strava activity) record of the managed description block: rendered and last published text, hashes, status and error. Keyed by the Strava activity id because a ride that is deleted and restored gets a new local id.
 _Avoid_: description cache, publish state (bare "sync" is Plan sync or provider import)
 
 **Strava match**:
-The Strava activity behind a local Activity that was not imported from Strava — same start date and time, and a ride type, uploaded from a head unit or MyWhoosh instead. A publish resolves the match before writing and stores the id on the activity, so later publishes reuse it without asking Strava again. Duration and distance are not match keys; they used to pick a neighbouring ride.
+The Strava activity behind a local Activity that was not imported from Strava — same start date and time, and a ride type, uploaded from a head unit or MyWhoosh instead. The Strava import links it when it recognises the Same ride; otherwise a publish resolves the match before writing and stores the id on the activity, so later publishes reuse it without asking Strava again. Duration and distance are not match keys; they used to pick a neighbouring ride.
 _Avoid_: link, pairing, strava link
 
 ### Training state

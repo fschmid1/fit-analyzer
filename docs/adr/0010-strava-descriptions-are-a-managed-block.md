@@ -30,9 +30,9 @@ our summary there could quietly delete either. We decided that fit-analyzer
   never a write to a guessed activity. A stored link is checked against the
   Strava activity's own start date before writing; if it points at a different
   ride the link is dropped and matched again.
-- **State is keyed by the Strava activity id**, not the local activity id. The
-  importer deletes and re-inserts the activity row on every re-import, so the
-  local id is not stable; the Strava id is. `strava_description_sync` records
+- **State is keyed by the Strava activity id**, not the local activity id. A
+  ride that is deleted and restored gets a new local id; the Strava id is
+  stable. `strava_description_sync` records
   the rendered and last published text, hashes, status and error.
 - **Writing requires `activity:write`.** The app asks for it at connect time
   and stores the granted scopes exactly as Strava reports them, and the write

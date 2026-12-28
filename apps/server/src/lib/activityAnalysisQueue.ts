@@ -141,8 +141,15 @@ export function createAnalysisQueue(deps: AnalysisQueueDependencies) {
 			return launch(userId, activityId);
 		},
 
-		/** Put an activity in line for the coach. */
+		/**
+		 * Put an activity in line for the coach. A run already in flight read
+		 * the ride before it changed, so a new one takes its place.
+		 */
 		enqueue(userId: string, activityId: string): void {
+			if (inFlight.has(activityId)) {
+				launch(userId, activityId);
+				return;
+			}
 			deps.repo.markQueued(activityId, userId);
 			void pump();
 		},

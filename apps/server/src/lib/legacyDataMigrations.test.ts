@@ -1,9 +1,11 @@
 import { Database } from "bun:sqlite";
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it, spyOn } from "bun:test";
 import {
+	migrateLegacyChatMessages,
 	migrateLegacyHaeHistory,
 	migrateLegacyNtfyTopic,
 } from "./legacyDataMigrations.js";
+import { createTestDb } from "./testDb.js";
 
 function healthDb(): Database {
 	const db = new Database(":memory:");
@@ -30,6 +32,76 @@ const NEW_TABLE = `
 
 const count = (db: Database, table: string) =>
 	db.query<{ n: number }, []>(`SELECT count(*) AS n FROM ${table}`).get()?.n;
+
+describe("migrateLegacyChatMessages", () => {
+	function chatDb(blobs: Record<string, string>): Database {
+		const db = createTestDb();
+		db.exec("ALTER TABLE trainer_chats ADD COLUMN messages TEXT");
+		for (const [id, messages] of Object.entries(blobs)) {
+			db.prepare(
+				"INSERT INTO trainer_chats (id, activity_id, user_id, messages) VALUES (?, 'a', 'u', ?)",
+			).run(id, messages);
+		}
+		return db;
+	}
+	const blob = (...ids: string[]) =>
+		JSON.stringify(
+			ids.map((id) => ({
+				id,
+				role: "user",
+				content: id,
+				createdAt: "2025-01-01T00:00:00.000Z",
+			})),
+		);
+
+	it("moves the messages once, so deleted ones stay deleted", () => {
+		const db = chatDb({ c1: blob("m1", "m2") });
+		migrateLegacyChatMessages(db);
+		expect(count(db, "trainer_messages")).toBe(2);
+
+		db.exec("DELETE FROM trainer_messages");
+		migrateLegacyChatMessages(db);
+		expect(count(db, "trainer_messages")).toBe(0);
+	});
+
+	it("does not bring back deleted messages of a chat migrated earlier", () => {
+		const db = chatDb({ c1: blob("m1", "m2") });
+		db.exec(
+			"INSERT INTO trainer_messages (id, chat_id, role, content) VALUES ('m1', 'c1', 'user', 'm1')",
+		);
+		migrateLegacyChatMessages(db);
+		db.exec("DELETE FROM trainer_messages");
+		migrateLegacyChatMessages(db);
+		expect(count(db, "trainer_messages")).toBe(0);
+	});
+
+	it("keeps a blob it cannot move completely and still moves the others", () => {
+		const warn = spyOn(console, "warn").mockImplementation(() => {});
+		const broken = {
+			json: "[{",
+			shape: '{"id":"x"}',
+			field: '[{"id":"ok","role":"user","content":"c","createdAt":"t"},{}]',
+			conflict: blob("m1"),
+		};
+		const db = chatDb({ good: blob("m1"), ...broken });
+		migrateLegacyChatMessages(db);
+		warn.mockRestore();
+
+		expect(db.query("SELECT id, chat_id FROM trainer_messages").all()).toEqual([
+			{ id: "m1", chat_id: "good" },
+		]);
+		const kept = db
+			.query("SELECT id, messages FROM trainer_chats WHERE messages != '[]'")
+			.all() as Array<{ id: string; messages: string }>;
+		expect(
+			Object.fromEntries(kept.map((row) => [row.id, row.messages])),
+		).toEqual(broken);
+	});
+
+	it("does nothing on a database that never had blobs", () => {
+		expect(() => migrateLegacyChatMessages(createTestDb())).not.toThrow();
+	});
+});
 
 describe("migrateLegacyHaeHistory", () => {
 	it("copies once without overwriting newer rows, so deletes stick", () => {

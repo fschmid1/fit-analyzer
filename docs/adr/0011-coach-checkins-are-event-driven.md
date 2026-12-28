@@ -37,7 +37,7 @@ check-ins** produced from real training facts by **Coach triggers**:
   (`strava:<id>`, `wahoo:<id>`, `intervals-icu:<id>` or
   `fit:<startInstant>:<totalTimerTime>`) and preserved on updates and
   intervals.icu stamping (ADR-0010). Triggers and check-in subjects key off it,
-  so a re-import that replaces the local row resolves to the new activity id
+  so a ride that is deleted and imported again resolves to the new activity id
   without duplicating the check-in.
 - **Plan reads are explicit.** Proactive paths read with `includeStarted: true`
   and a date window so a workout that already started is still found. Missed

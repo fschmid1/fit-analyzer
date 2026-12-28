@@ -69,13 +69,17 @@ one imported from Strava or a FIT upload.
 - Connecting offers an opt-in **history import** (90 days by default, up to
   10 years), run as a background job with progress shown in Settings. A
   connected athlete can start a longer import at any time.
-- **Same-ride dedupe**: when a ride is already stored from Strava or a FIT
-  upload, the intervals.icu id is stamped onto the existing row instead of
-  creating a duplicate. Match is same wall-clock start (±2 min, in the training
-  timezone) and a similar duration.
+- **Same-ride dedupe**: when a ride is already stored from another provider or
+  a FIT upload, the new provider's id is stamped onto the existing row instead
+  of creating a duplicate, whichever provider came first. Match is same start
+  instant (±2 min), overlapping, with a similar duration or a similar recorded
+  span including stops. A later change from the provider a ride came from
+  updates the row in place.
 - **Deleted rides stay deleted**: deleting a ride records a tombstone for every
-  provider id it carried, and every import path (poll, webhook, history import,
-  manual sync) skips it. Uploading the FIT file brings the ride back.
+  provider id it carried, with the time it was recorded, and every import path
+  (poll, webhook, history import, manual sync) skips it, also for a provider
+  that delivers the ride only later. Uploading the FIT file brings the ride
+  back.
 - Failures are per-activity and do not abort the pass. A revoked key
   (`401`/`403`) stops the poller instead of hammering the API; a persistently
   failing key produces **one** notification after N consecutive failures.

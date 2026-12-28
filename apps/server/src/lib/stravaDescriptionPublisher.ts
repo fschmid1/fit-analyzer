@@ -27,10 +27,8 @@ import {
 	type StravaDescriptionRepo,
 	stravaDescriptionRepo,
 } from "./stravaDescriptionRepo.js";
-import {
-	matchStravaActivity,
-	START_TOLERANCE_MS,
-} from "./stravaActivityMatcher.js";
+import { SAME_RIDE_START_TOLERANCE_MS } from "./sameRide.js";
+import { matchStravaActivity } from "./stravaActivityMatcher.js";
 import { getPlannedFocusForRide } from "./stravaDescriptionPlan.js";
 import { getStravaAutoDescription } from "./stravaDescriptionSettings.js";
 
@@ -480,6 +478,7 @@ export function createStravaDescriptionPublisher(
 	/**
 	 * True when a stored link points at an activity that started at a different
 	 * time, which means it is not this ride: an earlier, looser match wrote it.
+	 * The importer links rides too, so its tolerance applies here.
 	 * An activity without a start date cannot be judged and is trusted.
 	 */
 	function isDifferentRide(
@@ -490,7 +489,7 @@ export function createStravaDescriptionPublisher(
 		const local = Date.parse(activity.startTime);
 		const remote = Date.parse(remoteStartDate);
 		if (!Number.isFinite(local) || !Number.isFinite(remote)) return false;
-		return Math.abs(remote - local) > START_TOLERANCE_MS;
+		return Math.abs(remote - local) > SAME_RIDE_START_TOLERANCE_MS;
 	}
 
 	/** The result for a failed Strava response, or null when it succeeded. */
@@ -798,7 +797,7 @@ export function createStravaDescriptionPublisher(
 			return { status: "scope_missing" };
 		}
 
-		// A re-import can replace the local row and lose the stored link, so the
+		// A ride deleted and imported again may have lost the stored link, so the
 		// Strava side is resolved again before looking for anything to remove.
 		const resolved = await resolveStravaActivityId(
 			connection,

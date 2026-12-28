@@ -114,6 +114,19 @@ describe("analysisQueue", () => {
 		expect(h.started).toEqual(["v:c", "u:b", "u:a"]);
 	});
 
+	it("replaces a run in flight when the ride changed and is queued again", async () => {
+		const h = harness();
+		h.queue.enqueue("u", "ride-1");
+		await settle();
+		const old = h.runs.get("ride-1");
+		h.queue.enqueue("u", "ride-1");
+		await settle();
+
+		expect(h.started).toEqual(["ride-1", "ride-1"]);
+		expect(h.cancelled).toEqual([old?.ctx.streamId ?? ""]);
+		expect(old?.ctx.isCurrent()).toBe(false);
+	});
+
 	it("restart cancels the run in flight and the old run cannot settle over the new one", async () => {
 		const h = harness();
 		const oldStream = h.queue.start("u", "ride-1");

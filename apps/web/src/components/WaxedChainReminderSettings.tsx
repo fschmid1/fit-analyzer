@@ -75,7 +75,7 @@ function WaxedChainReminderForm({
 		<SettingsSection notification={notification}>
 			<SettingsToggle
 				label="Enable reminders"
-				description="Track distance from newly imported or uploaded activities."
+				description="Track rides finished after you turn this on or reset the counter. Older rides you import do not count."
 				checked={enabled.value}
 				onChange={enabled.set}
 			/>
@@ -141,7 +141,7 @@ function WaxedChainReminderForm({
 					</AnimatedButton>
 					<AnimatedButton
 						onClick={handleReset}
-						disabled={busy || settings.accumulatedKm <= 0}
+						disabled={busy}
 						className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#9ca1ab] bg-transparent hover:bg-red-500/10 border border-[rgba(255,255,255,0.10)] hover:border-red-500/30 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
 					>
 						{isRunning("reset") ? (

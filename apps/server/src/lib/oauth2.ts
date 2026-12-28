@@ -11,6 +11,8 @@
  * fake in tests (see oauth2.test.ts).
  */
 
+import { ProviderHttpError, overNetwork } from "./providerErrors.js";
+
 // ─── Types ────────────────────────────────────────────────────────────────────
 
 /** Normalized token as persisted in the provider's token table. */
@@ -132,7 +134,9 @@ export class OAuth2Flow {
 		};
 
 		const res = await this.postToken(params, "exchange");
-		const parsed = this.provider.parseTokenResponse(await res.json());
+		const parsed = this.provider.parseTokenResponse(
+			await overNetwork(res.json()),
+		);
 
 		if (parsed.providerUserId == null && this.provider.fetchProviderUserId) {
 			parsed.providerUserId = await this.provider.fetchProviderUserId(
@@ -155,7 +159,7 @@ export class OAuth2Flow {
 		};
 
 		const res = await this.postToken(params, "refresh");
-		return this.provider.parseTokenResponse(await res.json());
+		return this.provider.parseTokenResponse(await overNetwork(res.json()));
 	}
 
 	/**
@@ -225,17 +229,20 @@ export class OAuth2Flow {
 	): Promise<Response> {
 		const startedAt = Date.now();
 		console.log(`[${this.provider.name}] Token ${kind} request starting`);
-		const res = await fetch(this.provider.tokenUrl, {
-			method: "POST",
-			headers: { "Content-Type": "application/x-www-form-urlencoded" },
-			body: new URLSearchParams(params),
-		});
+		const res = await overNetwork(
+			fetch(this.provider.tokenUrl, {
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams(params),
+			}),
+		);
 		console.log(
 			`[${this.provider.name}] Token ${kind} completed in ${Date.now() - startedAt}ms with status ${res.status}`,
 		);
 		if (!res.ok) {
 			const body = await res.text().catch(() => "");
-			throw new Error(
+			throw new ProviderHttpError(
+				res.status,
 				`Token ${kind} failed: ${res.status}${body ? ` — ${body.slice(0, 300)}` : ""}`,
 			);
 		}

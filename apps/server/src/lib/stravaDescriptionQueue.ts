@@ -39,7 +39,7 @@ export interface StravaDescriptionQueueDeps {
 	resolveStravaActivityId(userId: string, activityId: string): string | null;
 	/** Rows a restart left pending. */
 	listPending(): StravaDescriptionKey[];
-	/** The current local row for a Strava id (re-imports replace the local id). */
+	/** The current local row for a Strava id (a restored ride has a new local id). */
 	resolveActivityId?(userId: string, stravaActivityId: string): string | null;
 	/**
 	 * False when the athlete turned automatic publishing off after this run was

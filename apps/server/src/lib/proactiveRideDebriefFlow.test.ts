@@ -73,10 +73,14 @@ function setup() {
 			created_at TEXT NOT NULL DEFAULT (datetime('now')),
 			analysis TEXT,
 			analysis_tool_calls TEXT,
+			analysis_status TEXT,
 			strava_activity_id TEXT,
 			wahoo_activity_id TEXT,
 			intervals_icu_activity_id TEXT,
-			ride_ref TEXT
+			ride_ref TEXT,
+			ride_metrics TEXT,
+			started_at TEXT,
+			ended_at TEXT
 		);
 	`);
 	const triggerRepo = createCoachTriggerRepo(db);
@@ -95,26 +99,25 @@ function rideRefOf(db: ReturnType<typeof createTestDb>, id: string): string {
 }
 
 describe("ride debrief flow across re-imports", () => {
-	it("keeps one check-in and resolves the valid activity link after FIT stamp and re-import", async () => {
+	it("keeps one check-in and resolves the valid activity link after stamping and re-import", async () => {
 		const { db, triggerRepo, checkinRepo, settingsRepo } = setup();
 
-		const fit = await importActivity(
+		const first = await importActivity(
 			db,
 			{
-				source: "fit-upload",
-				sourceActivityId: "upload-1",
+				source: "strava",
+				sourceActivityId: "123",
 				records: records(),
 				summary: summary(),
 				laps: [],
 				userId: "u1",
-				timezone: "UTC",
 			},
 			{ sideEffects: noSideEffects },
 		);
-		const fitId = fit.id;
-		if (!fitId) throw new Error("expected FIT row id");
-		const rideRef = rideRefOf(db, fitId);
-		expect(rideRef).toBe(`fit:${RIDE_TIME}:600`);
+		const firstId = first.id;
+		if (!firstId) throw new Error("expected Strava row id");
+		const rideRef = rideRefOf(db, firstId);
+		expect(rideRef).toBe("strava:123");
 
 		const enqueueDeps = {
 			database: db,
@@ -123,7 +126,7 @@ describe("ride debrief flow across re-imports", () => {
 			getTimezone: () => "UTC",
 			now: NOW,
 		};
-		expect(maybeEnqueueRideDebrief("u1", fitId, enqueueDeps)).toBe(true);
+		expect(maybeEnqueueRideDebrief("u1", firstId, enqueueDeps)).toBe(true);
 		const trigger = triggerRepo.listDue(NOW.toISOString())[0];
 		if (!trigger) throw new Error("expected ride debrief trigger");
 		expect(trigger.dedupeKey).toBe(`ride_debrief:${rideRef}`);
@@ -141,7 +144,7 @@ describe("ride debrief flow across re-imports", () => {
 			createdAt: NOW.toISOString(),
 		});
 
-		// intervals.icu stamps the existing FIT row.
+		// intervals.icu stamps the existing Strava row.
 		const stamp = await importActivity(
 			db,
 			{
@@ -151,35 +154,31 @@ describe("ride debrief flow across re-imports", () => {
 				summary: summary(),
 				laps: [],
 				userId: "u1",
-				timezone: "UTC",
 			},
 			{ sideEffects: noSideEffects },
 		);
 		expect(stamp.status).toBe("skipped");
-		expect(stamp.id).toBe(fitId);
-		expect(rideRefOf(db, fitId)).toBe(rideRef);
+		expect(stamp.id).toBe(firstId);
+		expect(rideRefOf(db, firstId)).toBe(rideRef);
 
-		// Regenerating the analysis replaces the local row (new id) but keeps
-		// the stable ride reference; a re-analysis hook must not duplicate it.
+		// An update from Strava keeps the row and its ride reference; the
+		// re-analysis hook must not duplicate the check-in.
 		const reimport = await importActivity(
 			db,
 			{
-				source: "intervals-icu",
-				sourceActivityId: "i-777",
+				source: "strava",
+				sourceActivityId: "123",
 				records: records(),
 				summary: summary({ totalDistanceKm: 31 }),
 				laps: [],
 				userId: "u1",
-				timezone: "UTC",
 			},
 			{ sideEffects: noSideEffects },
 		);
 		expect(reimport.status).toBe("updated");
-		const newId = reimport.id;
-		if (!newId) throw new Error("expected updated row id");
-		expect(newId).not.toBe(fitId);
-		expect(rideRefOf(db, newId)).toBe(rideRef);
-		expect(maybeEnqueueRideDebrief("u1", newId, enqueueDeps)).toBe(true);
+		expect(reimport.id).toBe(firstId);
+		expect(rideRefOf(db, firstId)).toBe(rideRef);
+		expect(maybeEnqueueRideDebrief("u1", firstId, enqueueDeps)).toBe(true);
 
 		const triggerCount = db
 			.prepare("SELECT COUNT(*) AS c FROM coach_triggers WHERE user_id = ?")
@@ -210,7 +209,7 @@ describe("ride debrief flow across re-imports", () => {
 				return row?.ride_ref ?? null;
 			},
 		});
-		const res = await app.request(`/checkins?activityId=${newId}`, {
+		const res = await app.request(`/checkins?activityId=${firstId}`, {
 			headers: { "x-authentik-username": "u1" },
 		});
 		expect(res.status).toBe(200);
@@ -223,10 +222,10 @@ describe("ride debrief flow across re-imports", () => {
 		};
 		expect(body.checkins).toHaveLength(1);
 		expect(body.checkins[0]?.id).toBe("checkin-1");
-		expect(body.checkins[0]?.activityId).toBe(newId);
+		expect(body.checkins[0]?.activityId).toBe(firstId);
 		expect(body.checkins[0]?.action).toEqual({
 			label: "Open activity",
-			to: `/activity/${newId}`,
+			to: `/activity/${firstId}`,
 		});
 	});
 });

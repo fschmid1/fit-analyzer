@@ -1,6 +1,7 @@
 import { db } from "../db.js";
 import { importActivity } from "./activityImporter.js";
 import { isActivityDeleted } from "./activityTombstones.js";
+import { isTransientProviderError } from "./providerErrors.js";
 import {
 	StravaApiError,
 	isRideActivity,
@@ -98,7 +99,8 @@ const RETRY_DELAYS_MS = [60_000, 5 * 60_000, 15 * 60_000];
 
 /**
  * Import the ride a webhook announced. Strava sends the event once, so a rate
- * limit or outage is retried here; giving up would lose the ride silently.
+ * limit, outage or network failure, also while refreshing the token, is
+ * retried here; giving up would lose the ride silently.
  */
 export async function importStravaRideWithRetry(
 	importOnce: () => Promise<"imported" | "updated" | null>,
@@ -108,11 +110,10 @@ export async function importStravaRideWithRetry(
 		try {
 			return await importOnce();
 		} catch (err) {
-			const transient =
-				err instanceof StravaApiError &&
-				(err.status === 429 || err.status >= 500);
-			if (!transient) throw err;
-			console.warn(`[strava] ${err.message}; retrying in ${delayMs / 1000}s`);
+			if (!isTransientProviderError(err)) throw err;
+			console.warn(
+				`[strava] ${(err as Error).message}; retrying in ${delayMs / 1000}s`,
+			);
 			await sleep(delayMs);
 		}
 	}

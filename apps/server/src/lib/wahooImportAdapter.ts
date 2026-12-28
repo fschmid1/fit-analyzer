@@ -7,6 +7,7 @@ import {
 	type StoredRecord,
 } from "@fit-analyzer/shared";
 import type { ImportPayload } from "./activityImporter.js";
+import { overNetwork, ProviderHttpError } from "./providerErrors.js";
 
 // ─── Wahoo API response shapes ────────────────────────────────────────────────
 
@@ -114,11 +115,14 @@ export interface FitDownloader {
 
 export const defaultFitDownloader: FitDownloader = {
 	async downloadFit(url) {
-		const res = await fetch(url);
+		const res = await overNetwork(fetch(url));
 		if (!res.ok) {
-			throw new Error(`Failed to download FIT file from ${url}: ${res.status}`);
+			throw new ProviderHttpError(
+				res.status,
+				`Failed to download FIT file from ${url}: ${res.status}`,
+			);
 		}
-		return res.arrayBuffer();
+		return overNetwork(res.arrayBuffer());
 	},
 };
 

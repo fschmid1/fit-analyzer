@@ -2,8 +2,12 @@ import { GENERAL_ACTIVITY_ID } from "@fit-analyzer/shared";
 import { Database } from "bun:sqlite";
 import { tmpdir } from "node:os";
 import { env } from "./env.js";
-import { ACTIVITY_TOMBSTONE_SCHEMA } from "./lib/activityTombstones.js";
 import {
+	ACTIVITY_TOMBSTONE_SCHEMA,
+	ACTIVITY_TOMBSTONE_SPAN_COLUMNS,
+} from "./lib/activityTombstones.js";
+import {
+	migrateLegacyChatMessages,
 	migrateLegacyHaeHistory,
 	migrateLegacyNtfyTopic,
 } from "./lib/legacyDataMigrations.js";
@@ -150,51 +154,7 @@ db.exec(`
     ON trainer_messages(chat_id, created_at, id);
 `);
 
-// One-time migration: move messages JSON blob → trainer_messages rows
-try {
-	interface LegacyChat {
-		id: string;
-		messages: string;
-	}
-	const legacyChats = db
-		.prepare(
-			`SELECT id, messages FROM trainer_chats WHERE messages IS NOT NULL AND messages != '[]'`,
-		)
-		.all() as LegacyChat[];
-
-	if (legacyChats.length > 0) {
-		const countStmt = db.prepare(
-			"SELECT COUNT(*) as c FROM trainer_messages WHERE chat_id = ?",
-		);
-		const insertStmt = db.prepare(
-			`INSERT OR IGNORE INTO trainer_messages (id, chat_id, role, content, created_at)
-       VALUES (?, ?, ?, ?, ?)`,
-		);
-
-		db.transaction(() => {
-			for (const chat of legacyChats) {
-				const { c } = countStmt.get(chat.id) as { c: number };
-				if (c > 0) continue; // already migrated
-
-				const msgs = JSON.parse(chat.messages) as Array<{
-					id: string;
-					role: string;
-					content: string;
-					createdAt: string;
-				}>;
-				for (const m of msgs) {
-					insertStmt.run(m.id, chat.id, m.role, m.content, m.createdAt);
-				}
-			}
-		})();
-
-		console.log(
-			`[db] Migrated messages from ${legacyChats.length} chat(s) to trainer_messages`,
-		);
-	}
-} catch {
-	// messages column may not exist on a fresh DB — safe to ignore
-}
+migrateLegacyChatMessages(db);
 
 // Migration: allow multiple threads per activity (drop unique index, re-add as non-unique)
 try {
@@ -286,8 +246,8 @@ db.exec(`
 `);
 
 // Managed description state for one Strava activity (ADR-0010). Keyed by the
-// stable Strava id rather than the local activity id, which the importer
-// replaces on every re-import.
+// stable Strava id rather than the local activity id, which changes when a
+// deleted ride is restored.
 db.exec(STRAVA_DESCRIPTION_SCHEMA);
 
 // Wahoo OAuth token storage
@@ -405,6 +365,17 @@ addColumn("user_settings", "favorite_models TEXT NOT NULL DEFAULT '[]'");
 addColumn("user_settings", "ntfy_topic TEXT NOT NULL DEFAULT ''");
 migrateLegacyNtfyTopic(db);
 
+// Migration: when the current wax started (last reset, or when reminders were
+// switched on); older rides do not count. The moment is unknown for athletes who
+// already track a chain, so theirs is the upgrade, less a day so that a ride
+// still waiting to sync is not lost. Their accumulated distance stays.
+addColumn("user_settings", "waxed_chain_started_at TEXT");
+db.exec(`
+  UPDATE user_settings
+     SET waxed_chain_started_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-1 day')
+   WHERE waxed_chain_reminders_enabled = 1 AND waxed_chain_started_at IS NULL
+`);
+
 // Migration: add Weekly Plan refresh state to user_settings. The watermark
 // (plan_refresh_week/at) makes Plan refresh idempotent; it records when a
 // refresh happened, never what the plan contains (see ADR-0003).
@@ -492,6 +463,16 @@ db.exec(`
     WHERE intervals_icu_activity_id IS NOT NULL
 `);
 db.exec(ACTIVITY_TOMBSTONE_SCHEMA);
+for (const column of ACTIVITY_TOMBSTONE_SPAN_COLUMNS) {
+	addColumn("activity_tombstones", column);
+}
+
+// Migration: when the ride was recorded, for same-ride matching. Also known for
+// a ride without records; NULL on older rows, which are read from their records
+// (lib/sameRide.ts).
+for (const column of ["started_at TEXT", "ended_at TEXT"]) {
+	addColumn("activities", column);
+}
 
 // Migration: IntervalsIcu poll/backfill bookkeeping on older databases (the
 // create-table above carries them for new ones).

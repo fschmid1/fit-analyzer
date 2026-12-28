@@ -2,8 +2,8 @@
  * Wall-clock helpers shared by every plan target and the importers. All plan
  * comparisons are wall-clock in the athlete's training timezone: a plan event's
  * local start string is the truth, so no IANA math is needed once the string is
- * sliced. Imports compare wall-clock too, because a ride's stored timestamp may
- * be UTC (Strava) or local (intervals.icu).
+ * sliced. Stored rides are different: their timestamps are real UTC instants,
+ * whichever provider they came from.
  */
 
 /** Current wall-clock minute "YYYY-MM-DDTHH:MM" in the given timezone. */

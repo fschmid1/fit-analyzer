@@ -49,7 +49,11 @@ export interface IntervalsIcuAthlete {
 /** A ride as intervals.icu lists it — the fields the importer acts on. */
 export interface IntervalsIcuActivity {
 	id: string;
+	/** The start as a UTC instant. */
+	start_date?: string | null;
 	start_date_local?: string | null;
+	/** Where the activity took place, which `start_date_local` is in. */
+	timezone?: string | null;
 	type?: string | null;
 	/** Where the ride came from, e.g. "STRAVA" or "GARMIN_CONNECT". */
 	source?: string | null;

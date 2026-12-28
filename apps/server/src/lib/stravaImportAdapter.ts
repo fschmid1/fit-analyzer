@@ -1,3 +1,4 @@
+import { ProviderHttpError, overNetwork } from "./providerErrors.js";
 import type {
 	ActivitySummary,
 	LapMarker,
@@ -160,26 +161,25 @@ export interface StravaFetch {
 
 const STRAVA_API = "https://www.strava.com/api/v3";
 
-export class StravaApiError extends Error {
-	constructor(
-		readonly status: number,
-		what: string,
-	) {
-		super(`Failed to fetch ${what}: ${status}`);
+export class StravaApiError extends ProviderHttpError {
+	constructor(status: number, what: string) {
+		super(status, `Failed to fetch ${what}: ${status}`);
 	}
 }
 
 export function stravaGet(path: string, token: string): Promise<Response> {
-	return fetch(`${STRAVA_API}${path}`, {
-		headers: { Authorization: `Bearer ${token}` },
-	});
+	return overNetwork(
+		fetch(`${STRAVA_API}${path}`, {
+			headers: { Authorization: `Bearer ${token}` },
+		}),
+	);
 }
 
 export const defaultStravaFetch: StravaFetch = {
 	async fetchActivity(id, token) {
 		const res = await stravaGet(`/activities/${id}`, token);
 		if (!res.ok) throw new StravaApiError(res.status, `activity ${id}`);
-		return (await res.json()) as StravaActivity;
+		return (await overNetwork(res.json())) as StravaActivity;
 	},
 	async fetchStreams(id, token) {
 		const res = await stravaGet(
@@ -188,13 +188,13 @@ export const defaultStravaFetch: StravaFetch = {
 		);
 		if (res.status === 404) return {};
 		if (!res.ok) throw new StravaApiError(res.status, `streams of ${id}`);
-		return (await res.json()) as StravaStreams;
+		return (await overNetwork(res.json())) as StravaStreams;
 	},
 	async fetchLaps(id, token) {
 		const res = await stravaGet(`/activities/${id}/laps`, token);
 		if (res.status === 404) return [];
 		if (!res.ok) throw new StravaApiError(res.status, `laps of ${id}`);
-		return (await res.json()) as StravaLap[];
+		return (await overNetwork(res.json())) as StravaLap[];
 	},
 };
 
@@ -249,6 +249,12 @@ export async function stravaActivityToPayload(
 			summary,
 			laps: lapMarkers,
 			userId,
+			recording: {
+				startedAt: startDate.toISOString(),
+				endedAt: new Date(
+					startDate.getTime() + (activity.elapsed_time ?? 0) * 1000,
+				).toISOString(),
+			},
 		},
 	};
 }

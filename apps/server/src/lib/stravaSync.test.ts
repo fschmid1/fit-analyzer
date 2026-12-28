@@ -1,5 +1,10 @@
 import { afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
 import { tmpdir } from "node:os";
+import {
+	OAuth2Flow,
+	type OAuth2TokenStore,
+	type ParsedToken,
+} from "./oauth2.js";
 import { StravaApiError, defaultStravaFetch } from "./stravaImportAdapter.js";
 import type * as StravaSyncModule from "./stravaSync.js";
 
@@ -108,6 +113,82 @@ describe("importStravaRideWithRetry", () => {
 		});
 		await expect(sync.importStravaRideWithRetry(gone, sleep)).rejects.toThrow();
 		expect(gone).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("importStravaRideWithRetry with a token refresh", () => {
+	const importWithRefresh = async (respondToken: () => Promise<Response>) => {
+		const fetchMock = mock(respondToken);
+		globalThis.fetch = fetchMock as unknown as typeof fetch;
+		const flow = new OAuth2Flow(
+			{
+				name: "strava",
+				authorizeUrl: "https://strava.test/authorize",
+				tokenUrl: "https://strava.test/token",
+				clientId: "id",
+				clientSecret: "secret",
+				redirectUri: "https://app.test/callback",
+				scope: "",
+				parseTokenResponse: (body) => body as ParsedToken,
+			},
+			{
+				get: () => ({
+					userId: "u",
+					accessToken: "old",
+					refreshToken: "r",
+					expiresAt: 0,
+					providerUserId: 1,
+					scope: "",
+				}),
+				updateTokens: () => {},
+			} as unknown as OAuth2TokenStore,
+		);
+		const result = await sync
+			.importStravaRideWithRetry(
+				async () => {
+					await flow.getValidToken("u");
+					return "imported";
+				},
+				async () => {},
+			)
+			.catch((err: Error) => err.message);
+		return { result, attempts: fetchMock.mock.calls.length };
+	};
+	const token = () =>
+		Response.json({ accessToken: "a", refreshToken: "r", expiresAt: 1 });
+
+	it("retries outages, rate limits and network failures", async () => {
+		const outcomes = [
+			async () => new Response("", { status: 503 }),
+			async () => new Response("", { status: 429 }),
+			async () => {
+				throw new Error("Unable to connect");
+			},
+			async () => token(),
+		];
+		expect(
+			await importWithRefresh(() =>
+				(outcomes.shift() as () => Promise<Response>)(),
+			),
+		).toEqual({ result: "imported", attempts: 4 });
+	});
+
+	it.each([400, 401])("gives up on a revoked grant (%d)", async (status) => {
+		const { result, attempts } = await importWithRefresh(
+			async () => new Response("invalid_grant", { status }),
+		);
+		expect(result).toContain("invalid_grant");
+		expect(attempts).toBe(1);
+	});
+
+	it("does not retry a bug in the import", async () => {
+		const broken = mock(async () => {
+			throw new TypeError("undefined is not an object");
+		});
+		await expect(
+			sync.importStravaRideWithRetry(broken, async () => {}),
+		).rejects.toThrow();
+		expect(broken).toHaveBeenCalledTimes(1);
 	});
 });
 

@@ -6,8 +6,8 @@ import { STRAVA_DESCRIPTION_SCHEMA } from "./stravaDescriptionSchema.js";
  * Sync state for the managed description on one Strava activity.
  *
  * Keyed by `(user_id, strava_activity_id)` rather than the local activity id:
- * the importer deletes and re-inserts the activity row on every re-import, so
- * the local id is not stable. The Strava id is. The separate table also keeps
+ * a ride that is deleted and restored gets a new local id, while its Strava id
+ * and published text stay the same. The separate table also keeps
  * the activity payload small and makes the state inspectable on its own.
  */
 

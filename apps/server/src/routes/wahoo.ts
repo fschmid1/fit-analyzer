@@ -10,6 +10,11 @@ import {
 	type WahooWorkoutsResponse,
 } from "../lib/wahooImportAdapter.js";
 import { getUserId } from "../lib/getUserId.js";
+import { overNetwork, ProviderHttpError } from "../lib/providerErrors.js";
+import {
+	importWahooWorkoutWithRetry,
+	type WahooImportStatus,
+} from "../lib/wahooWebhookRetry.js";
 import { mountOAuthRoutes } from "../lib/oauthRoutes.js";
 import {
 	isWahooWebhookEnabled,
@@ -48,7 +53,7 @@ interface WahooWebhookEvent {
 async function importWorkout(
 	userId: string,
 	workout: WahooWorkout,
-): Promise<"imported" | "updated" | "skipped" | "pending"> {
+): Promise<WahooImportStatus> {
 	if (isActivityDeleted(db, "wahoo", String(workout.id), userId)) {
 		return "skipped";
 	}
@@ -67,16 +72,18 @@ async function fetchWorkout(
 	workoutId: number,
 	accessToken: string,
 ): Promise<WahooWorkout> {
-	const res = await fetch(
-		`https://api.wahooligan.com/v1/workouts/${workoutId}`,
-		{
+	const res = await overNetwork(
+		fetch(`https://api.wahooligan.com/v1/workouts/${workoutId}`, {
 			headers: { Authorization: `Bearer ${accessToken}` },
-		},
+		}),
 	);
 	if (!res.ok) {
-		throw new Error(`Failed to fetch workout ${workoutId}: ${res.status}`);
+		throw new ProviderHttpError(
+			res.status,
+			`Failed to fetch workout ${workoutId}: ${res.status}`,
+		);
 	}
-	return (await res.json()) as WahooWorkout;
+	return (await overNetwork(res.json())) as WahooWorkout;
 }
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
@@ -212,8 +219,8 @@ wahoo.post("/sync", async (c) => {
  * downloadable FIT file is uploaded to Wahoo's CDN asynchronously and may not
  * be available yet — and Wahoo does NOT re-fire the webhook when the file
  * becomes available. So when importWorkout reports "pending" (no FIT file yet),
- * we poll Wahoo's /workouts/:id endpoint with increasing backoff until the FIT
- * file shows up (or we exhaust the retry schedule).
+ * we poll Wahoo's /workouts/:id endpoint until the FIT file shows up (see
+ * importWahooWorkoutWithRetry).
  */
 wahoo.post("/webhook", async (c) => {
 	if (!env.WAHOO_WEBHOOK_TOKEN) {
@@ -253,39 +260,19 @@ wahoo.post("/webhook", async (c) => {
 			const userId = tokenRow.userId;
 			const workoutId = event.workout_summary.workout.id;
 
-			// Backoff schedule (ms) for re-fetching the workout while the FIT
-			// file is still uploading to Wahoo's CDN. Wahoo doesn't re-fire the
-			// webhook when the file lands, so we poll until it's available.
-			// Total worst-case wait ≈ 6 minutes.
-			const backoffScheduleMs = [
-				15_000, 30_000, 60_000, 120_000, 120_000, 60_000,
-			];
-
-			let result: "imported" | "updated" | "skipped" | "pending" = "pending";
-			for (let attempt = 0; attempt < backoffScheduleMs.length; attempt++) {
-				// Re-resolve the access token each iteration — it may expire
-				// during the long backoff window.
+			const result = await importWahooWorkoutWithRetry(async () => {
+				// The access token may expire during the long backoff window.
 				const accessToken = await wahooFlow.getValidToken(userId);
-				const full = await fetchWorkout(workoutId, accessToken);
-				result = await importWorkout(userId, full);
-				if (result !== "pending") break;
-
-				const delayMs = backoffScheduleMs[attempt];
-				console.log(
-					`[wahoo] Workout ${workoutId} FIT file not ready — retry ${attempt + 1}/${backoffScheduleMs.length} in ${delayMs / 1000}s`,
+				return importWorkout(
+					userId,
+					await fetchWorkout(workoutId, accessToken),
 				);
-				await Bun.sleep(delayMs);
-			}
-
-			if (result === "pending") {
-				console.warn(
-					`[wahoo] Workout ${workoutId} FIT file never became available after ${backoffScheduleMs.length} retries — giving up`,
-				);
-			} else {
-				console.log(
-					`[wahoo] Webhook import result for workout ${workoutId}: ${result}`,
-				);
-			}
+			});
+			console.log(
+				result === "pending"
+					? `[wahoo] Workout ${workoutId} FIT file never became available — giving up`
+					: `[wahoo] Webhook import result for workout ${workoutId}: ${result}`,
+			);
 		} catch (err) {
 			console.error("[wahoo] Webhook background processing failed:", err);
 		}

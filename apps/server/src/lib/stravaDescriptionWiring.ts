@@ -46,7 +46,7 @@ export function resolveStravaActivityId(
 	return row?.strava_activity_id ?? null;
 }
 
-/** The current local row for a Strava id, after a re-import replaced it. */
+/** The current local row for a Strava id: a restored ride has a new one. */
 export function resolveActivityId(
 	userId: string,
 	stravaActivityId: string,

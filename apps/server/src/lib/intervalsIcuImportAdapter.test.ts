@@ -109,7 +109,39 @@ describe("intervalsIcuActivityToPayload", () => {
 			expect(result.payload.records[0]?.timestamp).toBe(
 				"2026-10-01T06:00:00.000Z",
 			);
-			expect(result.payload.timezone).toBe("Europe/Zurich");
+		} finally {
+			globalThis.fetch = original;
+		}
+	});
+
+	it.each([
+		["the UTC start", { start_date: "2026-09-30T23:00:00Z" }],
+		["a UTC start without a suffix", { start_date: "2026-09-30T23:00:00" }],
+		["the activity's timezone", { timezone: "Asia/Tokyo" }],
+	])("places a ride ridden abroad by %s", async (_name, fields) => {
+		const original = globalThis.fetch;
+		globalThis.fetch = (async () =>
+			Response.json([
+				{ type: "time", data: [0, 1] },
+			])) as unknown as typeof fetch;
+		try {
+			const result = await intervalsIcuActivityToPayload(
+				"user-1",
+				"key",
+				{
+					id: "i123",
+					type: "Ride",
+					start_date_local: "2026-10-01T08:00:00",
+					moving_time: 2,
+					...fields,
+				},
+				"Europe/Zurich",
+			);
+			if ("skipped" in result) throw new Error(result.skipped);
+			expect(result.payload.records[0]?.timestamp).toBe(
+				"2026-09-30T23:00:00.000Z",
+			);
+			expect(result.payload.summary.date).toBe("2026-10-01");
 		} finally {
 			globalThis.fetch = original;
 		}

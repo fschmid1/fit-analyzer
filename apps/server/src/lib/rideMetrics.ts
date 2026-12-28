@@ -16,8 +16,8 @@ import { computeDistanceKm } from "./waxedChainReminders.js";
  * records, which run to megabytes per ride.
  *
  * Bump the version whenever a computation below changes; older rows are then
- * recomputed on their next read. A re-import inserts a new row without metrics,
- * so they can never describe replaced records.
+ * recomputed on their next read. A re-import clears them, so they can never
+ * describe replaced records.
  */
 const RIDE_METRICS_VERSION = 1;
 

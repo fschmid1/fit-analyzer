@@ -249,6 +249,20 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 		expect(calls.some((call) => call.method === "PUT")).toBe(false);
 	});
 
+	it("keeps a link whose start is within the importer's tolerance", async () => {
+		const { publisher, unlinked } = setup({
+			handler: () =>
+				json({
+					id: 1,
+					description: "",
+					start_date: "2026-12-16T09:01:30.000Z",
+				}),
+		});
+		const result = await publisher.publishForActivity(USER, "local-1");
+		expect(result.status).toBe("published");
+		expect(unlinked).toEqual([]);
+	});
+
 	it("replaces a stale link with the ride that matches", async () => {
 		const { publisher, calls, unlinked, linked, repo } = setup({
 			handler: (call) => {
@@ -478,11 +492,11 @@ describe("stravaDescriptionPublisher.publishForActivity", () => {
 		expect(calls.map((call) => call.method)).toEqual(["GET", "PUT", "GET"]);
 	});
 
-	it("keeps state across a re-import that replaced the local activity row", async () => {
+	it("keeps state when the ride is restored under a new local id", async () => {
 		const { publisher, calls, activities } = setup();
 		await publisher.publishForActivity(USER, "local-1");
 
-		// The importer deletes and re-inserts the ride: new local id, same ride.
+		// Deleted here and restored by a FIT upload: new local id, same ride.
 		activities.delete("local-1");
 		activities.set("local-2", activity("local-2"));
 

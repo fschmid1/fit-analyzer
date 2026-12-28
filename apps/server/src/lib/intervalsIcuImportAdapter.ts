@@ -10,7 +10,7 @@ import {
 	type IntervalsIcuStream,
 } from "./intervalsIcuClient.js";
 import { summarizeRideRecords } from "./rideSummary.js";
-import { wallClockToInstant } from "./wallClock.js";
+import { isValidTimezone, wallClockToInstant } from "./wallClock.js";
 
 /**
  * Turn one intervals.icu activity into a normalized ImportPayload.
@@ -92,6 +92,27 @@ export function buildRecordsFromStreams(
 	});
 }
 
+/**
+ * The real instant an activity started, so its records match those of Strava
+ * and FIT files. `start_date_local` has no offset: only without a UTC start is
+ * it read in the activity's timezone, or else in the training timezone.
+ */
+function activityStart(
+	activity: IntervalsIcuActivity,
+	trainingTimezone: string | null,
+): Date | null {
+	const utc = activity.start_date;
+	if (utc) {
+		const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/i.test(utc);
+		const start = new Date(hasOffset ? utc : `${utc}Z`);
+		if (Number.isFinite(start.getTime())) return start;
+	}
+	const timezone = [activity.timezone, trainingTimezone].find(
+		(tz) => tz && isValidTimezone(tz),
+	);
+	return wallClockToInstant(activity.start_date_local ?? "", timezone ?? "UTC");
+}
+
 export type IntervalsIcuAdapterResult =
 	| { payload: ImportPayload }
 	| { skipped: "not-a-ride" | "strava-sourced" | "no-streams" };
@@ -109,15 +130,8 @@ export async function intervalsIcuActivityToPayload(
 	const streams = await fetchIntervalsIcuStreams(apiKey, activity.id);
 	const localStart = activity.start_date_local;
 	if (!localStart) return { skipped: "no-streams" };
-	// `start_date_local` has no offset: the training timezone turns the wall
-	// clock into the real instant, so stored records match Strava/FIT records
-	// and same-ride dedupe compares like with like.
-	const start = timezone
-		? wallClockToInstant(localStart, timezone)
-		: new Date(`${localStart.slice(0, 19)}Z`);
-	if (!start || !Number.isFinite(start.getTime())) {
-		return { skipped: "no-streams" };
-	}
+	const start = activityStart(activity, timezone);
+	if (!start) return { skipped: "no-streams" };
 
 	const records = buildRecordsFromStreams(start, streams);
 	if (records.length === 0) return { skipped: "no-streams" };
@@ -141,7 +155,6 @@ export async function intervalsIcuActivityToPayload(
 			summary,
 			laps,
 			userId,
-			timezone,
 		},
 	};
 }

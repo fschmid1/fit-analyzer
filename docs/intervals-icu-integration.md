@@ -115,11 +115,13 @@ history import ─┘        │
   summary intervals.icu reports (including the athlete's notes and tags), no
   streams. `cross_training_sessions` is a separate
   table on purpose (ADR-0006); rides keep their single meaning.
-- `date` comes from `start_date_local`; the dedupe start comes from
-  `records[0].timestamp`.
-- Same-ride dedupe: same wall-clock start ±2 min (training timezone) and a
-  duration within `max(120 s, 3%)`; then the intervals.icu id is stamped on the
-  existing row and nothing is inserted.
+- `date` comes from `start_date_local`; the start instant comes from
+  `start_date` (UTC), or else from `start_date_local` in the activity's
+  `timezone`, or else in the training timezone.
+- Same-ride dedupe, the same for every provider and in either order: same start
+  instant ±2 min, overlapping, and either the duration or the recorded span
+  (stops included) within `max(120 s, 3%)`; then the provider's id is stamped on
+  the existing row and nothing is inserted.
 - Sessions upsert by `(user, source, source activity id)`: a re-seen session is
   skipped unless the provider changed it.
 - The history import runs in 14-day chunks, records progress after each chunk,

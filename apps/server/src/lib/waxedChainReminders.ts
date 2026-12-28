@@ -13,6 +13,7 @@ interface UserSettingsRow {
 	waxed_chain_reminder_km: number;
 	waxed_chain_accumulated_km: number;
 	waxed_chain_last_notified_at: string | null;
+	waxed_chain_started_at: string | null;
 }
 
 const getSettingsStmt = db.prepare<UserSettingsRow, [string]>(
@@ -20,31 +21,50 @@ const getSettingsStmt = db.prepare<UserSettingsRow, [string]>(
       waxed_chain_reminders_enabled,
       waxed_chain_reminder_km,
       waxed_chain_accumulated_km,
-      waxed_chain_last_notified_at
+      waxed_chain_last_notified_at,
+      waxed_chain_started_at
    FROM user_settings
    WHERE user_id = ?`,
 );
 
+// Switching reminders on starts the wax; saving them again leaves it alone.
 const upsertSettingsStmt = db.prepare(
 	`INSERT INTO user_settings (
       user_id,
       waxed_chain_reminders_enabled,
-      waxed_chain_reminder_km
-   ) VALUES (?, ?, ?)
+      waxed_chain_reminder_km,
+      waxed_chain_started_at
+   ) VALUES (?, ?, ?, ?)
    ON CONFLICT(user_id) DO UPDATE SET
       waxed_chain_reminders_enabled = excluded.waxed_chain_reminders_enabled,
-      waxed_chain_reminder_km = excluded.waxed_chain_reminder_km`,
+      waxed_chain_reminder_km = excluded.waxed_chain_reminder_km,
+      waxed_chain_started_at = CASE
+         WHEN excluded.waxed_chain_reminders_enabled = 1
+          AND user_settings.waxed_chain_reminders_enabled = 0
+         THEN excluded.waxed_chain_started_at
+         ELSE user_settings.waxed_chain_started_at
+      END`,
 );
 
-const updateAccumulatedStmt = db.prepare(
-	`INSERT INTO user_settings (
-      user_id,
-      waxed_chain_accumulated_km,
-      waxed_chain_last_notified_at
-   ) VALUES (?, ?, ?)
+const resetStmt = db.prepare(
+	`INSERT INTO user_settings (user_id, waxed_chain_started_at) VALUES (?, ?)
    ON CONFLICT(user_id) DO UPDATE SET
-      waxed_chain_accumulated_km = excluded.waxed_chain_accumulated_km,
-      waxed_chain_last_notified_at = excluded.waxed_chain_last_notified_at`,
+      waxed_chain_accumulated_km = 0,
+      waxed_chain_last_notified_at = NULL,
+      waxed_chain_started_at = excluded.waxed_chain_started_at`,
+);
+
+const addDistanceStmt = db.prepare<{ km: number }, [number, string]>(
+	`UPDATE user_settings
+      SET waxed_chain_accumulated_km = waxed_chain_accumulated_km + ?
+    WHERE user_id = ?
+RETURNING waxed_chain_accumulated_km AS km`,
+);
+
+const markNotifiedStmt = db.prepare(
+	`UPDATE user_settings
+      SET waxed_chain_accumulated_km = ?, waxed_chain_last_notified_at = ?
+    WHERE user_id = ?`,
 );
 
 function sanitizeThresholdKm(value: number): number {
@@ -148,6 +168,7 @@ export function updateWaxedChainReminderSettings(
 		userId,
 		input.enabled ? 1 : 0,
 		sanitizeThresholdKm(input.thresholdKm),
+		input.enabled ? new Date().toISOString() : null,
 	);
 	updateNtfyTopic(userId, input.ntfyTopic);
 
@@ -157,8 +178,22 @@ export function updateWaxedChainReminderSettings(
 export function resetWaxedChainReminderProgress(
 	userId: string,
 ): WaxedChainReminderSettings {
-	updateAccumulatedStmt.run(userId, 0, null);
+	resetStmt.run(userId, new Date().toISOString());
 	return getWaxedChainReminderSettings(userId);
+}
+
+/**
+ * True when the ride finished after the current wax started, however late it is
+ * imported. Every importer hands over real UTC instants, so they compare
+ * directly. A ride without a usable timestamp cannot be placed: not counted.
+ */
+function isOnCurrentWax(
+	records: StoredRecord[],
+	startedAt: string | null,
+): boolean {
+	if (!startedAt) return true;
+	const finishedAt = Date.parse(records.at(-1)?.timestamp ?? "");
+	return finishedAt >= Date.parse(startedAt);
 }
 
 export async function handleNewActivityForWaxedChainReminder(
@@ -172,43 +207,40 @@ export async function handleNewActivityForWaxedChainReminder(
 		return;
 	}
 
+	if (!isOnCurrentWax(records, row?.waxed_chain_started_at ?? null)) {
+		return;
+	}
+
 	const activityDistanceKm = computeDistanceKm(records);
 	if (activityDistanceKm <= 0) {
 		return;
 	}
 
-	const nextAccumulatedKm =
-		(row?.waxed_chain_accumulated_km ?? 0) + activityDistanceKm;
-
-	if (nextAccumulatedKm < settings.thresholdKm) {
-		updateAccumulatedStmt.run(
-			userId,
-			nextAccumulatedKm,
-			row?.waxed_chain_last_notified_at ?? null,
-		);
-		return;
-	}
+	const total = addDistanceStmt.get(activityDistanceKm, userId);
+	if (!total || total.km < settings.thresholdKm) return;
 
 	try {
 		await sendWaxedChainReminder(
 			settings.ntfyTopic,
 			settings.thresholdKm,
-			nextAccumulatedKm,
-		);
-		updateAccumulatedStmt.run(
-			userId,
-			nextAccumulatedKm % settings.thresholdKm,
-			new Date().toISOString(),
+			total.km,
 		);
 	} catch (error) {
-		updateAccumulatedStmt.run(
-			userId,
-			nextAccumulatedKm,
-			row?.waxed_chain_last_notified_at ?? null,
-		);
+		// The distance stays above the threshold, so the next ride tries again.
 		console.error(
 			`[waxed-chain] Failed to send reminder for user ${userId}:`,
 			error,
 		);
+		return;
 	}
+
+	// While sending, another ride may have added distance, which must stay, or
+	// a new wax may have started, which this reminder says nothing about.
+	const current = getSettingsStmt.get(userId);
+	if (current?.waxed_chain_started_at !== row?.waxed_chain_started_at) return;
+	markNotifiedStmt.run(
+		(current?.waxed_chain_accumulated_km ?? 0) % settings.thresholdKm,
+		new Date().toISOString(),
+		userId,
+	);
 }

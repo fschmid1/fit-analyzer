@@ -7,15 +7,21 @@ import type { Database, Statement } from "bun:sqlite";
 import {
 	PROVIDER_ID_COLUMNS,
 	isActivityDeleted,
+	isSameRideDeleted,
+	restoreDeletedRide,
 	type ProviderSource,
 } from "./activityTombstones.js";
 import { handleNewActivityForWaxedChainReminder } from "./waxedChainReminders.js";
 import { getAthleteProfile, updateAthleteProfile } from "./athleteProfile.js";
 import { inferLocationFromActivities } from "./athleteStats.js";
-import { wallClockMs } from "./wallClock.js";
 import { queueActivityAnalysis } from "./activityAnalysis.js";
 import { enqueueStravaDescription } from "./stravaDescriptionWiring.js";
 import { computeRideReference } from "./rideReference.js";
+import {
+	RECORDED_SPAN_COLUMNS,
+	sameRideStartDelta,
+	type RecordedSpan,
+} from "./sameRide.js";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -35,8 +41,11 @@ export interface ImportPayload {
 	summary: ActivitySummary;
 	laps: LapMarker[];
 	userId: string;
-	/** Training timezone, used to compare wall-clock starts for same-ride dedupe. */
-	timezone?: string | null;
+	/**
+	 * When the provider says the ride was recorded. Places a ride that arrives
+	 * without records; otherwise the records decide.
+	 */
+	recording?: { startedAt: string; endedAt: string };
 }
 
 export type ImportStatus = "imported" | "updated" | "skipped";
@@ -51,8 +60,9 @@ export interface ImportResult {
 
 export interface ImportSideEffects {
 	/**
-	 * Called after a new ride is committed, never for a re-import. Failures are logged and do
-	 * not change the returned status — the activity is already persisted.
+	 * Called once per ride, when its records are first stored. Failures are
+	 * logged and do not change the returned status — the activity is already
+	 * persisted.
 	 */
 	notifyWaxedChain: (userId: string, records: StoredRecord[]) => Promise<void>;
 	/**
@@ -67,8 +77,9 @@ export interface ImportSideEffects {
 	 */
 	queueAnalysis: (userId: string, activityId: string) => void;
 	/**
-	 * Called after commit to debounce a Strava description publish. A no-op
-	 * for non-Strava rides and for athletes who did not opt in. Best-effort.
+	 * Called after commit, and when a stored ride is linked to its Strava
+	 * activity, to debounce a Strava description publish. A no-op for athletes
+	 * who did not opt in. Best-effort.
 	 */
 	queueDescription: (userId: string, activityId: string) => void;
 }
@@ -115,23 +126,22 @@ interface StoredRide {
 	summary: string;
 	records: string;
 	laps: string;
-	strava_activity_id: string | null;
-	wahoo_activity_id: string | null;
-	intervals_icu_activity_id: string | null;
 	ride_ref: string | null;
 }
 
 interface Statements {
 	/** The stored ride for a provider id. */
 	findBySource: Record<ProviderSource, Statement<StoredRide, [string, string]>>;
-	deleteById: Statement;
+	findById: Statement<StoredRide, [string]>;
 	insert: Statement;
-	/** Candidate rows for same-ride dedupe (intervals-icu imports only). */
-	sameRideCandidates: Statement<
-		{ id: string; summary: string; records: string },
-		[string, string]
+	/** Replace a ride's data in place; everything the athlete added stays. */
+	update: Statement;
+	/** Rides around a date that have no id from the provider yet. */
+	sameRideCandidates: Record<
+		ProviderSource,
+		Statement<RecordedSpan & { id: string }, [string, string, string]>
 	>;
-	stampIntervalsId: Statement;
+	linkProviderId: Record<ProviderSource, Statement>;
 }
 
 const statementCache = new WeakMap<Database, Statements>();
@@ -156,53 +166,41 @@ export function isActivityKnown(
 	);
 }
 
+/** When the payload's ride was recorded, by its records if it has any. */
+function recordedSpan(payload: ImportPayload): RecordedSpan {
+	const { records, summary, recording } = payload;
+	return {
+		startedAt: records[0]?.timestamp || recording?.startedAt || null,
+		endedAt: records.at(-1)?.timestamp || recording?.endedAt || null,
+		duration: summary.totalTimerTime ?? null,
+	};
+}
+
 /**
- * Find an already-stored ride that is the same ride as this intervals.icu
- * import: same wall-clock start (within two minutes, in the training timezone)
- * and a similar duration. That is how a ride first imported from Strava or a
- * FIT upload gets the intervals.icu id stamped onto its existing row instead of
- * becoming a duplicate.
+ * Find a stored ride that is the same ride as this import but has no id from
+ * this provider yet. The closest start wins.
  */
 function findSameRide(
 	stmts: Statements,
-	userId: string,
+	source: ProviderSource,
 	payload: ImportPayload,
+	span: RecordedSpan,
 ): string | null {
-	const first = payload.records[0];
-	if (!first) return null;
-	const start = Date.parse(first.timestamp);
-	if (!Number.isFinite(start)) return null;
-	const timezone = payload.timezone ?? "UTC";
-	const startWall = wallClockMs(new Date(start), timezone);
-	const duration = payload.summary.totalTimerTime;
-	const rows = stmts.sameRideCandidates.all(userId, payload.summary.date);
-
-	for (const row of rows) {
-		let storedRecords: { timestamp?: string }[];
-		let storedSummary: { totalTimerTime?: number };
-		try {
-			storedRecords = JSON.parse(row.records);
-			storedSummary = JSON.parse(row.summary);
-		} catch {
-			continue;
+	const { date } = payload.summary;
+	let best: string | null = null;
+	let bestDelta = Number.POSITIVE_INFINITY;
+	for (const row of stmts.sameRideCandidates[source].all(
+		payload.userId,
+		date,
+		date,
+	)) {
+		const delta = sameRideStartDelta(row, span);
+		if (delta !== null && delta < bestDelta) {
+			best = row.id;
+			bestDelta = delta;
 		}
-		const storedFirst = storedRecords[0]?.timestamp;
-		if (!storedFirst) continue;
-		const storedStart = Date.parse(storedFirst);
-		if (!Number.isFinite(storedStart)) continue;
-		const storedWall = wallClockMs(new Date(storedStart), timezone);
-		if (Math.abs(storedWall - startWall) > 2 * 60_000) continue;
-
-		const storedDuration = Number(storedSummary.totalTimerTime);
-		const tolerance = Math.max(120, duration * 0.03);
-		if (
-			!Number.isFinite(storedDuration) ||
-			Math.abs(storedDuration - duration) > tolerance
-		)
-			continue;
-		return row.id;
 	}
-	return null;
+	return best;
 }
 
 function getStatements(db: Database): Statements {
@@ -211,11 +209,24 @@ function getStatements(db: Database): Statements {
 
 	const findBySource = (source: ProviderSource) =>
 		db.prepare<StoredRide, [string, string]>(
-			`SELECT id, summary, records, laps,
-			        strava_activity_id, wahoo_activity_id, intervals_icu_activity_id,
-			        ride_ref
+			`SELECT id, summary, records, laps, ride_ref
 			   FROM activities
 			  WHERE user_id = ? AND ${PROVIDER_ID_COLUMNS[source]} = ?`,
+		);
+
+	// Providers date a ride by its UTC or its local day, so the same ride can be
+	// stored under a neighbouring date.
+	const sameRideCandidates = (source: ProviderSource) =>
+		db.prepare<RecordedSpan & { id: string }, [string, string, string]>(
+			`SELECT id, ${RECORDED_SPAN_COLUMNS}
+			   FROM activities
+			  WHERE user_id = ? AND ${PROVIDER_ID_COLUMNS[source]} IS NULL
+			    AND substr(date, 1, 10) BETWEEN date(?, '-1 day') AND date(?, '+1 day')`,
+		);
+
+	const linkProviderId = (source: ProviderSource) =>
+		db.prepare(
+			`UPDATE activities SET ${PROVIDER_ID_COLUMNS[source]} = ? WHERE id = ?`,
 		);
 
 	cached = {
@@ -224,21 +235,40 @@ function getStatements(db: Database): Statements {
 			wahoo: findBySource("wahoo"),
 			"intervals-icu": findBySource("intervals-icu"),
 		},
-		deleteById: db.prepare("DELETE FROM activities WHERE id = ?"),
+		findById: db.prepare(
+			"SELECT id, summary, records, laps, ride_ref FROM activities WHERE id = ?",
+		),
 		insert: db.prepare(
 			`INSERT INTO activities
           (id, date, summary, records, laps, intervals, user_id,
-           strava_activity_id, wahoo_activity_id, intervals_icu_activity_id, ride_ref)
-         VALUES (?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`,
+           strava_activity_id, wahoo_activity_id, intervals_icu_activity_id, ride_ref,
+           started_at, ended_at)
+         VALUES (?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?, ?, ?)`,
 		),
-		sameRideCandidates: db.prepare(
-			`SELECT id, summary, records FROM activities
-			  WHERE user_id = ? AND substr(date, 1, 10) = ?
-			    AND intervals_icu_activity_id IS NULL`,
+		update: db.prepare(
+			// A report written without any records is worthless once they arrive.
+			// The CASEs read the row as it was before this update.
+			`UPDATE activities
+			    SET analysis = CASE WHEN records = '[]' THEN NULL ELSE analysis END,
+			        analysis_tool_calls =
+			          CASE WHEN records = '[]' THEN NULL ELSE analysis_tool_calls END,
+			        analysis_status =
+			          CASE WHEN records = '[]' THEN NULL ELSE analysis_status END,
+			        date = ?, summary = ?, records = ?, laps = ?,
+			        ride_metrics = NULL, ride_ref = COALESCE(ride_ref, ?),
+			        started_at = ?, ended_at = ?
+			  WHERE id = ?`,
 		),
-		stampIntervalsId: db.prepare(
-			"UPDATE activities SET intervals_icu_activity_id = ? WHERE id = ?",
-		),
+		sameRideCandidates: {
+			strava: sameRideCandidates("strava"),
+			wahoo: sameRideCandidates("wahoo"),
+			"intervals-icu": sameRideCandidates("intervals-icu"),
+		},
+		linkProviderId: {
+			strava: linkProviderId("strava"),
+			wahoo: linkProviderId("wahoo"),
+			"intervals-icu": linkProviderId("intervals-icu"),
+		},
 	};
 	statementCache.set(db, cached);
 	return cached;
@@ -252,9 +282,14 @@ export interface ImportOptions {
 }
 
 /**
- * Persist an activity row, replacing any existing row that shares the same
- * (userId, source, sourceActivityId) triple. Delete-then-insert is wrapped in
- * a single SQLite transaction so a crash between the two cannot lose data.
+ * Persist an activity. A ride already stored under this (userId, source,
+ * sourceActivityId) is updated in place: it keeps its id, intervals, chats,
+ * ride reference and other providers' ids, and its report until the coach has
+ * written a new one.
+ *
+ * A provider ride that is already stored from elsewhere is linked to that row
+ * instead of inserted. Only the source a ride was first imported from may
+ * change its data later, unless the row has no records yet.
  *
  * A provider ride the athlete deleted is skipped, on every path: poll, webhook,
  * history import and manual sync. For `fit-upload` there is no provider id, so
@@ -276,96 +311,120 @@ export async function importActivity(
 
 	const stmts = getStatements(db);
 	const { source, sourceActivityId, userId, records, summary, laps } = payload;
+	const span = recordedSpan(payload);
+
+	const queueDescription = (activityId: string) => {
+		try {
+			sideEffects.queueDescription(userId, activityId);
+		} catch (err) {
+			console.error(
+				`[activityImporter] queueDescription failed for activity ${activityId}:`,
+				err,
+			);
+		}
+	};
 
 	// FIT uploads have no external id: each upload is a fresh row.
-	const existing =
-		source === "fit-upload"
-			? null
-			: stmts.findBySource[source].get(userId, sourceActivityId);
+	let existing: StoredRide | null = null;
+	let newlyLinked = false;
+	if (source !== "fit-upload") {
+		existing = stmts.findBySource[source].get(userId, sourceActivityId);
+		const knownDeleted =
+			!existing && isActivityDeleted(db, source, sourceActivityId, userId);
+		const sameRideId =
+			existing || knownDeleted
+				? null
+				: findSameRide(stmts, source, payload, span);
 
-	if (
-		!existing &&
-		source !== "fit-upload" &&
-		isActivityDeleted(db, source, sourceActivityId, userId)
-	) {
-		console.log(
-			`[activityImporter] Skipped ${source} activity ${sourceActivityId}: deleted by the athlete`,
-		);
-		return { status: "skipped", id: null };
-	}
-
-	if (source === "intervals-icu" && !existing) {
-		const sameRideId = findSameRide(stmts, userId, payload);
 		if (sameRideId) {
-			stmts.stampIntervalsId.run(sourceActivityId, sameRideId);
+			stmts.linkProviderId[source].run(sourceActivityId, sameRideId);
+			existing = stmts.findById.get(sameRideId);
+			newlyLinked = true;
 			console.log(
-				`[activityImporter] Stamped intervals.icu id ${sourceActivityId} on existing activity ${sameRideId}`,
+				`[activityImporter] Linked ${source} activity ${sourceActivityId} to existing activity ${sameRideId}`,
 			);
-			return { status: "skipped", id: sameRideId };
+		} else if (
+			!existing &&
+			(knownDeleted ||
+				isSameRideDeleted(db, source, sourceActivityId, userId, span))
+		) {
+			console.log(
+				`[activityImporter] Skipped ${source} activity ${sourceActivityId}: deleted by the athlete`,
+			);
+			return { status: "skipped", id: null };
 		}
 	}
 
-	// Idempotent re-import: if the existing row's content is byte-identical to
-	// the new payload, skip the delete+insert entirely. Avoids unnecessary row
-	// churn (and side-effect re-firing) when a webhook fires twice for the
-	// same activity.
 	const summaryJson = JSON.stringify(summary);
 	const recordsJson = JSON.stringify(records);
 	const lapsJson = JSON.stringify(laps);
-	if (
-		existing &&
-		existing.summary === summaryJson &&
-		existing.records === recordsJson &&
-		existing.laps === lapsJson
-	) {
-		console.log(
-			`[activityImporter] Skipped unchanged ${source} activity ${sourceActivityId} → ${existing.id}`,
-		);
-		// Side effects are NOT re-fired on a skip — the activity isn't new.
-		return { status: "skipped", id: existing.id };
+	const ownReference = computeRideReference({
+		source,
+		sourceId: sourceActivityId,
+		records,
+		summary,
+	});
+	const hadRecords = existing != null && existing.records !== "[]";
+
+	if (existing) {
+		// A webhook that fires twice delivers identical content.
+		const unchanged =
+			existing.summary === summaryJson &&
+			existing.records === recordsJson &&
+			existing.laps === lapsJson;
+		// First imported from elsewhere and only linked to this provider. A
+		// legacy row without a reference belongs to the provider that finds it.
+		const ownedElsewhere = existing.ride_ref
+			? existing.ride_ref !== ownReference
+			: newlyLinked;
+		// A provider that briefly has no streams must not wipe a recorded ride.
+		// A linked one may only fill in records that are missing.
+		const mustKeep =
+			records.length === 0
+				? hadRecords || ownedElsewhere
+				: hadRecords && ownedElsewhere;
+		if (unchanged || mustKeep) {
+			console.log(
+				`[activityImporter] Kept ${existing.id} as it is for ${source} activity ${sourceActivityId}`,
+			);
+			// The ride only now has a Strava activity to describe. Every other
+			// side effect already ran when the ride was first imported.
+			if (newlyLinked && source === "strava") queueDescription(existing.id);
+			return { status: "skipped", id: existing.id };
+		}
 	}
 
-	// A provider that briefly has no streams must not wipe a recorded ride.
-	if (existing && records.length === 0 && existing.records !== "[]") {
-		console.warn(
-			`[activityImporter] Kept stored records of ${existing.id}: ${source} activity ${sourceActivityId} arrived empty`,
-		);
-		return { status: "skipped", id: existing.id };
-	}
-
-	const id = crypto.randomUUID();
-	// Ids other providers stamped on the row survive its replacement.
-	const providerId = (provider: ProviderSource) =>
-		source === provider
-			? sourceActivityId
-			: (existing?.[PROVIDER_ID_COLUMNS[provider]] ?? null);
-	// Preserve the original stable ride reference across re-imports; a FIT
-	// upload later stamped with an intervals.icu id keeps its fit: reference.
-	const rideRef =
-		existing?.ride_ref ??
-		computeRideReference({
-			source,
-			sourceId: sourceActivityId,
-			records,
-			summary,
-		});
-
-	const tx = db.transaction(() => {
-		if (existing) stmts.deleteById.run(existing.id);
-		stmts.insert.run(
-			id,
+	const id = existing?.id ?? crypto.randomUUID();
+	if (existing) {
+		stmts.update.run(
 			summary.date,
 			summaryJson,
 			recordsJson,
 			lapsJson,
-			userId,
-			providerId("strava"),
-			providerId("wahoo"),
-			providerId("intervals-icu"),
-			rideRef,
+			ownReference,
+			span.startedAt,
+			span.endedAt,
+			id,
 		);
-	});
-	tx();
+	} else {
+		db.transaction(() => {
+			stmts.insert.run(
+				id,
+				summary.date,
+				summaryJson,
+				recordsJson,
+				lapsJson,
+				userId,
+				source === "strava" ? sourceActivityId : null,
+				source === "wahoo" ? sourceActivityId : null,
+				source === "intervals-icu" ? sourceActivityId : null,
+				ownReference,
+				span.startedAt,
+				span.endedAt,
+			);
+			if (source === "fit-upload") restoreDeletedRide(db, userId, id, span);
+		})();
+	}
 
 	const status: ImportStatus = existing ? "updated" : "imported";
 
@@ -374,8 +433,8 @@ export async function importActivity(
 	);
 
 	// Best-effort post-import side effects.
-	if (!existing) {
-		// A re-import is the same ride: its distance is already counted.
+	if (!hadRecords) {
+		// Otherwise the ride's distance is already counted.
 		try {
 			await sideEffects.notifyWaxedChain(userId, records);
 		} catch (err) {
@@ -393,8 +452,7 @@ export async function importActivity(
 			err,
 		);
 	}
-	// Only a ride that is new to the store gets a fresh analysis. An update
-	// replaces the row, so its id — and its analysis — starts over too.
+	// Changed data needs a new report; the old one stays until it is ready.
 	try {
 		sideEffects.queueAnalysis(userId, id);
 	} catch (err) {
@@ -403,14 +461,7 @@ export async function importActivity(
 			err,
 		);
 	}
-	try {
-		sideEffects.queueDescription(userId, id);
-	} catch (err) {
-		console.error(
-			`[activityImporter] queueDescription failed for activity ${id}:`,
-			err,
-		);
-	}
+	queueDescription(id);
 
 	return { status, id };
 }
