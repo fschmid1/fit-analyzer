@@ -9,13 +9,7 @@ import {
 	HR_ZONE_BANDS,
 	formatZoneRange,
 } from "@fit-analyzer/shared";
-import {
-	AlertCircle,
-	CheckCircle2,
-	Gauge,
-	Loader2,
-	RotateCcw,
-} from "lucide-react";
+import { RotateCcw } from "lucide-react";
 import {
 	fetchZones,
 	resetZoneOverrides,
@@ -25,8 +19,11 @@ import {
 	notifyProfileChanged,
 	subscribeProfileChanged,
 } from "../lib/profileStore";
-import { AnimatedButton } from "./AnimatedButton";
-import { SettingsCard } from "./SettingsCard";
+import {
+	SaveButton,
+	SettingsSection,
+	useSettingsAction,
+} from "../pages/settings/settingsShared";
 
 interface DraftZone {
 	name: string;
@@ -57,11 +54,7 @@ export function ZoneOverrideSettings() {
 	const [editing, setEditing] = useState(false);
 	const [powerDraft, setPowerDraft] = useState<DraftZone[]>([]);
 	const [hrDraft, setHrDraft] = useState<DraftZone[]>([]);
-	const [saving, setSaving] = useState(false);
-	const [notification, setNotification] = useState<{
-		type: "success" | "error";
-		message: string;
-	} | null>(null);
+	const { notification, run, busy, isRunning } = useSettingsAction();
 
 	const [version, setVersion] = useState(0);
 
@@ -72,7 +65,6 @@ export function ZoneOverrideSettings() {
 	// biome-ignore lint/correctness/useExhaustiveDependencies: version is intentionally included to re-fetch on profile change notifications
 	useEffect(() => {
 		let cancelled = false;
-		setLoading(true);
 		(async () => {
 			try {
 				const data = await fetchZones();
@@ -93,12 +85,6 @@ export function ZoneOverrideSettings() {
 		};
 	}, [version]);
 
-	useEffect(() => {
-		if (!notification) return;
-		const timeoutId = window.setTimeout(() => setNotification(null), 5000);
-		return () => window.clearTimeout(timeoutId);
-	}, [notification]);
-
 	const hasOverrides =
 		(zones?.powerZonesOverridden || zones?.hrZonesOverridden) ?? false;
 
@@ -115,161 +101,107 @@ export function ZoneOverrideSettings() {
 		setHrDraft([]);
 	};
 
-	const handleSave = async () => {
-		if (!zones) return;
-		setSaving(true);
-		setNotification(null);
-		try {
-			const next = await updateZoneOverrides({
-				powerZones: fromDraft(powerDraft),
-				hrZones: fromDraft(hrDraft),
-			});
-			setZones(next);
+	const handleSave = () =>
+		run("save", async () => {
+			setZones(
+				await updateZoneOverrides({
+					powerZones: fromDraft(powerDraft),
+					hrZones: fromDraft(hrDraft),
+				}),
+			);
 			setEditing(false);
-			setNotification({ type: "success", message: "Custom zones saved." });
 			notifyProfileChanged();
-		} catch (err) {
-			setNotification({
-				type: "error",
-				message: err instanceof Error ? err.message : "Failed to save zones",
-			});
-		} finally {
-			setSaving(false);
-		}
-	};
+			return "Custom zones saved.";
+		});
 
-	const handleReset = async () => {
-		setSaving(true);
-		setNotification(null);
-		try {
-			const next = await resetZoneOverrides();
-			setZones(next);
+	const handleReset = () =>
+		run("reset", async () => {
+			setZones(await resetZoneOverrides());
 			setEditing(false);
-			setNotification({
-				type: "success",
-				message: "Zones reset to derived defaults.",
-			});
 			notifyProfileChanged();
-		} catch (err) {
-			setNotification({
-				type: "error",
-				message: err instanceof Error ? err.message : "Failed to reset zones",
-			});
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	const cardError: string | null =
-		error ?? (notification?.type === "error" ? notification.message : null);
+			return "Zones reset to derived defaults.";
+		});
 
 	return (
-		<div className="flex flex-col gap-4">
-			{cardError && (
-				<div className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium bg-red-500/10 border border-red-500/20 text-red-400">
-					<AlertCircle className="w-4 h-4 shrink-0" />
-					{cardError}
-				</div>
-			)}
-			{notification?.type === "success" && (
-				<div className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-					<CheckCircle2 className="w-4 h-4 shrink-0" />
-					{notification.message}
-				</div>
-			)}
+		<SettingsSection
+			loading={loading}
+			error={zones ? null : error}
+			notification={notification}
+		>
+			{zones && (
+				<>
+					{zones.source === "none" &&
+						zones.powerZones.length === 0 &&
+						zones.hrZones.length === 0 && (
+							<p className="text-sm text-[#6f747e]">
+								Set FTP and max HR in your athlete profile to derive zones.
+							</p>
+						)}
 
-			<SettingsCard
-				icon={<Gauge className="w-5 h-5 text-[#a3c6ff]" />}
-				title="Zone overrides"
-				subtitle="Custom power and heart-rate zone boundaries. Leave empty for derived defaults."
-				loading={loading}
-			>
-				{!loading && zones && (
-					<>
-						{zones.source === "none" &&
-							zones.powerZones.length === 0 &&
-							zones.hrZones.length === 0 && (
-								<p className="text-sm text-[#6f747e]">
-									Set FTP and max HR in your athlete profile to derive zones.
-								</p>
-							)}
-
-						{editing ? (
-							<div className="flex flex-col gap-4">
-								<ZoneEditor
-									title="Power zones (W)"
-									draft={powerDraft}
-									onChange={setPowerDraft}
-								/>
-								<ZoneEditor
-									title="Heart rate zones (bpm)"
-									draft={hrDraft}
-									onChange={setHrDraft}
-								/>
-								<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(255,255,255,0.08)]">
+					{editing ? (
+						<div className="flex flex-col gap-4">
+							<ZoneEditor
+								title="Power zones (W)"
+								draft={powerDraft}
+								onChange={setPowerDraft}
+							/>
+							<ZoneEditor
+								title="Heart rate zones (bpm)"
+								draft={hrDraft}
+								onChange={setHrDraft}
+							/>
+							<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(255,255,255,0.08)]">
+								<button
+									type="button"
+									onClick={cancelEditing}
+									className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
+								>
+									Cancel
+								</button>
+								<SaveButton onClick={handleSave} saving={isRunning("save")}>
+									Save zones
+								</SaveButton>
+							</div>
+						</div>
+					) : (
+						<div className="flex flex-col gap-4">
+							<ZoneDisplay
+								title="Power zones (W)"
+								zones={zones.powerZones}
+								bands={POWER_ZONE_BANDS}
+								overridden={zones.powerZonesOverridden}
+							/>
+							<ZoneDisplay
+								title="Heart rate zones (bpm)"
+								zones={zones.hrZones}
+								bands={HR_ZONE_BANDS}
+								overridden={zones.hrZonesOverridden}
+							/>
+							<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(255,255,255,0.08)]">
+								{hasOverrides && (
 									<button
 										type="button"
-										onClick={cancelEditing}
-										className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
+										onClick={handleReset}
+										disabled={busy}
+										className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-amber-400 hover:text-amber-300 bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
 									>
-										Cancel
+										<RotateCcw className="w-3 h-3" />
+										Reset to derived
 									</button>
-									<AnimatedButton
-										onClick={handleSave}
-										disabled={saving}
-										className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-									>
-										{saving ? (
-											<>
-												<Loader2 className="w-4 h-4 animate-spin" />
-												Saving…
-											</>
-										) : (
-											"Save zones"
-										)}
-									</AnimatedButton>
-								</div>
+								)}
+								<SaveButton
+									onClick={startEditing}
+									saving={false}
+									disabled={busy || zones.source === "none"}
+								>
+									Edit zones
+								</SaveButton>
 							</div>
-						) : (
-							<div className="flex flex-col gap-4">
-								<ZoneDisplay
-									title="Power zones (W)"
-									zones={zones.powerZones}
-									bands={POWER_ZONE_BANDS}
-									overridden={zones.powerZonesOverridden}
-								/>
-								<ZoneDisplay
-									title="Heart rate zones (bpm)"
-									zones={zones.hrZones}
-									bands={HR_ZONE_BANDS}
-									overridden={zones.hrZonesOverridden}
-								/>
-								<div className="flex items-center justify-end gap-2 pt-1 border-t border-[rgba(255,255,255,0.08)]">
-									{hasOverrides && (
-										<button
-											type="button"
-											onClick={handleReset}
-											disabled={saving}
-											className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-amber-400 hover:text-amber-300 bg-amber-500/5 hover:bg-amber-500/10 border border-amber-500/20 rounded-lg transition-colors cursor-pointer disabled:opacity-50"
-										>
-											<RotateCcw className="w-3 h-3" />
-											Reset to derived
-										</button>
-									)}
-									<AnimatedButton
-										onClick={startEditing}
-										disabled={saving || zones.source === "none"}
-										className="flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-									>
-										Edit zones
-									</AnimatedButton>
-								</div>
-							</div>
-						)}
-					</>
-				)}
-			</SettingsCard>
-		</div>
+						</div>
+					)}
+				</>
+			)}
+		</SettingsSection>
 	);
 }
 

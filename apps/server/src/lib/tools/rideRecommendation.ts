@@ -1,19 +1,8 @@
-import { computeAllTimeEstimates } from "../athleteStats.js";
-import { db } from "../../db.js";
-import type { ActivitySummary, ToolDefinition } from "@fit-analyzer/shared";
+import type { ToolDefinition } from "@fit-analyzer/shared";
+import { computeTrainingLoad } from "../trainingLoad.js";
+import { daysUntil, phaseFor } from "../trainingPhase.js";
+import { todayInTrainingTimezone } from "../trainingToday.js";
 import type { ToolHandler } from "./registry.js";
-import { parseUtcMidnight } from "./activityUtils.js";
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
-const CTL_TC = 42;
-const ATL_TC = 7;
-
-const summaryStmt = db.prepare(
-	`SELECT date, summary, records FROM activities
-     WHERE user_id = ? AND date >= ? AND date <= ?
-     ORDER BY date ASC`,
-);
 
 interface WeatherResult {
 	tempMax: number | null;
@@ -71,18 +60,6 @@ async function fetchWeather(
 	} catch {
 		return null;
 	}
-}
-
-function resolvePhase(eventDate: string | null): string | null {
-	if (!eventDate || !DATE_RE.test(eventDate)) return null;
-	const target = parseUtcMidnight(eventDate);
-	if (target === null) return null;
-	const diffDays = Math.round((target.getTime() - Date.now()) / 86400000);
-	if (diffDays > 84) return "Base";
-	if (diffDays > 56) return "Build";
-	if (diffDays > 28) return "Peak";
-	if (diffDays > 7) return "Taper";
-	return "Race week";
 }
 
 interface Recommendation {
@@ -229,88 +206,12 @@ export const rideRecommendationHandler: ToolHandler = async (args, context) => {
 			? Math.min(300, Math.floor(args.availableMinutes))
 			: 60;
 
-	const ftp = computeAllTimeEstimates(userId, null).estimatedFtp;
-
 	const eventDate =
-		typeof args.eventDate === "string" ? args.eventDate.trim() : null;
-	const phase = resolvePhase(eventDate);
+		typeof args.eventDate === "string" ? args.eventDate.trim() : "";
+	const daysRemaining = daysUntil(eventDate, todayInTrainingTimezone(userId));
+	const phase = daysRemaining != null ? phaseFor(daysRemaining).name : null;
 
-	const now = new Date();
-	const endDate = new Date(now);
-	endDate.setDate(endDate.getDate() + 1);
-	const startDate = new Date(now);
-	startDate.setDate(startDate.getDate() - 42);
-	const startStr = startDate.toISOString().split("T")[0];
-	const endStr = endDate.toISOString().split("T")[0];
-
-	const rows = summaryStmt.all(userId, startStr, endStr) as {
-		date: string;
-		summary: string;
-		records: string;
-	}[];
-
-	interface DailyTss {
-		date: string;
-		tss: number | null;
-	}
-
-	const byDate = new Map<string, DailyTss>();
-	for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
-		byDate.set(d.toISOString().split("T")[0], {
-			date: d.toISOString().split("T")[0],
-			tss: 0,
-		});
-	}
-
-	if (ftp != null) {
-		for (const row of rows) {
-			let summary: ActivitySummary;
-			try {
-				summary = JSON.parse(row.summary) as ActivitySummary;
-			} catch {
-				continue;
-			}
-			const durationHours = (summary.totalTimerTime ?? 0) / 3600;
-			if (durationHours <= 0) continue;
-			const if_ =
-				summary.normalizedPower != null
-					? summary.normalizedPower / ftp
-					: summary.avgPower != null
-						? summary.avgPower / ftp
-						: null;
-			if (if_ == null || if_ <= 0) continue;
-			const tss = Math.round(if_ * if_ * durationHours * 100);
-			const existing = byDate.get(row.date);
-			if (existing) existing.tss = (existing.tss ?? 0) + tss;
-			else byDate.set(row.date, { date: row.date, tss });
-		}
-	}
-
-	const ordered = Array.from(byDate.values()).sort((a, b) =>
-		a.date.localeCompare(b.date),
-	);
-
-	let ctl = 0;
-	let atl = 0;
-	const ctlAlpha = 1 - Math.exp(-1 / CTL_TC);
-	const atlAlpha = 1 - Math.exp(-1 / ATL_TC);
-
-	for (const d of ordered) {
-		const tss = d.tss ?? 0;
-		ctl = ctl + ctlAlpha * (tss - ctl);
-		atl = atl + atlAlpha * (tss - atl);
-	}
-
-	const tsb = Math.round((ctl - atl) * 10) / 10;
-	ctl = Math.round(ctl * 10) / 10;
-	atl = Math.round(atl * 10) / 10;
-
-	let form: string;
-	if (tsb > 15) form = "fresh/transitional";
-	else if (tsb > 0) form = "rested/ready";
-	else if (tsb > -10) form = "balanced";
-	else if (tsb > -25) form = "productive fatigue";
-	else form = "deep fatigue/risk of overtraining";
+	const { ctl, atl, tsb, form } = computeTrainingLoad(userId, 1).current;
 
 	const lat =
 		typeof args.lat === "number" && Number.isFinite(args.lat) ? args.lat : null;

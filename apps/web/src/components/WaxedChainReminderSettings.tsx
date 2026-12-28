@@ -1,14 +1,17 @@
-import { useEffect, useState } from "react";
-import { AlertCircle, BellRing, CheckCircle2, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import type { WaxedChainReminderSettings as WaxedChainReminderSettingsData } from "@fit-analyzer/shared";
 import {
 	resetWaxedChainReminderProgress,
 	sendWaxedChainReminderTest,
-	updateWaxedChainReminderSettings,
 } from "../lib/api";
 import { useSettings } from "../lib/settingsContext";
+import { useDraft } from "../lib/useDraft";
+import {
+	SaveButton,
+	SettingsSection,
+	useSettingsAction,
+} from "../pages/settings/settingsShared";
 import { AnimatedButton } from "./AnimatedButton";
-import { SettingsCard } from "./SettingsCard";
 import { SettingsToggle } from "./SettingsToggle";
 
 function formatLastNotifiedAt(value: string | null): string {
@@ -19,257 +22,149 @@ function formatLastNotifiedAt(value: string | null): string {
 }
 
 export function WaxedChainReminderSettings() {
-	const { data, loading, error, refresh } = useSettings();
-	const [settings, setSettings] =
-		useState<WaxedChainReminderSettingsData | null>(null);
-	const [enabled, setEnabled] = useState(false);
-	const [thresholdKm, setThresholdKm] = useState("300");
-	const [ntfyTopic, setNtfyTopic] = useState("");
-	const [saving, setSaving] = useState(false);
-	const [resetting, setResetting] = useState(false);
-	const [sendingTest, setSendingTest] = useState(false);
-	const [notification, setNotification] = useState<{
-		type: "success" | "error";
-		message: string;
-	} | null>(null);
+	const { data, loading, error } = useSettings();
+	return (
+		<SettingsSection loading={loading} error={error?.message}>
+			{data && <WaxedChainReminderForm settings={data.waxedChainReminder} />}
+		</SettingsSection>
+	);
+}
 
-	useEffect(() => {
-		if (!data) return;
-		setSettings(data.waxedChainReminder);
-		setEnabled(data.waxedChainReminder.enabled);
-		setThresholdKm(String(data.waxedChainReminder.thresholdKm));
-		setNtfyTopic(data.waxedChainReminder.ntfyTopic);
-	}, [data]);
+function WaxedChainReminderForm({
+	settings,
+}: {
+	settings: WaxedChainReminderSettingsData;
+}) {
+	const { save, refresh } = useSettings();
+	const enabled = useDraft(settings.enabled);
+	const thresholdKm = useDraft(String(settings.thresholdKm));
+	const ntfyTopic = useDraft(settings.ntfyTopic);
+	const { notification, run, isRunning, busy } = useSettingsAction();
 
-	useEffect(() => {
-		if (!notification) return;
-		const timeoutId = window.setTimeout(() => setNotification(null), 5000);
-		return () => window.clearTimeout(timeoutId);
-	}, [notification]);
-
-	const handleSave = async () => {
-		const parsedThresholdKm = Number(thresholdKm);
-		setSaving(true);
-		setNotification(null);
-		try {
-			const nextSettings = await updateWaxedChainReminderSettings({
-				enabled,
-				thresholdKm: parsedThresholdKm,
-				ntfyTopic,
-			});
-			setSettings(nextSettings);
-			setEnabled(nextSettings.enabled);
-			setThresholdKm(String(nextSettings.thresholdKm));
-			setNtfyTopic(nextSettings.ntfyTopic);
-			refresh();
-			setNotification({
-				type: "success",
-				message: "Waxed chain reminders updated.",
-			});
-		} catch (error) {
-			setNotification({
-				type: "error",
-				message:
-					error instanceof Error ? error.message : "Failed to save settings",
-			});
-		} finally {
-			setSaving(false);
-		}
-	};
-
-	const handleReset = async () => {
-		setResetting(true);
-		setNotification(null);
-		try {
-			const nextSettings = await resetWaxedChainReminderProgress();
-			setSettings(nextSettings);
-			setNotification({
-				type: "success",
-				message: "Waxed chain reminder progress reset.",
-			});
-		} catch (error) {
-			setNotification({
-				type: "error",
-				message:
-					error instanceof Error
-						? error.message
-						: "Failed to reset reminder progress",
-			});
-		} finally {
-			setResetting(false);
-		}
-	};
-
-	const handleSendTest = async () => {
-		setSendingTest(true);
-		setNotification(null);
-		try {
-			await sendWaxedChainReminderTest();
-			setNotification({
-				type: "success",
-				message: "Test notification sent.",
-			});
-		} catch (error) {
-			setNotification({
-				type: "error",
-				message:
-					error instanceof Error
-						? error.message
-						: "Failed to send test notification",
-			});
-		} finally {
-			setSendingTest(false);
-		}
-	};
-
-	const thresholdValue = Number(thresholdKm);
+	const thresholdValue = Number(thresholdKm.value);
 	const isThresholdValid =
 		Number.isFinite(thresholdValue) && thresholdValue > 0;
-	const isSaveDisabled =
-		saving ||
-		resetting ||
-		sendingTest ||
-		!isThresholdValid ||
-		(enabled && ntfyTopic.trim().length === 0);
-	const isResetDisabled =
-		resetting ||
-		saving ||
-		sendingTest ||
-		!settings ||
-		settings.accumulatedKm <= 0;
-	const isSendTestDisabled =
-		sendingTest || saving || resetting || !ntfyTopic.trim();
+
+	const handleSave = () =>
+		run("save", async () => {
+			await save({
+				enabled: enabled.value,
+				thresholdKm: thresholdValue,
+				ntfyTopic: ntfyTopic.value,
+			});
+			enabled.settle(enabled.value);
+			thresholdKm.settle(thresholdKm.value);
+			ntfyTopic.settle(ntfyTopic.value);
+			return "Waxed chain reminders updated.";
+		});
+
+	const handleReset = () =>
+		run("reset", async () => {
+			await resetWaxedChainReminderProgress();
+			await refresh();
+			return "Waxed chain reminder progress reset.";
+		});
+
+	const handleSendTest = () =>
+		run("test", async () => {
+			await sendWaxedChainReminderTest();
+			return "Test notification sent.";
+		});
 
 	return (
-		<div className="flex flex-col gap-4">
-			{error && (
-				<div className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium bg-red-500/10 border border-red-500/20 text-red-400">
-					<AlertCircle className="w-4 h-4 shrink-0" />
-					{error.message}
-				</div>
-			)}
-			{notification?.type === "success" && (
-				<div className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium bg-emerald-500/10 border border-emerald-500/20 text-emerald-400">
-					<CheckCircle2 className="w-4 h-4 shrink-0" />
-					{notification.message}
-				</div>
-			)}
-			{notification?.type === "error" && !error && (
-				<div className="flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium bg-red-500/10 border border-red-500/20 text-red-400">
-					<AlertCircle className="w-4 h-4 shrink-0" />
-					{notification.message}
-				</div>
-			)}
+		<SettingsSection notification={notification}>
+			<SettingsToggle
+				label="Enable reminders"
+				description="Track distance from newly imported or uploaded activities."
+				checked={enabled.value}
+				onChange={enabled.set}
+			/>
 
-			<SettingsCard
-				icon={<BellRing className="w-5 h-5 text-amber-300" />}
-				title="Waxed chain reminders"
-				subtitle="Send an `ntfy` notification when newly added rides cross your maintenance threshold."
-				loading={loading}
-			>
-				{!loading && (
-					<>
-						<SettingsToggle
-							label="Enable reminders"
-							description="Track distance from newly imported or uploaded activities."
-							checked={enabled}
-							onChange={(next) => setEnabled(next)}
-						/>
+			<div className="grid gap-3 sm:grid-cols-2">
+				<label className="flex flex-col gap-1.5">
+					<span className="text-xs font-medium text-[#d5d8de]">
+						Reminder after km
+					</span>
+					<input
+						type="number"
+						min="1"
+						step="1"
+						value={thresholdKm.value}
+						onChange={(event) => thresholdKm.set(event.target.value)}
+						className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
+					/>
+				</label>
 
-						<div className="grid gap-3 sm:grid-cols-2">
-							<label className="flex flex-col gap-1.5">
-								<span className="text-xs font-medium text-[#d5d8de]">
-									Reminder after km
-								</span>
-								<input
-									type="number"
-									min="1"
-									step="1"
-									value={thresholdKm}
-									onChange={(event) => setThresholdKm(event.target.value)}
-									className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
-								/>
-							</label>
+				<label className="flex flex-col gap-1.5">
+					<span className="text-xs font-medium text-[#d5d8de]">
+						`ntfy` topic
+					</span>
+					<input
+						type="text"
+						value={ntfyTopic.value}
+						onChange={(event) => ntfyTopic.set(event.target.value)}
+						placeholder="bike-maintenance"
+						className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
+					/>
+					<span className="text-xs text-[#9ca1ab]">
+						Shared with weekly plan refresh and proactive coach check-ins.
+					</span>
+				</label>
+			</div>
 
-							<label className="flex flex-col gap-1.5">
-								<span className="text-xs font-medium text-[#d5d8de]">
-									`ntfy` topic
-								</span>
-								<input
-									type="text"
-									value={ntfyTopic}
-									onChange={(event) => setNtfyTopic(event.target.value)}
-									placeholder="bike-maintenance"
-									className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
-								/>
-								<span className="text-xs text-[#9ca1ab]">
-									Shared with weekly plan refresh and proactive coach check-ins.
-								</span>
-							</label>
-						</div>
+			<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3 text-xs text-[#9ca1ab] flex flex-col gap-1">
+				<p>
+					{settings.accumulatedKm.toFixed(1)} km tracked toward the next
+					reminder. {settings.remainingKm.toFixed(1)} km remaining.
+				</p>
+				<p>{formatLastNotifiedAt(settings.lastNotifiedAt)}</p>
+			</div>
 
-						{settings && (
-							<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3 text-xs text-[#9ca1ab] flex flex-col gap-1">
-								<p>
-									{settings.accumulatedKm.toFixed(1)} km tracked toward the next
-									reminder. {settings.remainingKm.toFixed(1)} km remaining.
-								</p>
-								<p>{formatLastNotifiedAt(settings.lastNotifiedAt)}</p>
-							</div>
+			<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-[rgba(255,255,255,0.08)]">
+				<p className="text-xs text-[#9ca1ab]">
+					The `ntfy` host and token are read from the server environment.
+				</p>
+				<div className="flex flex-wrap items-center gap-2">
+					<AnimatedButton
+						onClick={handleSendTest}
+						disabled={busy || !ntfyTopic.value.trim()}
+						className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 hover:border-amber-500/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+					>
+						{isRunning("test") ? (
+							<>
+								<Loader2 className="w-4 h-4 animate-spin" />
+								Sending…
+							</>
+						) : (
+							"Send test"
 						)}
-
-						<div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-1 border-t border-[rgba(255,255,255,0.08)]">
-							<p className="text-xs text-[#9ca1ab]">
-								The `ntfy` host and token are read from the server environment.
-							</p>
-							<div className="flex flex-wrap items-center gap-2">
-								<AnimatedButton
-									onClick={handleSendTest}
-									disabled={isSendTestDisabled}
-									className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-amber-200 bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/20 hover:border-amber-500/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									{sendingTest ? (
-										<>
-											<Loader2 className="w-4 h-4 animate-spin" />
-											Sending…
-										</>
-									) : (
-										"Send test"
-									)}
-								</AnimatedButton>
-								<AnimatedButton
-									onClick={handleReset}
-									disabled={isResetDisabled}
-									className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#9ca1ab] bg-transparent hover:bg-red-500/10 border border-[rgba(255,255,255,0.10)] hover:border-red-500/30 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									{resetting ? (
-										<>
-											<Loader2 className="w-4 h-4 animate-spin" />
-											Resetting…
-										</>
-									) : (
-										"Reset counter"
-									)}
-								</AnimatedButton>
-								<AnimatedButton
-									onClick={handleSave}
-									disabled={isSaveDisabled}
-									className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-								>
-									{saving ? (
-										<>
-											<Loader2 className="w-4 h-4 animate-spin" />
-											Saving…
-										</>
-									) : (
-										"Save"
-									)}
-								</AnimatedButton>
-							</div>
-						</div>
-					</>
-				)}
-			</SettingsCard>
-		</div>
+					</AnimatedButton>
+					<AnimatedButton
+						onClick={handleReset}
+						disabled={busy || settings.accumulatedKm <= 0}
+						className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#9ca1ab] bg-transparent hover:bg-red-500/10 border border-[rgba(255,255,255,0.10)] hover:border-red-500/30 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+					>
+						{isRunning("reset") ? (
+							<>
+								<Loader2 className="w-4 h-4 animate-spin" />
+								Resetting…
+							</>
+						) : (
+							"Reset counter"
+						)}
+					</AnimatedButton>
+					<SaveButton
+						onClick={handleSave}
+						saving={isRunning("save")}
+						disabled={
+							busy ||
+							!isThresholdValid ||
+							(enabled.value && ntfyTopic.value.trim() === "")
+						}
+						className="flex-1 sm:flex-none"
+					/>
+				</div>
+			</div>
+		</SettingsSection>
 	);
 }

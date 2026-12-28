@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
-import { Bike, Loader2, Search, Trash2, Upload } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
+import { Bike, Loader2, Search, Upload } from "lucide-react";
 import type {
 	ActivityListItem,
 	CrossTrainingSession,
 } from "@fit-analyzer/shared";
 import { AnimatedButton } from "./AnimatedButton";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { CardsVariant } from "./history/CardsVariant";
 import { CompactVariant } from "./history/CompactVariant";
 import { HistoryToolbar, HistoryVariantPicker } from "./history/HistoryShared";
@@ -28,7 +28,7 @@ interface ActivityHistoryProps {
 	sessions: CrossTrainingSession[];
 	loading: boolean;
 	onSelect: (id: string) => void;
-	onDelete: (id: string) => void;
+	onDelete: (id: string) => Promise<void>;
 	onUploadNew: () => void;
 }
 
@@ -108,17 +108,6 @@ export function ActivityHistory({
 		setFilter("all");
 		setQuery("");
 	}, []);
-
-	useEffect(() => {
-		if (!confirmDelete) return;
-		const handleKeyDown = (event: KeyboardEvent) => {
-			if (event.key === "Escape") {
-				setConfirmDelete(null);
-			}
-		};
-		window.addEventListener("keydown", handleKeyDown);
-		return () => window.removeEventListener("keydown", handleKeyDown);
-	}, [confirmDelete]);
 
 	if (loading) {
 		return (
@@ -244,52 +233,13 @@ export function ActivityHistory({
 				)}
 			</div>
 
-			{confirmDelete &&
-				createPortal(
-					<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60 p-4 backdrop-blur-[2px]">
-						<dialog
-							open
-							aria-modal="true"
-							aria-labelledby="delete-history-title"
-							className="m-0 w-full max-w-sm rounded-2xl border border-[rgba(255,255,255,0.12)] bg-[#1c1e23] p-5 text-left text-[#f3f4f6] shadow-2xl shadow-black/40"
-						>
-							<div className="flex items-start gap-3">
-								<div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-red-500/10 text-red-400">
-									<Trash2 className="h-5 w-5" />
-								</div>
-								<div>
-									<h3
-										id="delete-history-title"
-										className="text-sm font-semibold text-[#f3f4f6]"
-									>
-										Delete ride?
-									</h3>
-									<p className="mt-1 text-xs leading-relaxed text-[#9ca1ab]">
-										This removes the ride from {formatDate(confirmDelete.date)}{" "}
-										and its analysis. This cannot be undone.
-									</p>
-								</div>
-							</div>
-							<div className="mt-5 flex justify-end gap-2">
-								<button
-									type="button"
-									onClick={() => setConfirmDelete(null)}
-									className="rounded-lg px-3 py-1.5 text-xs font-medium text-[#9ca1ab] transition-colors hover:bg-[#272a31] hover:text-[#f3f4f6] cursor-pointer"
-								>
-									Cancel
-								</button>
-								<button
-									type="button"
-									onClick={handleConfirmDelete}
-									className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-400 transition-colors hover:bg-rose-500/20 cursor-pointer"
-								>
-									Delete
-								</button>
-							</div>
-						</dialog>
-					</div>,
-					document.body,
-				)}
+			{confirmDelete && (
+				<ConfirmDialog
+					message={`Delete the ride from ${formatDate(confirmDelete.date)} and its analysis? This cannot be undone.`}
+					onConfirm={handleConfirmDelete}
+					onCancel={() => setConfirmDelete(null)}
+				/>
+			)}
 		</div>
 	);
 }

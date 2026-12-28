@@ -1,9 +1,14 @@
 import { Database } from "bun:sqlite";
 import {
 	importActivity,
+	isActivityKnown,
 	type ImportPayload,
 	type ImportSideEffects,
 } from "./activityImporter.js";
+import {
+	ACTIVITY_TOMBSTONE_SCHEMA,
+	deleteActivity,
+} from "./activityTombstones.js";
 import {
 	BIKING_WORKOUT_TYPE_FAMILY_ID,
 	BIKING_WORKOUT_TYPE_IDS,
@@ -62,6 +67,7 @@ function makeTestDb(): Database {
       ON activities(user_id, wahoo_activity_id)
       WHERE wahoo_activity_id IS NOT NULL;
   `);
+	db.exec(ACTIVITY_TOMBSTONE_SCHEMA);
 	return db;
 }
 
@@ -547,6 +553,83 @@ describe("importActivity", () => {
 
 		expect(second.status).toBe("updated");
 		expect(second.id).not.toBe(first.id);
+	});
+
+	it("keeps the stored ride when a re-import arrives without records", async () => {
+		const db = makeTestDb();
+		const fx = recordingSideEffects();
+		const options = { sideEffects: fx.sideEffects };
+		const id = expectId(await importActivity(db, makePayload(), options));
+
+		const result = await importActivity(
+			db,
+			makePayload({ records: [], laps: [] }),
+			options,
+		);
+
+		expect(result).toEqual({ status: "skipped", id });
+		expect(JSON.parse(readRow(db, id).records)).toHaveLength(3);
+	});
+
+	it("fills in a ride that was stored without records", async () => {
+		const db = makeTestDb();
+		const options = { sideEffects: recordingSideEffects().sideEffects };
+		await importActivity(db, makePayload({ records: [] }), options);
+
+		const result = await importActivity(db, makePayload(), options);
+		expect(result.status).toBe("updated");
+	});
+
+	it("counts chain distance once, not again on a re-import", async () => {
+		const db = makeTestDb();
+		const fx = recordingSideEffects();
+		const options = { sideEffects: fx.sideEffects };
+		await importActivity(db, makePayload(), options);
+		const second = await importActivity(
+			db,
+			makePayload({ summary: { ...makeSummary(), avgPower: 201 } }),
+			options,
+		);
+
+		expect(second.status).toBe("updated");
+		expect(fx.notifyCalls).toHaveLength(1);
+	});
+
+	it("never re-imports a deleted ride under any provider id it carried", async () => {
+		const db = makeTestDb();
+		const options = { sideEffects: recordingSideEffects().sideEffects };
+		const fromIcu = makePayload({
+			source: "intervals-icu",
+			sourceActivityId: "i-999",
+			timezone: "UTC",
+		});
+		await importActivity(db, makePayload(), options);
+		// Stamps i-999 on the Strava row; a later update must keep that stamp.
+		await importActivity(db, fromIcu, options);
+		const updated = await importActivity(
+			db,
+			makePayload({ summary: { ...makeSummary(), avgPower: 201 } }),
+			options,
+		);
+		const id = expectId(updated);
+		expect(readRow(db, id).intervals_icu_activity_id).toBe("i-999");
+
+		expect(deleteActivity(db, "someone-else", id)).toBe(false);
+		expect(deleteActivity(db, "user-1", id)).toBe(true);
+
+		const skipped = { status: "skipped" as const, id: null };
+		expect(await importActivity(db, fromIcu, options)).toEqual(skipped);
+		expect(await importActivity(db, makePayload(), options)).toEqual(skipped);
+		expect(isActivityKnown(db, "intervals-icu", "i-999", "user-1")).toBe(true);
+		// Another athlete, and a manual upload, are unaffected.
+		for (const payload of [
+			makePayload({ userId: "user-2" }),
+			makePayload({ source: "fit-upload" }),
+		]) {
+			expect((await importActivity(db, payload, options)).status).toBe(
+				"imported",
+			);
+		}
 	});
 
 	it("transaction rolls back when the insert throws — original row survives", async () => {

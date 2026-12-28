@@ -1,13 +1,14 @@
-import type { HealthContext } from "@fit-analyzer/shared";
+import type { HealthData } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
+import {
+	getHealthSource,
+	healthSourceOrder,
+	readHealthSource,
+} from "./healthSource.js";
+import type { HealthHistorySource } from "./healthHistory.js";
+import { formatSleepDuration } from "./healthSummary.js";
 import { HEALTH_CONTEXT_DAYS, healthHistoryDateRange } from "./healthDates.js";
-
-function formatSleepDuration(minutes: number): string {
-	const h = Math.floor(minutes / 60);
-	const m = Math.round(minutes % 60);
-	return `${h}h ${String(m).padStart(2, "0")}m`;
-}
 
 const ELEVATED_WARNING =
 	" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
@@ -16,7 +17,7 @@ const HRV_WARNING =
 
 function formatMetricLine(
 	label: string,
-	metric: HealthContext["rhr"],
+	metric: HealthData["rhr"],
 	unit: string,
 	warning?: { status: string; text: string },
 ): string | null {
@@ -41,7 +42,7 @@ function formatSleepStages(stages: {
 
 /** Format a HealthContext into the coach prompt block. "" when empty. */
 export function formatHealthContext(
-	ctx: HealthContext,
+	ctx: HealthData,
 	sourceLabel: string,
 ): string {
 	const lines: Array<string | null> = [
@@ -96,12 +97,15 @@ export function formatHealthContext(
 	return parts.length <= 1 ? "" : parts.join("\n");
 }
 
-type HealthSourceName = "health_auto_export" | "openwearables";
+const SOURCE_LABELS: Record<HealthHistorySource, string> = {
+	health_auto_export: "Health Auto Export",
+	openwearables: "OpenWearables",
+};
 
 interface HealthSourcePolicy {
 	setting: "health_auto_export" | "openwearables" | "auto";
 	/** Sources that can satisfy freshness for the active setting. */
-	freshnessSources: HealthSourceName[];
+	freshnessSources: HealthHistorySource[];
 }
 
 function healthSourcePolicy(
@@ -153,88 +157,56 @@ export function isOpenWearablesFreshnessSource(
 }
 
 export type HealthSourceResolved = {
-	context: HealthContext | null;
+	context: HealthData | null;
 	sourceLabel: string;
 	formatted: string;
 	/** Newest sleep-night date represented in the context, when any. */
 	newestRelevantDate: string | null;
 };
 
-/** Resolve the athlete's active health source exactly as the health_data tool does. */
+/**
+ * Resolve the athlete's active health source as the dashboard does, in the
+ * same order. With `freshDate`, automatic mode prefers a source that already
+ * has data for that day over an earlier one that does not.
+ */
 export async function resolveActiveHealthContext(
 	userId: string,
 	options: { freshDate?: string } = {},
 ): Promise<HealthSourceResolved> {
-	const policy = healthSourcePolicy(userId, db);
+	const { freshDate } = options;
+	const setting = getHealthSource(userId);
+	let first: HealthSourceResolved | null = null;
 
-	const fetchContext = async (
-		source: HealthSourceName,
-	): Promise<HealthContext | null> => {
-		try {
-			if (source === "health_auto_export") {
-				const { getHaeHealthContext } = await import("./haeClient.js");
-				return await getHaeHealthContext(userId);
-			}
-			const { getRawHealthContext } = await import("./owClient.js");
-			return await getRawHealthContext(userId);
-		} catch (err) {
-			console.warn(`[health_data] ${source} health context fetch failed:`, err);
-			return null;
-		}
-	};
-
-	const resolve = async (
-		source: HealthSourceName,
-	): Promise<HealthSourceResolved | null> => {
-		const context = await fetchContext(source);
-		if (!context) return null;
-		const sourceLabel =
-			source === "health_auto_export" ? "Health Auto Export" : "OpenWearables";
-		return {
+	for (const source of healthSourceOrder(setting)) {
+		const context = await readHealthSource(userId, source);
+		if (!context) continue;
+		const sourceLabel = SOURCE_LABELS[source];
+		const resolved: HealthSourceResolved = {
 			context,
 			sourceLabel,
 			formatted: formatHealthContext(context, sourceLabel),
-			newestRelevantDate: options.freshDate
-				? newestRelevantHealthDateForSource(
-						userId,
-						source,
-						db,
-						options.freshDate,
-					)
+			newestRelevantDate: freshDate
+				? newestRelevantHealthDateForSource(userId, source, db, freshDate)
 				: null,
 		};
-	};
-
-	const empty = (): HealthSourceResolved => ({
-		context: null,
-		sourceLabel: "OpenWearables",
-		formatted: "",
-		newestRelevantDate: null,
-	});
-
-	if (policy.setting !== "auto") {
-		if (policy.setting === "health_auto_export") {
-			const hae = await resolve("health_auto_export");
-			if (hae) return hae;
+		if (
+			setting !== "auto" ||
+			!freshDate ||
+			resolved.newestRelevantDate === freshDate
+		) {
+			return resolved;
 		}
-		return (await resolve("openwearables")) ?? empty();
+		first ??= resolved;
 	}
 
-	const hae = await resolve("health_auto_export");
-	if (
-		hae &&
-		(!options.freshDate || hae.newestRelevantDate === options.freshDate)
-	) {
-		return hae;
-	}
-	const ow = await resolve("openwearables");
-	if (
-		ow &&
-		(!options.freshDate || ow.newestRelevantDate === options.freshDate)
-	) {
-		return ow;
-	}
-	return hae ?? ow ?? empty();
+	return (
+		first ?? {
+			context: null,
+			sourceLabel: SOURCE_LABELS.openwearables,
+			formatted: "",
+			newestRelevantDate: null,
+		}
+	);
 }
 
 interface HealthSnapshotLike {

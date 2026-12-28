@@ -1,4 +1,4 @@
-import type { ToolDefinition } from "@fit-analyzer/shared";
+import type { ActivityStats, ToolDefinition } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
 import { getAthleteProfile } from "../athleteProfile.js";
 import {
@@ -7,10 +7,7 @@ import {
 } from "../athleteStats.js";
 import { getOwBodySummary, getOwUserId } from "../owClient.js";
 import { readCrossTrainingPrompt } from "../crossTrainingContext.js";
-import {
-	formatHealthContext,
-	resolveActiveHealthContext,
-} from "../athleteHealthContext.js";
+import { resolveActiveHealthContext } from "../athleteHealthContext.js";
 
 const TRAINER_HEALTH_LOOKBACK_DAYS = 90;
 
@@ -64,8 +61,6 @@ function formatAthleteProfile(
 	if (parts.length === 0) return "";
 	return parts.join("\n");
 }
-
-import type { ActivityStats } from "@fit-analyzer/shared";
 
 function formatTrainingHistory(
 	stats: ActivityStats,
@@ -137,8 +132,8 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 	const userId = context.userId;
 
 	try {
-		const { context: healthCtx, sourceLabel } =
-			await resolveActiveHealthContext(userId);
+		const resolved = await resolveActiveHealthContext(userId);
+		const healthCtx = resolved.context;
 
 		const { startDate, endDate } = getLookbackDateRange();
 		const activityStats = computeActivityStats(userId, startDate, endDate);
@@ -160,15 +155,12 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 			sections.push(profileText);
 		}
 
-		if (healthCtx) {
-			const healthText = formatHealthContext(healthCtx, sourceLabel);
-			if (healthText) {
-				sections.push("## Athlete Health Data");
-				sections.push(
-					"Use this data to contextualize training advice (fatigue, recovery, sleep). Fetched live from the athlete's wearables.",
-				);
-				sections.push(healthText);
-			}
+		if (resolved.formatted) {
+			sections.push("## Athlete Health Data");
+			sections.push(
+				"Use this data to contextualize training advice (fatigue, recovery, sleep). Fetched live from the athlete's wearables.",
+			);
+			sections.push(resolved.formatted);
 		}
 
 		// Body composition is OW-only today

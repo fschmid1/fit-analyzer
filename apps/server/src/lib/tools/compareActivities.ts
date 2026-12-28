@@ -1,14 +1,6 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
-import { getActivityById } from "./activityUtils.js";
-import { db } from "../../db.js";
-
-const getByDateStmt = db.prepare(
-	`SELECT id FROM activities
-     WHERE user_id = ? AND date = ?
-     ORDER BY created_at DESC
-     LIMIT 1`,
-);
+import { findActivityIdByDate, getActivityById } from "./activityUtils.js";
 
 function resolveActivityId(
 	args: Record<string, unknown>,
@@ -20,9 +12,7 @@ function resolveActivityId(
 	if (id) return id;
 	const date =
 		typeof args[dateKey] === "string" ? (args[dateKey] as string).trim() : "";
-	if (!date) return null;
-	const row = getByDateStmt.get(userId, date) as { id: string } | undefined;
-	return row?.id ?? null;
+	return date ? findActivityIdByDate(userId, date) : null;
 }
 
 interface MetricDiff {

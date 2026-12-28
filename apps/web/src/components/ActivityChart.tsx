@@ -29,7 +29,9 @@ import {
 	findNearestElapsedIndex,
 	findStartIndex,
 	findEndIndex,
+	valueExtent,
 	type ChartDataPoint,
+	type ChartMetric,
 } from "./chartHelpers";
 import {
 	CHART_MARGIN,
@@ -519,42 +521,22 @@ export const ActivityChart = memo(function ActivityChart({
 
 	// Compute Y-axis domains based on VISIBLE data
 	const powerDomain = useMemo(() => {
-		if (!hasPower || !showPower) return [0, 400];
-		const powers = visibleData
-			.filter((r) => r.power !== null)
-			.map((r) => r.power)
-			.filter((value): value is number => value !== null);
-		if (powers.length === 0) return [0, 400];
-		return [0, Math.ceil((Math.max(...powers) * 1.1) / 50) * 50];
+		const range =
+			hasPower && showPower ? valueExtent(visibleData, ["power"]) : null;
+		if (!range) return [0, 400];
+		return [0, Math.ceil((range[1] * 1.1) / 50) * 50];
 	}, [visibleData, hasPower, showPower]);
 
 	const hrCadDomain = useMemo(() => {
-		const values: number[] = [];
-		if (hasHeartRate && showHeartRate)
-			values.push(
-				...visibleData
-					.filter((r) => r.heartRate !== null)
-					.map((r) => r.heartRate)
-					.filter((value): value is number => value !== null),
-			);
-		if (hasCadence && showCadence)
-			values.push(
-				...visibleData
-					.filter((r) => r.cadence !== null)
-					.map((r) => r.cadence)
-					.filter((value): value is number => value !== null),
-			);
-		if (hasSpeed && showSpeed)
-			values.push(
-				...visibleData
-					.filter((r) => r.speed !== null)
-					.map((r) => r.speed)
-					.filter((value): value is number => value !== null),
-			);
-		if (values.length === 0) return [0, 200];
+		const keys: ChartMetric[] = [];
+		if (hasHeartRate && showHeartRate) keys.push("heartRate");
+		if (hasCadence && showCadence) keys.push("cadence");
+		if (hasSpeed && showSpeed) keys.push("speed");
+		const range = valueExtent(visibleData, keys);
+		if (!range) return [0, 200];
 		return [
-			Math.floor((Math.min(...values) * 0.9) / 10) * 10,
-			Math.ceil((Math.max(...values) * 1.1) / 10) * 10,
+			Math.floor((range[0] * 0.9) / 10) * 10,
+			Math.ceil((range[1] * 1.1) / 10) * 10,
 		];
 	}, [
 		visibleData,
@@ -567,14 +549,13 @@ export const ActivityChart = memo(function ActivityChart({
 	]);
 
 	const gradientDomain = useMemo(() => {
-		if (!hasGradient || !showGradient) return [-20, 20];
-		const vals = visibleData
-			.filter((r) => r.gradient !== null)
-			.map((r) => r.gradient)
-			.filter((value): value is number => value !== null);
-		if (vals.length === 0) return [-20, 20];
-		const min = Math.floor((Math.min(...vals, 0) * 1.2) / 5) * 5;
-		const max = Math.ceil((Math.max(...vals, 0) * 1.2) / 5) * 5;
+		const range =
+			hasGradient && showGradient
+				? valueExtent(visibleData, ["gradient"])
+				: null;
+		if (!range) return [-20, 20];
+		const min = Math.floor((Math.min(range[0], 0) * 1.2) / 5) * 5;
+		const max = Math.ceil((Math.max(range[1], 0) * 1.2) / 5) * 5;
 		return [Math.min(min, -5), Math.max(max, 5)];
 	}, [visibleData, hasGradient, showGradient]);
 

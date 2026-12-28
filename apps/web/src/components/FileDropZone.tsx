@@ -2,16 +2,18 @@ import { useState, useRef, useCallback } from "react";
 import { useDrag } from "@use-gesture/react";
 import { useSpring, animated } from "@react-spring/web";
 import { Upload, FileWarning, Loader2 } from "lucide-react";
-import { parseFit } from "@fit-analyzer/shared";
 import type { ParsedActivity } from "@fit-analyzer/shared";
+import { parseFitFile } from "../lib/parseFitFile";
 
 interface FileDropZoneProps {
-	onFileParsed: (data: ParsedActivity) => void;
+	/** Store the parsed ride. A rejection is shown to the athlete. */
+	onFileParsed: (data: ParsedActivity) => Promise<void>;
 }
 
 export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 	const [isDragging, setIsDragging] = useState(false);
-	const [isParsing, setIsParsing] = useState(false);
+	const [step, setStep] = useState<"parsing" | "saving" | null>(null);
+	const isBusy = step !== null;
 	const [error, setError] = useState<string | null>(null);
 	const inputRef = useRef<HTMLInputElement>(null);
 	const dropRef = useRef<HTMLButtonElement>(null);
@@ -24,7 +26,7 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 	// Tap gesture feedback for better mobile feel + drag drop feedback
 	useDrag(
 		({ down }) => {
-			if (!dropRef.current || isParsing) return;
+			if (!dropRef.current || isBusy) return;
 			if (down) {
 				setIsDragging(true);
 				springApi.start({ scale: 0.97, immediate: true });
@@ -50,19 +52,26 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 			}
 
 			setError(null);
-			setIsParsing(true);
+			setStep("parsing");
 			springApi.start({ scale: 1 });
 
 			try {
-				const arrayBuffer = await file.arrayBuffer();
-				const data = parseFit(arrayBuffer);
-				onFileParsed(data);
+				const data = await parseFitFile(file);
+				setStep("saving");
+				try {
+					await onFileParsed(data);
+				} catch (err) {
+					console.error("Failed to save activity to server:", err);
+					setError(
+						`The ride was not saved: ${err instanceof Error ? err.message : "unknown error"}. Choose the file again to retry.`,
+					);
+				}
 			} catch (err) {
 				setError(
 					err instanceof Error ? err.message : "Failed to parse FIT file",
 				);
 			} finally {
-				setIsParsing(false);
+				setStep(null);
 			}
 		},
 		[onFileParsed, springApi],
@@ -72,12 +81,12 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 		(e: React.DragEvent) => {
 			e.preventDefault();
 			setIsDragging(false);
-			if (isParsing) return;
+			if (isBusy) return;
 
 			const file = e.dataTransfer.files[0];
 			if (file) handleFile(file);
 		},
-		[handleFile, isParsing],
+		[handleFile, isBusy],
 	);
 
 	const handleDragOver = useCallback((e: React.DragEvent) => {
@@ -91,13 +100,15 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 	}, []);
 
 	const handleClick = useCallback(() => {
-		if (isParsing) return;
+		if (isBusy) return;
 		inputRef.current?.click();
-	}, [isParsing]);
+	}, [isBusy]);
 
 	const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-		if (isParsing) return;
+		if (isBusy) return;
 		const file = e.target.files?.[0];
+		// Without this, choosing the same file again would not fire a change.
+		e.target.value = "";
 		if (file) handleFile(file);
 	};
 
@@ -113,7 +124,7 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 			<animated.button
 				ref={dropRef}
 				type="button"
-				disabled={isParsing}
+				disabled={isBusy}
 				onClick={handleClick}
 				onDrop={handleDrop}
 				onDragOver={handleDragOver}
@@ -130,11 +141,11 @@ export function FileDropZone({ onFileParsed }: FileDropZoneProps) {
 					}
         `}
 			>
-				{isParsing ? (
+				{isBusy ? (
 					<>
 						<Loader2 className="w-16 h-16 text-[#6aa6ff] animate-spin" />
 						<p className="text-lg font-medium text-[#f3f4f6]">
-							Parsing FIT file...
+							{step === "saving" ? "Saving ride..." : "Parsing FIT file..."}
 						</p>
 					</>
 				) : (

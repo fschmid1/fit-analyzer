@@ -1,16 +1,12 @@
 import { Hono } from "hono";
 import type { UpdateCalendarTimezoneBody } from "@fit-analyzer/shared";
-import { env } from "../env.js";
 import { getUserId } from "../lib/getUserId.js";
+import { mountOAuthRoutes } from "../lib/oauthRoutes.js";
+import { consumeOAuthStateMeta } from "../lib/oauthStateStore.js";
 import {
-	consumeOAuthStateMeta,
-	oauthStateStore,
-	setOAuthStateMeta,
-} from "../lib/oauthStateStore.js";
-import {
-	getCalendarContext,
 	getGoogleConnection,
 	googleFlow,
+	googleProvider,
 	googleTokenStore,
 	setConnectionMetadata,
 } from "../lib/googleCalendarConnection.js";
@@ -26,101 +22,42 @@ import {
  * that creates (or reuses) the dedicated Training calendar and records the
  * training timezone captured by the browser at connect time. Domain logic
  * (token store, revocation, connection access) lives in
- * lib/googleCalendarConnection.ts.
+ * lib/googleCalendarConnection.ts. Disconnecting revokes and deletes the token;
+ * the Training calendar and its events deliberately survive.
  */
 
 const google = new Hono();
 
-/** GET /api/google/connect?tz=… — redirect to Google OAuth. */
-google.get("/connect", (c) => {
-	if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) {
-		return c.json(
-			{ error: "GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are not configured" },
-			501,
-		);
-	}
-	if (!env.GOOGLE_REDIRECT_URI) {
-		return c.json({ error: "GOOGLE_REDIRECT_URI is not configured" }, 501);
-	}
-
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
-
-	const tzParam = c.req.query("tz") ?? "";
-	if (!isValidTimezone(tzParam)) {
-		return c.json(
-			{ error: "Missing or invalid tz parameter (browser IANA timezone)" },
-			400,
-		);
-	}
-
-	const state = oauthStateStore.create(googleFlow.providerName, userId);
-	// The training timezone is a property of the browser that starts the
-	// flow; the callback is a different request, so it rides this state.
-	setOAuthStateMeta(state, "tz", tzParam);
-
-	return c.redirect(googleFlow.buildAuthorizeUrl(state));
-});
-
-/** GET /api/google/callback — exchange code, ensure Training calendar, persist tz. */
-google.get("/callback", async (c) => {
-	const { code, state, error } = c.req.query();
-	if (error || !code || !state) {
-		return c.redirect("/settings?google=error");
-	}
-
-	const userId = oauthStateStore.consume(googleFlow.providerName, state);
-	if (!userId) {
-		console.warn("[google] Invalid or expired state parameter");
-		return c.redirect("/settings?google=error");
-	}
-	const tz = consumeOAuthStateMeta(state, "tz");
-	if (!tz || !isValidTimezone(tz)) {
-		console.warn("[google] Missing captured timezone for callback");
-		return c.redirect("/settings?google=error");
-	}
-
-	try {
-		const parsed = await googleFlow.exchangeCode(code);
-		if (!parsed.refreshToken) {
-			console.error("[google] No refresh token in exchange response");
-			return c.redirect("/settings?google=error");
+mountOAuthRoutes(google, {
+	provider: googleProvider,
+	flow: googleFlow,
+	// The training timezone is a property of the browser that starts the flow;
+	// the callback is a different request, so it rides the OAuth state.
+	prepare: (c) => {
+		const tz = c.req.query("tz") ?? "";
+		return isValidTimezone(tz)
+			? { meta: { tz } }
+			: { error: "Missing or invalid tz parameter (browser IANA timezone)" };
+	},
+	complete: async ({ userId, code, state }) => {
+		const tz = consumeOAuthStateMeta(state, "tz");
+		if (!tz || !isValidTimezone(tz)) {
+			throw new Error("Missing captured timezone for callback");
 		}
+		const token = await googleFlow.exchangeCode(code);
+		if (!token.refreshToken) {
+			throw new Error("No refresh token in exchange response");
+		}
+		googleTokenStore.upsert({ userId, ...token });
 
-		googleTokenStore.upsert({
-			userId,
-			accessToken: parsed.accessToken,
-			refreshToken: parsed.refreshToken,
-			expiresAt: parsed.expiresAt,
-			providerUserId: null,
-			scope: parsed.scope ?? "",
-		});
-
-		const { calendarId } = await ensureTrainingCalendar(parsed.accessToken, tz);
+		const { calendarId } = await ensureTrainingCalendar(token.accessToken, tz);
 		setConnectionMetadata(userId, calendarId, tz);
-
-		console.log(
-			`[google] Connected user ${userId} to calendar ${calendarId} (tz ${tz})`,
-		);
-		return c.redirect("/settings?google=connected");
-	} catch (err) {
-		console.error("[google] Callback error:", err);
-		return c.redirect("/settings?google=error");
-	}
+	},
 });
 
 /** GET /api/google/status — Calendar connection status for the settings card. */
 google.get("/status", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const connection = getGoogleConnection(userId);
 	if (!connection)
@@ -141,28 +78,9 @@ google.get("/status", (c) => {
 	});
 });
 
-/** DELETE /api/google/disconnect — revoke + delete the token; the Training
- * calendar and its events deliberately survive. */
-google.delete("/disconnect", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
-
-	await googleFlow.deauthorize(userId);
-	return c.json({ ok: true });
-});
-
 /** PATCH /api/google/timezone — update the training timezone. */
 google.patch("/timezone", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const body = await c.req.json<UpdateCalendarTimezoneBody>();
 	if (!isValidTimezone(body.timezone)) {
@@ -173,4 +91,4 @@ google.patch("/timezone", async (c) => {
 	return c.json({ ok: true });
 });
 
-export { google, getCalendarContext };
+export { google };

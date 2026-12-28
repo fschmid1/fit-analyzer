@@ -1,12 +1,10 @@
 import { db } from "../db.js";
+import type { ActivityStats, ActivitySummary } from "@fit-analyzer/shared";
 import {
-	buildPowerBySecond,
-	mapStoredRecords,
-	peakPowerFromSeconds,
-	type ActivitySummary,
-	type StoredRecord,
-} from "@fit-analyzer/shared";
-import type { ActivityStats } from "@fit-analyzer/shared";
+	applyRideMetrics,
+	rideMetricsRepo,
+	type RideMetricsRow,
+} from "./rideMetrics.js";
 
 /**
  * Minimal shape the VO₂max estimate needs. Both `HealthData` and
@@ -26,8 +24,11 @@ function formatHours(seconds: number): string {
 	return `${m}m`;
 }
 
-const summaryStmt = db.prepare(
-	`SELECT summary, records FROM activities
+const summaryStmt = db.prepare<
+	RideMetricsRow & { summary: string },
+	[string, string, string]
+>(
+	`SELECT id, summary, ride_metrics FROM activities
    WHERE user_id = ? AND date >= ? AND date <= ?
    ORDER BY date ASC`,
 );
@@ -37,10 +38,7 @@ export function computeActivityStats(
 	startDate: string,
 	endDate: string,
 ): ActivityStats {
-	const rows = summaryStmt.all(userId, startDate, endDate) as {
-		summary: string;
-		records: string;
-	}[];
+	const rows = summaryStmt.all(userId, startDate, endDate);
 
 	let totalDurationSeconds = 0;
 	let totalDistanceKm = 0;
@@ -58,7 +56,11 @@ export function computeActivityStats(
 	let maxHeartRate = 0;
 
 	for (const row of rows) {
-		const summary = JSON.parse(row.summary) as ActivitySummary;
+		const metrics = rideMetricsRepo.forRow(row);
+		const summary = applyRideMetrics(
+			JSON.parse(row.summary) as ActivitySummary,
+			metrics,
+		);
 		totalDurationSeconds += summary.totalTimerTime;
 
 		if (summary.totalDistanceKm != null && summary.totalDistanceKm > 0) {
@@ -80,23 +82,10 @@ export function computeActivityStats(
 			normalizedCadenceVals.push(summary.normalizedCadence);
 		if (summary.totalWork != null) totalWork += summary.totalWork;
 
-		// Recompute peak powers from records — stored summary values may be
-		// stale (computed with a previous algorithm).
-		let records: StoredRecord[];
-		try {
-			records = JSON.parse(row.records) as StoredRecord[];
-		} catch {
-			records = [];
-		}
-		if (records.length > 0) {
-			const powerBySecond = buildPowerBySecond(mapStoredRecords(records));
-			const peak1min = peakPowerFromSeconds(powerBySecond, 60);
-			const peak5min = peakPowerFromSeconds(powerBySecond, 300);
-			const peak20min = peakPowerFromSeconds(powerBySecond, 1200);
-			if (peak1min != null) peak1minVals.push(peak1min);
-			if (peak5min != null) peak5minVals.push(peak5min);
-			if (peak20min != null) peak20minVals.push(peak20min);
-		}
+		const peaks = metrics.peakPowers;
+		if (peaks?.peak1min != null) peak1minVals.push(peaks.peak1min);
+		if (peaks?.peak5min != null) peak5minVals.push(peaks.peak5min);
+		if (peaks?.peak20min != null) peak20minVals.push(peaks.peak20min);
 	}
 
 	const avg = (vals: number[]) =>
@@ -125,12 +114,13 @@ export function computeActivityStats(
 	};
 }
 
-const allActivitiesStmt = db.prepare(
-	"SELECT summary, records FROM activities WHERE user_id = ?",
-);
+const allActivitiesStmt = db.prepare<
+	RideMetricsRow & { summary: string },
+	[string]
+>("SELECT id, summary, ride_metrics FROM activities WHERE user_id = ?");
 
 const recentActivitiesStmt = db.prepare(
-	`SELECT id, summary, records, created_at FROM activities
+	`SELECT summary, created_at FROM activities
    WHERE user_id = ? AND date >= date('now', '-90 days')
    ORDER BY date DESC, created_at DESC
    LIMIT 100`,
@@ -159,9 +149,7 @@ function formatLocation(
  */
 export function inferLocationFromActivities(userId: string): string | null {
 	const rows = recentActivitiesStmt.all(userId) as {
-		id: string;
 		summary: string;
-		records: string;
 		created_at: string;
 	}[];
 
@@ -174,12 +162,11 @@ export function inferLocationFromActivities(userId: string): string | null {
 			locationCountry?: string | null;
 		};
 
-		const label =
-			formatLocation(
-				summary.locationCity,
-				summary.locationState,
-				summary.locationCountry,
-			) ?? inferLocationFromRecords(JSON.parse(row.records) as StoredRecord[]);
+		const label = formatLocation(
+			summary.locationCity,
+			summary.locationState,
+			summary.locationCountry,
+		);
 
 		if (!label) continue;
 
@@ -212,14 +199,6 @@ export function inferLocationFromActivities(userId: string): string | null {
 	return best?.label ?? null;
 }
 
-/** Fallback: use the midpoint of the activity records to look up a location. */
-function inferLocationFromRecords(_records: StoredRecord[]): string | null {
-	// Reverse geocoding is intentionally not implemented to avoid external
-	// API dependencies. Activities imported from Strava already carry location
-	// fields in their summary; FIT uploads have no location metadata today.
-	return null;
-}
-
 /**
  * Hawley–Noakes cycling VO₂max estimate from peak power output (PPO).
  *   VO₂max (ml/kg/min) = 10.8 × (PPO / kg) + 7
@@ -237,10 +216,7 @@ export function computeAllTimeEstimates(
 	userId: string,
 	healthData: Vo2maxSource,
 ): { estimatedFtp: number | null; estimatedVo2max: number | null } {
-	const rows = allActivitiesStmt.all(userId) as {
-		summary: string;
-		records: string;
-	}[];
+	const rows = allActivitiesStmt.all(userId);
 
 	let bestPeak20min = 0;
 	let maxHeartRate = 0;
@@ -248,15 +224,9 @@ export function computeAllTimeEstimates(
 	for (const row of rows) {
 		const summary = JSON.parse(row.summary) as ActivitySummary;
 
-		try {
-			const records = JSON.parse(row.records) as StoredRecord[];
-			const powerBySecond = buildPowerBySecond(mapStoredRecords(records));
-			const computed = peakPowerFromSeconds(powerBySecond, 1200);
-			if (computed != null && computed > bestPeak20min) {
-				bestPeak20min = computed;
-			}
-		} catch {
-			// Skip malformed records blobs.
+		const peak20min = rideMetricsRepo.forRow(row).peakPowers?.peak20min;
+		if (peak20min != null && peak20min > bestPeak20min) {
+			bestPeak20min = peak20min;
 		}
 
 		if (summary.maxHeartRate != null && summary.maxHeartRate > maxHeartRate) {

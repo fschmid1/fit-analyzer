@@ -33,7 +33,6 @@ beforeAll(() => {
 afterAll(() => {
 	using db = new Database(DB_PATH);
 	db.exec("DROP TABLE IF EXISTS health_daily_history");
-	db.exec("DROP TABLE IF EXISTS hae_health_history");
 	Bun.file(DB_PATH)
 		.delete()
 		.catch(() => {});
@@ -219,46 +218,5 @@ describe("healthHistory", () => {
 				"2026-12-31",
 			),
 		).toHaveLength(0);
-	});
-
-	it("migrated HAE rows are readable under the health_auto_export source", async () => {
-		const h = await importFresh();
-		// Simulate the legacy table being populated before the migration ran,
-		// then run the same INSERT..SELECT the db.ts migration performs.
-		const { db } = await import("../db.js");
-		db.prepare(
-			"INSERT OR REPLACE INTO hae_health_history (user_id, date, data, updated_at) VALUES (?, ?, ?, ?)",
-		).run(
-			"u8",
-			"2026-08-01",
-			JSON.stringify({ hrv: 55 }),
-			"2026-08-01T00:00:00Z",
-		);
-		db.exec(`
-      INSERT INTO health_daily_history (user_id, source, date, data, updated_at)
-      SELECT user_id, 'health_auto_export', date, data, updated_at
-      FROM hae_health_history
-      WHERE true
-      ON CONFLICT(user_id, source, date) DO NOTHING
-    `);
-
-		const fresh = await importFresh();
-		fresh.upsertDailySnapshot(
-			"u8",
-			"health_auto_export",
-			"2026-08-02",
-			{ hrv: 60 },
-			(e, i) => ({ ...e, ...i }),
-		);
-
-		const rows = fresh.getDailySnapshots<{ hrv: number }>(
-			"u8",
-			"health_auto_export",
-			"2026-08-01",
-			"2026-08-02",
-		);
-		expect(rows.map((r) => r.date)).toEqual(["2026-08-01", "2026-08-02"]);
-		expect(rows[0].snap.hrv).toBe(55);
-		expect(rows[1].snap.hrv).toBe(60);
 	});
 });

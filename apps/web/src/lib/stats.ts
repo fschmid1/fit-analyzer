@@ -58,11 +58,24 @@ export function computeAverages(records: ActivityRecord[]): SelectionStats {
 	};
 }
 
+/** The interval covering `startSeconds`..`endSeconds`, with its averages. */
+function intervalForRange(
+	records: ActivityRecord[],
+	index: number,
+	startSeconds: number,
+	endSeconds: number,
+): Interval {
+	const slice = records.filter(
+		(r) => r.elapsedSeconds >= startSeconds && r.elapsedSeconds <= endSeconds,
+	);
+	return { index, startSeconds, endSeconds, ...computeAverages(slice) };
+}
+
 /**
  * Generate one interval per lap marker, each starting at the lap's start
  * and lasting `intervalSeconds` (capped at activity end).
  */
-export function computeIntervals(
+function computeLapIntervals(
 	records: ActivityRecord[],
 	laps: LapMarker[],
 	intervalSeconds: number,
@@ -74,27 +87,50 @@ export function computeIntervals(
 	const maxSeconds = records[records.length - 1].elapsedSeconds;
 
 	// Skip the first lap (warmup/start) — intervals begin from lap 2
-	return laps.slice(1).map((lap, idx) => {
-		const start = lap.startSeconds;
-		const end = Math.min(start + intervalSeconds, maxSeconds);
-
-		const slice = records.filter(
-			(r) => r.elapsedSeconds >= start && r.elapsedSeconds <= end,
+	return laps
+		.slice(1)
+		.map((lap, idx) =>
+			intervalForRange(
+				records,
+				idx,
+				lap.startSeconds,
+				Math.min(lap.startSeconds + intervalSeconds, maxSeconds),
+			),
 		);
+}
 
-		const stats =
-			slice.length > 0 ? computeAverages(slice) : EMPTY_SELECTION_STATS;
+/** Interval length in seconds from the minutes field; 0 when unset or invalid. */
+export function parseIntervalSeconds(minutes: string): number {
+	const value = Number.parseFloat(minutes);
+	return value > 0 ? Math.round(value * 60) : 0;
+}
 
-		return {
-			index: idx,
-			startSeconds: start,
-			endSeconds: end,
-			avgPower: stats.avgPower,
-			normalizedPower: stats.normalizedPower,
-			avgHeartRate: stats.avgHeartRate,
-			avgCadence: stats.avgCadence,
-			normalizedCadence: stats.normalizedCadence,
-			duration: stats.duration,
-		};
-	});
+export interface RideIntervals {
+	/** The length field as typed, in minutes. */
+	minutes: string;
+	customRanges: [number, number][];
+	/** Derived from the laps and `minutes`. */
+	laps: Interval[];
+	/** Derived from `customRanges`, in the same order. */
+	custom: Interval[];
+}
+
+/** Everything the ride page shows about intervals, from the two editable inputs. */
+export function buildRideIntervals(
+	activity: { records: ActivityRecord[]; laps: LapMarker[] },
+	minutes: string,
+	customRanges: [number, number][],
+): RideIntervals {
+	return {
+		minutes,
+		customRanges,
+		laps: computeLapIntervals(
+			activity.records,
+			activity.laps,
+			parseIntervalSeconds(minutes),
+		),
+		custom: customRanges.map(([start, end], idx) =>
+			intervalForRange(activity.records, idx, start, end),
+		),
+	};
 }

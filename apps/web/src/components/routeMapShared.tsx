@@ -1,13 +1,29 @@
 import L, { type LatLngBoundsExpression, type LatLngTuple } from "leaflet";
 import { useEffect, useMemo } from "react";
 import { Marker, Polyline, useMap } from "react-leaflet";
+import { type GradientPoint, gradientSegments } from "../lib/geo";
 
-export function gradientColor(gradient: number): string {
-	if (gradient < 0) return "#22c55e";
-	if (gradient < 4) return "#22c55e";
-	if (gradient < 8) return "#eab308";
-	if (gradient < 12) return "#f97316";
-	return "#ef4444";
+interface GradientRouteProps {
+	points: GradientPoint[];
+	weight: number;
+	opacity: number;
+}
+
+/** The track, coloured by gradient. */
+export function GradientRoute({ points, weight, opacity }: GradientRouteProps) {
+	const segments = useMemo(() => gradientSegments(points), [points]);
+	return (
+		<>
+			{segments.map(({ color, positions }, i) => (
+				<Polyline
+					// biome-ignore lint/suspicious/noArrayIndexKey: segments have no identity of their own
+					key={i}
+					positions={positions}
+					pathOptions={{ color, weight, opacity }}
+				/>
+			))}
+		</>
+	);
 }
 
 export function FitBounds({ coords }: { coords: LatLngTuple[] }) {
@@ -19,21 +35,6 @@ export function FitBounds({ coords }: { coords: LatLngTuple[] }) {
 		}
 	}, [map, coords]);
 	return null;
-}
-
-const EARTH_R = 6371000;
-
-function haversine(a: LatLngTuple, b: LatLngTuple): number {
-	const dLat = ((b[0] - a[0]) * Math.PI) / 180;
-	const dLng = ((b[1] - a[1]) * Math.PI) / 180;
-	const sinDLat = Math.sin(dLat / 2);
-	const sinDLng = Math.sin(dLng / 2);
-	const aLatRad = (a[0] * Math.PI) / 180;
-	const bLatRad = (b[0] * Math.PI) / 180;
-	const h =
-		sinDLat * sinDLat +
-		Math.cos(aLatRad) * Math.cos(bLatRad) * sinDLng * sinDLng;
-	return 2 * EARTH_R * Math.asin(Math.sqrt(h));
 }
 
 function bearing(a: LatLngTuple, b: LatLngTuple): number {

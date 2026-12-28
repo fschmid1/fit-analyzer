@@ -48,6 +48,8 @@ store in SQLite.
   each user's `compare_thread_ids`, then drops the Compare settings and
   columns. It extracts Training state from each user's general threads, which
   then remain as ordinary chats.
+  _Update 2026-12: the migration has run everywhere and its code is removed. A
+  database that never ran it must first start a release from before then._
 
 ## Considered options
 

@@ -12,15 +12,7 @@ const sessions = new Hono();
 
 /** GET /api/sessions — the athlete's sessions, newest first. */
 sessions.get("/", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 	return c.json({ sessions: crossTrainingSessionRepo.list(userId) });
 });
 

@@ -1,33 +1,9 @@
 import { useState, useMemo } from "react";
-import { useSpring, animated } from "@react-spring/web";
 import { Clipboard, Check } from "lucide-react";
 import type { ActivitySummary, Interval } from "@fit-analyzer/shared";
+import { copyText } from "../lib/clipboard";
 import { formatCopyBoxText } from "../lib/formatters";
-
-function AnimatedButton({
-	className,
-	children,
-	...props
-}: React.ButtonHTMLAttributes<HTMLButtonElement>) {
-	const [spring, api] = useSpring(() => ({
-		scale: 1,
-		config: { friction: 22, tension: 300 },
-	}));
-
-	return (
-		<animated.button
-			type="button"
-			className={className}
-			style={spring}
-			onPointerDown={() => api.start({ scale: 0.96, immediate: true })}
-			onPointerUp={() => api.start({ scale: 1 })}
-			onPointerLeave={() => api.start({ scale: 1 })}
-			{...props}
-		>
-			{children}
-		</animated.button>
-	);
-}
+import { AnimatedButton } from "./AnimatedButton";
 
 interface CopyBoxProps {
 	summary: ActivitySummary;
@@ -43,20 +19,9 @@ export function CopyBox({ summary, intervals }: CopyBoxProps) {
 	);
 
 	const handleCopy = async () => {
-		try {
-			await navigator.clipboard.writeText(text);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2000);
-		} catch {
-			const textarea = document.createElement("textarea");
-			textarea.value = text;
-			document.body.appendChild(textarea);
-			textarea.select();
-			document.execCommand("copy");
-			document.body.removeChild(textarea);
-			setCopied(true);
-			setTimeout(() => setCopied(false), 2000);
-		}
+		if (!(await copyText(text))) return;
+		setCopied(true);
+		setTimeout(() => setCopied(false), 2000);
 	};
 
 	return (

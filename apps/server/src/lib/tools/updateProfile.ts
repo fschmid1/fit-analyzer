@@ -1,7 +1,6 @@
-import type { ToolDefinition } from "@fit-analyzer/shared";
+import type { AthleteProfile, ToolDefinition } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
-import { getAthleteProfile, updateAthleteProfile } from "../athleteProfile.js";
-import { profileChangesRepo, buildProfileDiff } from "../profileChanges.js";
+import { changeAthleteProfile } from "../athleteProfile.js";
 
 export const updateProfileDefinition: ToolDefinition = {
 	name: "update_profile",
@@ -44,10 +43,8 @@ export const updateProfileDefinition: ToolDefinition = {
 	},
 };
 
-type ProfileUpdate = Parameters<typeof updateAthleteProfile>[1];
-
 export const updateProfileHandler: ToolHandler = async (args, context) => {
-	const updates: ProfileUpdate = {};
+	const updates: Partial<AthleteProfile> = {};
 
 	if (typeof args.ftp === "number" && args.ftp > 0) updates.ftp = args.ftp;
 	if (typeof args.maxHr === "number" && args.maxHr > 0)
@@ -71,13 +68,11 @@ export const updateProfileHandler: ToolHandler = async (args, context) => {
 		return toolError("update_profile", "No profile fields provided to update.");
 	}
 
-	const beforeProfile = getAthleteProfile(context.userId);
-	const updated = updateAthleteProfile(context.userId, updates);
-	const diff = buildProfileDiff(
-		beforeProfile as unknown as Record<string, unknown>,
-		updated as unknown as Record<string, unknown>,
+	const updated = changeAthleteProfile(
+		context.userId,
+		"update_profile",
+		updates,
 	);
-	profileChangesRepo.append(context.userId, "update_profile", diff);
 
 	const lines: string[] = ["Athlete profile updated:"];
 	if (updates.ftp != null) lines.push(`- FTP: ${updated.ftp} W`);

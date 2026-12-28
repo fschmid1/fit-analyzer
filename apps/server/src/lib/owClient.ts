@@ -1,9 +1,8 @@
 import { db } from "../db.js";
 import { env } from "../env.js";
 import type {
-	HealthContext,
+	HealthData,
 	HealthHistoryEntry,
-	HealthMetricStatus,
 	SleepStages,
 } from "@fit-analyzer/shared";
 import {
@@ -13,14 +12,22 @@ import {
 } from "./healthDates.js";
 import {
 	getDailySnapshots,
+	getLastHistoryUpdate,
 	upsertDailySnapshot,
 	type HealthHistorySource,
 } from "./healthHistory.js";
+import {
+	determineStatus,
+	mean,
+	summarizeMetric,
+	summarizeSleep,
+	summarizeTemperature,
+} from "./healthSummary.js";
 
 const OW_SOURCE: HealthHistorySource = "openwearables";
 
 interface CacheEntry {
-	data: HealthContext;
+	data: HealthData;
 	fetchedAt: number;
 }
 
@@ -51,7 +58,7 @@ const getOwUserStmt = db.prepare(
 	"SELECT ow_user_id FROM user_settings WHERE user_id = ?",
 );
 
-function getOwUserId(fitUserId: string): string | null {
+export function getOwUserId(fitUserId: string): string | null {
 	const row = getOwUserStmt.get(fitUserId) as
 		| { ow_user_id: string | null }
 		| undefined;
@@ -368,39 +375,6 @@ async function fetchBodySummary(
 	return (await res.json()) as BodySummaryResponse;
 }
 
-function determineStatus(
-	latest: number,
-	avg: number | null,
-	metric: "rhr" | "hrv" | "respiratoryRate" | "spo2" | "temperature",
-): HealthMetricStatus {
-	if (avg == null) return "normal";
-
-	switch (metric) {
-		case "rhr":
-			return latest > avg + 5 ? "elevated" : "normal";
-		case "hrv":
-			return latest < avg * 0.9 ? "lower" : "normal";
-		case "respiratoryRate": {
-			const diff = latest - avg;
-			if (diff > 2) return "higher";
-			if (diff < -2) return "lower";
-			return "normal";
-		}
-		case "spo2": {
-			const diff = latest - avg;
-			if (diff > 1) return "higher";
-			if (diff < -1) return "lower";
-			return "normal";
-		}
-		case "temperature": {
-			const diff = latest - avg;
-			if (diff > 0.3) return "higher";
-			if (diff < -0.3) return "lower";
-			return "normal";
-		}
-	}
-}
-
 // ─── Snapshot persistence ────────────────────────────────────────────────────
 
 function sleepRecordToSnapshot(rec: SleepRecord): OwDailySnapshot {
@@ -579,21 +553,6 @@ export function persistOwSnapshots(
 
 // ─── Context Building ────────────────────────────────────────────────────────
 
-function determineMetric(
-	rows: Array<{ value: number }>,
-	round: (v: number) => number,
-	metric: "rhr" | "hrv" | "respiratoryRate" | "spo2" | "temperature",
-): HealthContext["rhr"] {
-	if (rows.length === 0) return null;
-	const latest = rows[0].value; // rows are date-desc → most recent first
-	const avg = rows.reduce((a, b) => a + b.value, 0) / rows.length;
-	return {
-		current: round(latest),
-		trend7d: round(avg),
-		status: determineStatus(latest, avg, metric),
-	};
-}
-
 /**
  * Effective RHR for a day. The daily `resting_heart_rate` series is the value
  * OpenWearables plots, so it wins; the body summary's 7-day average and the
@@ -657,11 +616,11 @@ function meanDailyValue(
 	rows: Array<{ snap: OwDailySnapshot }>,
 	key: DailyMetricKey,
 ): number | null {
-	const values = rows
-		.map((row) => row.snap[key] ?? null)
-		.filter((value): value is number => value != null && value > 0);
-	if (values.length === 0) return null;
-	return values.reduce((sum, value) => sum + value, 0) / values.length;
+	return mean(
+		rows
+			.map((row) => row.snap[key] ?? null)
+			.filter((value): value is number => value != null && value > 0),
+	);
 }
 
 /**
@@ -675,26 +634,22 @@ function resolveMetric(
 	dailyKey: DailyMetricKey,
 	bodyKey: BodyMetricKey,
 	sleepPick: (snap: OwDailySnapshot) => number | null,
-	round: (v: number) => number,
 	metric: "rhr" | "hrv",
-): HealthContext["rhr"] {
-	const sleepMetric = determineMetric(
-		rows
-			.map((r) => ({ value: sleepPick(r.snap) }))
-			.filter((v): v is { value: number } => v.value != null && v.value > 0),
-		round,
-		metric,
-	);
-
+): HealthData["rhr"] {
 	const dailyValue = latestDailyValue(rows, dailyKey);
 	const bodyValue = latestBodyValue(rows, bodyKey);
 	const current = dailyValue ?? bodyValue;
-	if (current == null) return sleepMetric;
+	if (current == null) {
+		return summarizeMetric(
+			rows.map((r) => sleepPick(r.snap)),
+			metric,
+		);
+	}
 
 	const trend = bodyValue ?? meanDailyValue(rows, dailyKey) ?? current;
 	return {
-		current: round(current),
-		trend7d: round(trend),
+		current: Math.round(current),
+		trend7d: Math.round(trend),
 		status: determineStatus(current, trend, metric),
 	};
 }
@@ -703,20 +658,12 @@ function resolveMetric(
 export function computeHealthContext(
 	snapshots: Array<{ date: string; snap: OwDailySnapshot }>,
 	nowMs = Date.now(),
-): HealthContext {
+): HealthData {
 	// getDailySnapshots returns date ASC; derivation wants newest first.
 	const rows = recentDateWindow(
 		snapshots.slice().sort((a, b) => b.date.localeCompare(a.date)),
 		HEALTH_CONTEXT_DAYS,
 	);
-
-	let rhr: HealthContext["rhr"] = null;
-	let hrv: HealthContext["hrv"] = null;
-	let respiratoryRate: HealthContext["respiratoryRate"] = null;
-	let spo2: HealthContext["spo2"] = null;
-	let temperature: HealthContext["temperature"] = null;
-	const morningHeartRate: HealthContext["morningHeartRate"] = null;
-	let sleep: HealthContext["sleep"] = null;
 
 	// Temperature is a point-in-time reading. OpenWearables withholds it once
 	// it leaves the freshness window, so a persisted value must not outlive
@@ -732,131 +679,31 @@ export function computeHealthContext(
 			Math.abs(nowMs - measuredMs) <= BODY_LATEST_WINDOW_MS
 		);
 	});
-	if (latestTempRow) {
-		const current = latestTempRow.snap.bodyTemperatureC as number;
-		temperature = {
-			current: Math.round(current * 10) / 10,
-			trend7d: null,
-			status: current > 37.5 ? "higher" : current < 36.0 ? "lower" : "normal",
-		};
-	}
 
-	const nights = rows.filter(
-		(
-			r,
-		): r is {
-			date: string;
-			snap: OwDailySnapshot & { sleep: NonNullable<OwDailySnapshot["sleep"]> };
-		} => r.snap.sleep != null,
+	const nights = rows.flatMap(({ date, snap }) =>
+		snap.sleep ? [{ date, sleep: snap.sleep }] : [],
 	);
-	if (nights.length > 0) {
-		const recentNights = nights.map((n) => {
-			const s = n.snap.sleep;
-			return {
-				date: n.date,
-				durationMinutes: s.durationMinutes,
-				quality:
-					s.efficiencyPercent != null
-						? `${s.efficiencyPercent.toFixed(0)}% efficiency`
-						: null,
-				efficiencyPercent: s.efficiencyPercent,
-				stages: s.stages,
-			};
-		});
-
-		const durations = recentNights
-			.map((n) => n.durationMinutes)
-			.filter((d) => d > 0);
-		const avgDurationMinutes7d =
-			durations.length > 0
-				? durations.reduce((a, b) => a + b, 0) / durations.length
-				: null;
-
-		const efficiencies = recentNights
-			.map((n) => n.efficiencyPercent)
-			.filter((e): e is number => e != null);
-		const avgEfficiencyPercent7d =
-			efficiencies.length > 0
-				? Math.round(
-						efficiencies.reduce((a, b) => a + b, 0) / efficiencies.length,
-					)
-				: null;
-
-		const nightsWithStages = recentNights.filter((n) => n.stages != null);
-		let avgStages7d: SleepStages | null = null;
-		if (nightsWithStages.length > 0) {
-			const total = nightsWithStages.reduce(
-				(acc, n) => {
-					acc.awakeMinutes += n.stages?.awakeMinutes ?? 0;
-					acc.lightMinutes += n.stages?.lightMinutes ?? 0;
-					acc.deepMinutes += n.stages?.deepMinutes ?? 0;
-					acc.remMinutes += n.stages?.remMinutes ?? 0;
-					return acc;
-				},
-				{
-					awakeMinutes: 0,
-					lightMinutes: 0,
-					deepMinutes: 0,
-					remMinutes: 0,
-				},
-			);
-			avgStages7d = {
-				awakeMinutes: Math.round(total.awakeMinutes / nightsWithStages.length),
-				lightMinutes: Math.round(total.lightMinutes / nightsWithStages.length),
-				deepMinutes: Math.round(total.deepMinutes / nightsWithStages.length),
-				remMinutes: Math.round(total.remMinutes / nightsWithStages.length),
-			};
-		}
-
-		sleep = {
-			recentNights,
-			avgDurationMinutes7d,
-			avgEfficiencyPercent7d,
-			avgStages7d,
-		};
-
-		// Respiratory rate from sleep summaries
-		respiratoryRate = determineMetric(
-			nights
-				.map((n) => ({ value: n.snap.sleep.avgRespiratoryRate }))
-				.filter((v): v is { value: number } => v.value != null && v.value > 0),
-			(v) => Math.round(v * 10) / 10,
-			"respiratoryRate",
-		);
-
-		// SpO2 from sleep summaries
-		spo2 = determineMetric(
-			nights
-				.map((n) => ({ value: n.snap.sleep.avgSpo2Percent }))
-				.filter((v): v is { value: number } => v.value != null && v.value > 0),
-			(v) => Math.round(v * 10) / 10,
-			"spo2",
-		);
-	}
 
 	// RHR and HRV read every row, not just sleep nights, because the daily
 	// series and the body summary's averages can arrive without a sleep summary.
-	rhr = resolveMetric(
+	const rhr = resolveMetric(
 		rows,
 		"dailyRestingHeartRateBpm",
 		"restingHeartRateBpm",
 		(snap) => snap.sleep?.avgHeartRateBpm ?? null,
-		Math.round,
 		"rhr",
 	);
-
-	hrv = resolveMetric(
+	const hrv = resolveMetric(
 		rows,
 		"dailyHrvSdnnMs",
 		"avgHrvSdnnMs",
 		(snap) => snap.sleep?.avgHrvSdnnMs ?? null,
-		Math.round,
 		"hrv",
 	);
 
 	// Body composition from persisted weight snapshots — most recent
 	// non-null weight wins (same rule as HAE's pickLatestBodyComposition).
-	let bodyComposition: HealthContext["bodyComposition"] = null;
+	let bodyComposition: HealthData["bodyComposition"] = null;
 	for (const row of rows) {
 		const weightKg = row.snap.weightKg ?? null;
 		if (weightKg != null && weightKg > 0) {
@@ -868,18 +715,37 @@ export function computeHealthContext(
 	return {
 		rhr,
 		hrv,
-		respiratoryRate,
-		spo2,
-		temperature,
-		morningHeartRate,
-		sleep,
+		respiratoryRate: summarizeMetric(
+			nights.map((n) => n.sleep.avgRespiratoryRate),
+			"respiratoryRate",
+		),
+		spo2: summarizeMetric(
+			nights.map((n) => n.sleep.avgSpo2Percent),
+			"spo2",
+		),
+		temperature: latestTempRow?.snap.bodyTemperatureC
+			? summarizeTemperature(latestTempRow.snap.bodyTemperatureC)
+			: null,
+		morningHeartRate: null,
+		sleep: summarizeSleep(
+			nights.map(({ date, sleep }) => ({
+				date,
+				durationMinutes: sleep.durationMinutes,
+				quality:
+					sleep.efficiencyPercent != null
+						? `${sleep.efficiencyPercent.toFixed(0)}% efficiency`
+						: null,
+				efficiencyPercent: sleep.efficiencyPercent,
+				stages: sleep.stages,
+			})),
+		),
 		bodyComposition,
 	};
 }
 
-async function resolveHealthContext(
+export async function getRawHealthContext(
 	fitUserId: string,
-): Promise<HealthContext | null> {
+): Promise<HealthData | null> {
 	if (!isConfigured()) return null;
 
 	const owUserId = getOwUserId(fitUserId);
@@ -935,7 +801,7 @@ async function resolveHealthContext(
 	}
 }
 
-function buildContextFromHistory(fitUserId: string): HealthContext | null {
+function buildContextFromHistory(fitUserId: string): HealthData | null {
 	const { startDate, endDate } = getDateRange();
 	const snapshots = getDailySnapshots<OwDailySnapshot>(
 		fitUserId,
@@ -945,12 +811,6 @@ function buildContextFromHistory(fitUserId: string): HealthContext | null {
 	);
 	if (snapshots.length === 0) return null;
 	return computeHealthContext(snapshots);
-}
-
-export async function getRawHealthContext(
-	fitUserId: string,
-): Promise<HealthContext | null> {
-	return resolveHealthContext(fitUserId);
 }
 
 async function resolveBodySummary(
@@ -1059,20 +919,4 @@ export function clearOwCaches(fitUserId: string): void {
 	if (!owUserId) return;
 	cache.delete(owUserId);
 	bodyCache.delete(owUserId);
-}
-
-export { getOwUserId };
-
-function getLastHistoryUpdate(
-	fitUserId: string,
-	source: HealthHistorySource,
-): string | null {
-	const rows = getDailySnapshots<unknown>(
-		fitUserId,
-		source,
-		"0000-01-01",
-		"9999-12-31",
-	);
-	if (rows.length === 0) return null;
-	return rows[rows.length - 1].updatedAt;
 }

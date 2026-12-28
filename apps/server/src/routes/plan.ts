@@ -25,12 +25,7 @@ const plan = new Hono();
 
 /** GET /api/plan — the forward plan projected from the primary target. */
 plan.get("/", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const dateParam = c.req.query("date");
 	if (dateParam !== undefined && !/^\d{4}-\d{2}-\d{2}$/.test(dateParam)) {
@@ -78,12 +73,7 @@ plan.get("/", async (c) => {
  * any sticky error state on success.
  */
 plan.post("/refresh", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const targets = getConnectedPlanTargets(userId);
 	if (!primaryPlanTarget(targets)) {

@@ -15,6 +15,7 @@ import {
 	X,
 } from "lucide-react";
 import type { TrainerThread } from "@fit-analyzer/shared";
+import { ConfirmDialog } from "../ConfirmDialog";
 
 interface ThreadSidebarProps {
 	threads: TrainerThread[];
@@ -478,33 +479,13 @@ export function ThreadSidebar({
 					</div>,
 					document.body,
 				)}
-			{confirmDeleteId &&
-				createPortal(
-					<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60">
-						<div className="w-72 rounded-lg bg-[#1c1e23] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
-							<p className="text-sm text-[#b6d2ff] mb-4">
-								Are you sure you want to delete this thread?
-							</p>
-							<div className="flex justify-end gap-2">
-								<button
-									type="button"
-									onClick={() => setConfirmDeleteId(null)}
-									className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
-								>
-									Cancel
-								</button>
-								<button
-									type="button"
-									onClick={() => confirmDelete(confirmDeleteId)}
-									className="px-3 py-1.5 text-xs text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-lg transition-colors cursor-pointer"
-								>
-									Delete
-								</button>
-							</div>
-						</div>
-					</div>,
-					document.body,
-				)}
+			{confirmDeleteId && (
+				<ConfirmDialog
+					message="Are you sure you want to delete this thread?"
+					onConfirm={() => confirmDelete(confirmDeleteId)}
+					onCancel={() => setConfirmDeleteId(null)}
+				/>
+			)}
 		</div>
 	);
 }

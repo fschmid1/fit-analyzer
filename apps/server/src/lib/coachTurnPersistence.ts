@@ -26,8 +26,8 @@ function toIsoTimestamp(value: unknown): string {
 
 /**
  * The athlete's turn a coach run answers: the last user message of the
- * history the client sent, with its attachment refs. Null when the history
- * ends without one (a regenerate, for instance) — nothing new to store then.
+ * history the client sent, with its attachment refs. A regenerate sends the
+ * question it was asked before, under its stored id.
  */
 export function userTurnFromUiMessages(
 	messages: Array<UIMessage | ModelMessage>,
@@ -81,21 +81,17 @@ export function createCoachTurnPersistence(repo: MessageRepo) {
 	): void {
 		if (!result.text.trim() && result.toolCalls.length === 0) return;
 
-		const now = Date.now();
-		// The reply must sort after the turn it answers even on a fast model.
-		const createdAt = new Date(
-			userTurn ? Math.max(now, Date.parse(userTurn.createdAt) + 1) : now,
-		).toISOString();
-
-		repo.appendIfAbsent(threadId, [
+		repo.insertReply(
+			threadId,
 			{
 				id: result.messageId ?? crypto.randomUUID(),
 				role: "assistant",
 				content: outcome.type === "finished" ? result.text.trim() : result.text,
-				createdAt,
+				createdAt: new Date().toISOString(),
 				...(result.toolCalls.length > 0 ? { toolCalls: result.toolCalls } : {}),
 			},
-		]);
+			userTurn?.id,
+		);
 	}
 
 	return { persistCoachReply };

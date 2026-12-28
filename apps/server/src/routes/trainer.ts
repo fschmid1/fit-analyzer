@@ -1,5 +1,5 @@
 import type {
-	SaveTrainerHistoryBody,
+	AppendTrainerMessagesBody,
 	TrainerMessage,
 } from "@fit-analyzer/shared";
 import {
@@ -22,12 +22,9 @@ import {
 	persistCoachReply,
 	userTurnFromUiMessages,
 } from "../lib/coachTurnPersistence.js";
-import {
-	compactMessages,
-	messageTokenLength,
-} from "../lib/compactionEngine.js";
+import { compactMessages } from "../lib/compactionEngine.js";
 import { getUserId } from "../lib/getUserId.js";
-import { messageRepo } from "../lib/messageRepo.js";
+import { MessageIdConflictError, messageRepo } from "../lib/messageRepo.js";
 import { getOllamaModels } from "../lib/ollamaModelCache.js";
 import { serializeCoachingMarkdown } from "../lib/parseCoachingMarkdown.js";
 import {
@@ -39,6 +36,7 @@ import {
 } from "../lib/providerConfig.js";
 import { threadRepo } from "../lib/threadRepo.js";
 import { expireCoachThreads } from "../lib/threadExpiry.js";
+import { createThreadRuns } from "../lib/threadRuns.js";
 import { getToolDefinitions } from "../lib/tools/registry.js";
 import { withSettledResult } from "../lib/trainerLoopAccumulator.js";
 import {
@@ -69,6 +67,19 @@ function compactionKey(userId: string, threadId: string) {
 	return `${userId}:${threadId}`;
 }
 
+const threadRuns = createThreadRuns(cancelTrainerStream);
+
+/** Watch a run from its first chunk; closing the response only detaches. */
+function streamResponse(streamId: string): Response {
+	return new Response(createTrainerStreamConsumer(streamId), {
+		headers: {
+			"Content-Type": "text/event-stream",
+			"Cache-Control": "no-cache",
+			Connection: "keep-alive",
+		},
+	});
+}
+
 const trainer = new Hono();
 
 // ─── Activity analysis ───────────────────────────────────────────────────────
@@ -77,15 +88,7 @@ const trainer = new Hono();
 // which run a client gets to watch.
 
 trainer.post("/analyze/:activityId", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized — missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const { activityId } = c.req.param();
 	if (!activityAnalysisRepo.getState(activityId, userId)) {
@@ -98,83 +101,81 @@ trainer.post("/analyze/:activityId", (c) => {
 		regenerate: c.req.query("regenerate") === "true",
 	});
 
-	return new Response(createTrainerStreamConsumer(streamId), {
-		headers: {
-			"Content-Type": "text/event-stream",
-			"Cache-Control": "no-cache",
-			Connection: "keep-alive",
-		},
-	});
+	return streamResponse(streamId);
 });
-
-// ─── Server-owned coach turns ────────────────────────────────────────────────
 
 // ─── Chat streaming ───────────────────────────────────────────────────────────
 
 trainer.post("/chat", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized — missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 	const body: TrainerChatRequestBody = await c.req.json();
+	const messages = body.messages ?? [];
 	const streamId = getStringBodyValue(body.streamId) ?? crypto.randomUUID();
-
-	const threadId = getStringBodyValue(body.threadId);
-	const thread = threadId ? threadRepo.getById(userId, threadId) : null;
-	const model = await resolveThreadModel(thread, userId);
-	const providerConfig = await getProviderConfig(model);
-
-	if (!providerConfig.apiKey) {
-		return c.json(
-			{ error: `${providerConfig.apiKeyEnvName} is not configured` },
-			500,
-		);
-	}
-	const apiKey = providerConfig.apiKey;
-
-	// Attachment travel rule (ADR-0001 + apps/server/CONTEXT.md): resolve
-	// attachment URL refs to inline base64 so providers receive bytes they
-	// can't fetch (the attachment endpoint is auth-gated). For known
-	// text-only models, strip image parts entirely — the user still sees
-	// them (persisted refs + UI chip), the provider never does.
-	let modelMessages = convertMessagesToModelMessages(
-		sanitizeMessagesForModel(body.messages ?? []),
-	);
-	modelMessages = hydrateAttachmentSources(modelMessages, db, userId);
-	if (isKnownTextOnlyModel(model) === true) {
-		modelMessages = stripImageParts(modelMessages);
-	}
 
 	if (hasActiveTrainerStream(streamId)) {
 		if (!verifyStreamOwner(streamId, userId)) {
 			return c.json({ error: "Stream not found or already completed" }, 404);
 		}
-	} else {
+		return streamResponse(streamId);
+	}
+
+	const threadId = getStringBodyValue(body.threadId);
+	const thread = threadId ? threadRepo.getById(userId, threadId) : null;
+	if (threadId && !thread) return c.json({ error: "Thread not found" }, 404);
+
+	// The run belongs to the server, not to this request: it outlives the
+	// connection and both of its turns are stored here. Storing the athlete's
+	// turn first means a run that fails, or a reply that arrives after the
+	// athlete leaves, still has the question it answers.
+	const userTurn = thread ? userTurnFromUiMessages(messages) : null;
+	if (thread && userTurn) {
+		try {
+			messageRepo.appendIfAbsent(thread.id, [userTurn]);
+		} catch (error) {
+			if (!(error instanceof MessageIdConflictError)) throw error;
+			return c.json({ error: error.message }, 409);
+		}
+	}
+	const run = thread
+		? threadRuns.begin(streamId, userId, thread.id, userTurn?.id)
+		: null;
+
+	let started = false;
+	try {
+		const model = await resolveThreadModel(thread, userId);
+		const providerConfig = await getProviderConfig(model);
+		if (!providerConfig.apiKey) {
+			return c.json(
+				{ error: `${providerConfig.apiKeyEnvName} is not configured` },
+				500,
+			);
+		}
+		const apiKey = providerConfig.apiKey;
+
+		// Attachment travel rule (ADR-0001 + apps/server/CONTEXT.md): resolve
+		// attachment URL refs to inline base64 so providers receive bytes they
+		// can't fetch (the attachment endpoint is auth-gated). For known
+		// text-only models, strip image parts entirely — the user still sees
+		// them (persisted refs + UI chip), the provider never does.
+		let modelMessages = convertMessagesToModelMessages(
+			sanitizeMessagesForModel(messages),
+		);
+		modelMessages = hydrateAttachmentSources(modelMessages, db, userId);
+		if (isKnownTextOnlyModel(model) === true) {
+			modelMessages = stripImageParts(modelMessages);
+		}
+
 		const systemPrompt = await buildCoachSystemPrompt(userId);
 		const tools = getToolDefinitions();
 		const metadata = providerConfig.includeReasoning
 			? getKimiRequestMetadata(
 					userId,
-					getStringBodyValue(body.threadId),
+					threadId,
 					getStringBodyValue(body.conversationId),
 				)
 			: undefined;
 
-		// The run belongs to the server, not to this request: it outlives the
-		// connection and both of its turns are stored here. Storing the
-		// athlete's turn first means a reply that arrives after the athlete
-		// leaves still lands under the question it answers.
-		const userTurn = thread
-			? userTurnFromUiMessages(body.messages ?? [])
-			: null;
-		if (thread && userTurn) {
-			messageRepo.appendIfAbsent(thread.id, [userTurn]);
-		}
+		if (run?.stopped) return c.json({ error: "Run was cancelled" }, 409);
 
 		startTrainerStreamProducer(streamId, userId, thread?.id, (abortSignal) =>
 			withSettledResult(
@@ -193,47 +194,31 @@ trainer.post("/chat", async (c) => {
 					abortSignal,
 				}),
 				(result, outcome) => {
-					if (thread) persistCoachReply(thread.id, userTurn, result, outcome);
+					if (!thread || !run) return;
+					if (threadRuns.settle(run, result.messageId)) {
+						persistCoachReply(thread.id, userTurn, result, outcome);
+					}
 				},
 			),
 		);
+		started = true;
+	} finally {
+		if (run && !started) threadRuns.settle(run, null);
 	}
 
-	return new Response(createTrainerStreamConsumer(streamId), {
-		headers: {
-			"Content-Type": "text/event-stream",
-			"Cache-Control": "no-cache",
-			Connection: "keep-alive",
-		},
-	});
+	return streamResponse(streamId);
 });
 
 trainer.get("/chat/:streamId", async (c) => {
 	const { streamId } = c.req.param();
 
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized — missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	if (!verifyStreamOwner(streamId, userId)) {
 		return c.json({ error: "Stream not found or already completed" }, 404);
 	}
 
-	if (hasActiveTrainerStream(streamId)) {
-		return new Response(createTrainerStreamConsumer(streamId), {
-			headers: {
-				"Content-Type": "text/event-stream",
-				"Cache-Control": "no-cache",
-				Connection: "keep-alive",
-			},
-		});
-	}
+	if (hasActiveTrainerStream(streamId)) return streamResponse(streamId);
 
 	return c.json({ error: "Stream not found or already completed" }, 404);
 });
@@ -243,15 +228,11 @@ trainer.get("/chat/:streamId", async (c) => {
 trainer.delete("/chat/:streamId", (c) => {
 	const { streamId } = c.req.param();
 
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized — missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
+
+	// A thread's run can be stopped while it is still being prepared, before it
+	// has a stream.
+	if (threadRuns.stop(userId, streamId)) return c.json({ cancelled: true });
 
 	if (!verifyStreamOwner(streamId, userId)) {
 		return c.json({ error: "Stream not found or already completed" }, 404);
@@ -317,16 +298,10 @@ trainer.patch("/threads/:threadId", async (c) => {
 	const model: string | undefined = (
 		body.coachModel as string | undefined
 	)?.trim();
-	const contextTokens: number | undefined =
-		typeof body.contextTokens === "number" &&
-		Number.isFinite(body.contextTokens)
-			? Math.max(0, Math.floor(body.contextTokens))
-			: undefined;
-	if (!name && !model && contextTokens === undefined)
-		return c.json(
-			{ error: "Name, coachModel or contextTokens is required" },
-			400,
-		);
+	if (!name && !model)
+		return c.json({ error: "Name or coachModel is required" }, 400);
+	if (!threadRepo.getById(userId, threadId))
+		return c.json({ error: "Thread not found" }, 404);
 	if (name) threadRepo.rename(userId, threadId, name);
 	if (model) {
 		const known =
@@ -335,60 +310,26 @@ trainer.patch("/threads/:threadId", async (c) => {
 		const coachModel = known ? model : null;
 		threadRepo.updateModel(userId, threadId, coachModel);
 	}
-	if (contextTokens !== undefined) {
-		threadRepo.updateContextTokens(userId, threadId, contextTokens);
-	}
 	return c.json({ ok: true });
 });
 
 trainer.delete("/threads/:threadId", (c) => {
 	const userId = getUserId(c);
 	const { threadId } = c.req.param();
-	threadRepo.delete(userId, threadId);
+	if (threadRepo.getById(userId, threadId)) {
+		threadRuns.discardThread(threadId);
+		threadRepo.delete(userId, threadId);
+	}
 	return c.json({ ok: true });
 });
 
 // ─── Thread history ───────────────────────────────────────────────────────────
 
-// In-memory cache for thread token counts. We recalculate on demand, but a
-// short TTL prevents repeated full-message scans for frequently refreshed UIs.
-const threadTokenCache = new Map<
-	string,
-	{ tokens: number; expiresAt: number }
->();
-const TOKEN_CACHE_TTL_MS = 60_000;
-
-function countThreadContextTokens(
-	threadId: string,
-	messages: TrainerMessage[],
-): number {
-	const cached = threadTokenCache.get(threadId);
-	if (cached && cached.expiresAt > Date.now()) {
-		return cached.tokens;
-	}
-	const tokens = messages.reduce((sum, m) => sum + messageTokenLength(m), 0);
-	threadTokenCache.set(threadId, {
-		tokens,
-		expiresAt: Date.now() + TOKEN_CACHE_TTL_MS,
-	});
-	return tokens;
-}
-
 trainer.get("/history/:threadId", (c) => {
 	const userId = getUserId(c);
 	const { threadId } = c.req.param();
 	const thread = threadRepo.getById(userId, threadId);
-	if (!thread) {
-		return c.json({
-			threadId,
-			messages: [],
-			updatedAt: new Date().toISOString(),
-			nextCursor: null,
-			hasMore: false,
-			total: 0,
-			activeStreamId: null,
-		});
-	}
+	if (!thread) return c.json({ error: "Thread not found" }, 404);
 
 	const DEFAULT_PAGE_SIZE = 20;
 	const MAX_PAGE_SIZE = 100;
@@ -400,11 +341,6 @@ trainer.get("/history/:threadId", (c) => {
 	const cursor = c.req.query("cursor") ?? null;
 
 	const page = messageRepo.getPage(thread.id, cursor, limit);
-	const contextTokens =
-		thread.contextTokens != null
-			? thread.contextTokens
-			: countThreadContextTokens(thread.id, page.messages);
-
 	return c.json({
 		threadId,
 		messages: page.messages,
@@ -412,23 +348,82 @@ trainer.get("/history/:threadId", (c) => {
 		nextCursor: page.nextCursor,
 		hasMore: page.hasMore,
 		total: page.total,
-		contextTokens,
 		activeStreamId: findActiveTrainerStreamId(thread.id),
 	});
 });
 
-trainer.put("/history/:threadId", async (c) => {
+function isAppendableMessage(value: unknown): value is TrainerMessage {
+	if (typeof value !== "object" || value === null) return false;
+	const m = value as Partial<Record<keyof TrainerMessage, unknown>>;
+	return (
+		typeof m.id === "string" &&
+		m.id !== "" &&
+		(m.role === "user" || m.role === "assistant") &&
+		typeof m.content === "string" &&
+		(m.toolCalls === undefined || Array.isArray(m.toolCalls))
+	);
+}
+
+// Append finished messages without running the coach (e.g. handing an
+// activity analysis over to a thread). Sending the same ids twice is harmless.
+trainer.post("/history/:threadId/messages", async (c) => {
 	const userId = getUserId(c);
 	const { threadId } = c.req.param();
 	const thread = threadRepo.getById(userId, threadId);
 	if (!thread) return c.json({ error: "Thread not found" }, 404);
 
-	const body: SaveTrainerHistoryBody = await c.req.json();
-	const messages: TrainerMessage[] = body.messages ?? [];
+	const body: Partial<AppendTrainerMessagesBody> = await c.req
+		.json()
+		.catch(() => ({}));
+	if (
+		!Array.isArray(body?.messages) ||
+		!body.messages.every(isAppendableMessage)
+	) {
+		return c.json({ error: "Invalid messages" }, 400);
+	}
 
-	messageRepo.replaceAll(threadId, messages);
-
+	const createdAt = new Date().toISOString();
+	try {
+		messageRepo.appendIfAbsent(
+			thread.id,
+			body.messages.map(({ id, role, content, toolCalls }) => ({
+				id,
+				role,
+				content,
+				createdAt,
+				toolCalls,
+			})),
+		);
+	} catch (error) {
+		if (!(error instanceof MessageIdConflictError)) throw error;
+		return c.json({ error: error.message }, 409);
+	}
 	return c.json({ ok: true });
+});
+
+// Cut the thread back to `messageId`, which is kept. Any run still going for
+// the thread was answering a history that no longer exists, so it is cancelled
+// and its reply dropped.
+trainer.delete("/history/:threadId/after/:messageId", (c) => {
+	const userId = getUserId(c);
+	const { threadId, messageId } = c.req.param();
+	if (!threadRepo.getById(userId, threadId))
+		return c.json({ error: "Thread not found" }, 404);
+
+	threadRuns.discardThread(threadId);
+	const deleted = messageRepo.truncateAfter(userId, threadId, messageId);
+	return c.json({ deleted });
+});
+
+trainer.delete("/history/:threadId/messages/:messageId", (c) => {
+	const userId = getUserId(c);
+	const { threadId, messageId } = c.req.param();
+	if (!threadRepo.getById(userId, threadId))
+		return c.json({ error: "Thread not found" }, 404);
+
+	threadRuns.messageDeleted(threadId, messageId);
+	const deleted = messageRepo.deleteMessage(userId, threadId, messageId);
+	return c.json({ deleted: deleted ? 1 : 0 });
 });
 
 // ─── Compact / fork ───────────────────────────────────────────────────────────
@@ -472,7 +467,7 @@ trainer.post("/compact/:threadId", async (c) => {
 
 		if (!result.compacted) {
 			return {
-				thread: { ...sourceThread, messageCount: allMessages.length },
+				thread: sourceThread,
 				messages: allMessages,
 				compacted: false as const,
 			};
@@ -499,7 +494,7 @@ trainer.post("/compact/:threadId", async (c) => {
 		if (!forkThread) throw new Error("Compaction fork thread vanished");
 
 		return {
-			thread: { ...forkThread, messageCount: result.messages.length },
+			thread: forkThread,
 			messages: result.messages,
 			compacted: true as const,
 			removed: result.removed,
@@ -555,9 +550,7 @@ trainer.post("/fork/:threadId", async (c) => {
 	const forkThread = threadRepo.getById(userId, forkId);
 	if (!forkThread) throw new Error("Fork thread vanished");
 
-	return c.json({
-		thread: { ...forkThread, messageCount: newMessages.length },
-	});
+	return c.json({ thread: forkThread });
 });
 
 // ─── Export ───────────────────────────────────────────────────────────────────

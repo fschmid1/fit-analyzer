@@ -1,4 +1,3 @@
-import { computeAllTimeEstimates } from "../athleteStats.js";
 import {
 	POWER_ZONE_BANDS,
 	resolveZones,
@@ -6,8 +5,10 @@ import {
 } from "@fit-analyzer/shared";
 import type { ToolDefinition } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
-import { parseUtcMidnight } from "./activityUtils.js";
 import { athleteZonesRepo } from "../athleteZones.js";
+import { daysUntil, phaseFor } from "../trainingPhase.js";
+import { todayInTrainingTimezone } from "../trainingToday.js";
+import { resolveFtp } from "../zonesService.js";
 
 type Focus =
 	| "endurance"
@@ -125,19 +126,6 @@ function targetForFocus(
 	};
 	const pct = percentForFocus[focus];
 	return { watts: Math.round((ftp * pct) / 100), percent: pct };
-}
-
-function resolvePhase(eventDate: string | null): string {
-	if (!eventDate) return "Build";
-	const target = parseUtcMidnight(eventDate);
-	if (target === null) return "Build";
-	const now = new Date();
-	const diffDays = Math.round((target.getTime() - now.getTime()) / 86400000);
-	if (diffDays > 84) return "Base";
-	if (diffDays > 56) return "Build";
-	if (diffDays > 28) return "Peak";
-	if (diffDays > 7) return "Taper";
-	return "Race week";
 }
 
 function buildWorkout(
@@ -293,7 +281,8 @@ export const workoutGeneratorDefinition: ToolDefinition = {
 			},
 			ftp: {
 				type: "number",
-				description: "FTP in watts (uses estimate if omitted)",
+				description:
+					"FTP in watts (uses the athlete's profile FTP, or an estimate, if omitted)",
 			},
 			eventDate: {
 				type: "string",
@@ -322,16 +311,10 @@ export const workoutGeneratorHandler: ToolHandler = async (args, context) => {
 			? Math.min(300, Math.floor(durationMinRaw))
 			: 60;
 
-	let ftp: number | null =
-		typeof args.ftp === "number" && args.ftp > 0 ? args.ftp : null;
-
-	if (ftp == null) {
-		try {
-			ftp = computeAllTimeEstimates(userId, null).estimatedFtp;
-		} catch {
-			ftp = null;
-		}
-	}
+	const ftp =
+		typeof args.ftp === "number" && args.ftp > 0
+			? args.ftp
+			: resolveFtp(userId)?.watts;
 
 	if (ftp == null) {
 		return toolError(
@@ -340,9 +323,10 @@ export const workoutGeneratorHandler: ToolHandler = async (args, context) => {
 		);
 	}
 
-	const eventDateRaw =
-		typeof args.eventDate === "string" ? args.eventDate.trim() : null;
-	const phase = resolvePhase(eventDateRaw);
+	const eventDate =
+		typeof args.eventDate === "string" ? args.eventDate.trim() : "";
+	const daysRemaining = daysUntil(eventDate, todayInTrainingTimezone(userId));
+	const phase = daysRemaining != null ? phaseFor(daysRemaining).name : "Build";
 
 	const resolved = resolvePowerZonesForUser(userId, ftp);
 

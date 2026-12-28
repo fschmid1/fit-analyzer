@@ -1,4 +1,4 @@
-import type { HeatmapResponse } from "@fit-analyzer/shared";
+import { addDays, type HeatmapResponse } from "@fit-analyzer/shared";
 import {
 	Activity,
 	AlertCircle,
@@ -21,40 +21,40 @@ import {
 	Zap,
 } from "lucide-react";
 import {
+	lazy,
 	type ReactNode,
+	Suspense,
 	useCallback,
 	useEffect,
 	useRef,
 	useState,
 } from "react";
 import { AnimatedButton } from "../components/AnimatedButton";
-import { HealthHistoryCharts } from "../components/HealthHistoryCharts";
+import { ErrorBoundary } from "../components/ErrorBoundary";
 import { HealthMonitorCard } from "../components/HealthMonitorCard";
-import { HeatmapMap } from "../components/HeatmapMap";
+import { PageLoader } from "../components/PageLoader";
 import { MetricCard } from "../components/MetricCard";
 import { ZonesCard } from "../components/ZonesCard";
 import { fetchHeatmap, fetchStats, type StatsResponse } from "../lib/api";
+import { localIsoDate, utcToLocaleString } from "../lib/formatters";
+
+const HealthHistoryCharts = lazy(() =>
+	import("../components/HealthHistoryCharts").then((m) => ({
+		default: m.HealthHistoryCharts,
+	})),
+);
+const HeatmapMap = lazy(() =>
+	import("../components/HeatmapMap").then((m) => ({ default: m.HeatmapMap })),
+);
 
 type Preset = "7d" | "30d" | "90d" | "year" | "custom";
 
 function dateFromDaysBack(daysBack: number): string {
-	const d = new Date();
-	d.setDate(d.getDate() - daysBack);
-	return d.toISOString().split("T")[0];
-}
-
-function todayStr(): string {
-	return new Date().toISOString().split("T")[0];
+	return addDays(localIsoDate(), -daysBack);
 }
 
 function startOfYear(): string {
 	return `${new Date().getFullYear()}-01-01`;
-}
-
-/** Parse an ISO or SQLite datetime string as UTC, then format to local locale. */
-function utcToLocaleString(dateStr: string): string {
-	const d = dateStr.endsWith("Z") ? new Date(dateStr) : new Date(`${dateStr}Z`);
-	return d.toLocaleString();
 }
 
 function formatShortDate(dateStr: string): string {
@@ -79,13 +79,13 @@ function rangeLabel(startDate: string, endDate: string): string {
 function presetRange(preset: Preset): { startDate: string; endDate: string } {
 	switch (preset) {
 		case "7d":
-			return { startDate: dateFromDaysBack(7), endDate: todayStr() };
+			return { startDate: dateFromDaysBack(7), endDate: localIsoDate() };
 		case "30d":
-			return { startDate: dateFromDaysBack(30), endDate: todayStr() };
+			return { startDate: dateFromDaysBack(30), endDate: localIsoDate() };
 		case "90d":
-			return { startDate: dateFromDaysBack(90), endDate: todayStr() };
+			return { startDate: dateFromDaysBack(90), endDate: localIsoDate() };
 		case "year":
-			return { startDate: startOfYear(), endDate: todayStr() };
+			return { startDate: startOfYear(), endDate: localIsoDate() };
 		case "custom":
 			return { startDate: "", endDate: "" };
 	}
@@ -139,7 +139,7 @@ function MetricGroup({
 export function StatsPage() {
 	const [preset, setPreset] = useState<Preset>("30d");
 	const [startDate, setStartDate] = useState(() => dateFromDaysBack(30));
-	const [endDate, setEndDate] = useState(() => todayStr());
+	const [endDate, setEndDate] = useState(() => localIsoDate());
 	const [data, setData] = useState<StatsResponse | null>(null);
 	const [heatmapData, setHeatmapData] = useState<HeatmapResponse | null>(null);
 	const [heatmapLoading, setHeatmapLoading] = useState(true);
@@ -425,7 +425,11 @@ export function StatsPage() {
 									<h4 className="text-[10px] font-semibold uppercase tracking-wider text-[#6f747e]">
 										{hasHealth ? "Trends" : "Recent history"}
 									</h4>
-									<HealthHistoryCharts history={healthHistory} />
+									<ErrorBoundary>
+										<Suspense fallback={<PageLoader className="h-48" />}>
+											<HealthHistoryCharts history={healthHistory} />
+										</Suspense>
+									</ErrorBoundary>
 								</div>
 							)}
 						</div>
@@ -615,7 +619,13 @@ export function StatsPage() {
 								Loading heatmap…
 							</div>
 						) : showMap && hasHeatmap ? (
-							<HeatmapMap points={heatmapPoints} />
+							<ErrorBoundary>
+								<Suspense
+									fallback={<PageLoader className="h-[420px] sm:h-[520px]" />}
+								>
+									<HeatmapMap points={heatmapPoints} />
+								</Suspense>
+							</ErrorBoundary>
 						) : null}
 					</Section>
 				)}

@@ -501,9 +501,14 @@ export interface TrainerAttachment {
 	mediaType: string;
 }
 
-/** PUT body for saving chat history */
-export interface SaveTrainerHistoryBody {
-	messages: TrainerMessage[];
+/**
+ * Body of POST /api/trainer/history/:threadId/messages: finished messages to
+ * append to a thread. The server stamps the time.
+ */
+export interface AppendTrainerMessagesBody {
+	messages: Array<
+		Pick<TrainerMessage, "id" | "role" | "content" | "toolCalls">
+	>;
 }
 
 // --- Strava activity descriptions ---

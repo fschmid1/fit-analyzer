@@ -1,68 +1,80 @@
-import {
-	createContext,
-	useCallback,
-	useContext,
-	useEffect,
-	useRef,
-	useState,
-} from "react";
-import { AlertCircle, CheckCircle2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
+import { AnimatedButton } from "../../components/AnimatedButton";
 
 export interface SettingsNotification {
 	type: "success" | "error";
 	message: string;
+	/** Keep it until the next action instead of dismissing it after 5 seconds. */
+	sticky?: boolean;
 }
 
-export const NOTIFICATION_DISMISS_MS = 5000;
+const NOTIFICATION_DISMISS_MS = 5000;
 
-const EmbeddedContext = createContext<boolean>(false);
-
-/** Provider marking all settings cards below as embedded (no card chrome). */
-export function EmbeddedSettingsProvider({
-	value,
-	children,
-}: {
-	value: boolean;
-	children: React.ReactNode;
-}) {
-	return (
-		<EmbeddedContext.Provider value={value}>
-			{children}
-		</EmbeddedContext.Provider>
-	);
-}
-
-/** True when settings cards should render controls only, without card chrome. */
-export function useEmbeddedSettings(): boolean {
-	return useContext(EmbeddedContext);
-}
-
-/** Auto-dismissing success/error notification, dismisses after 5s. */
+/** A success/error notification that dismisses itself after 5s. */
 export function useAutoNotification() {
 	const [notification, setNotification] = useState<SettingsNotification | null>(
 		null,
 	);
-	const timeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
 	useEffect(() => {
-		if (!notification) return;
-		timeoutRef.current = setTimeout(
-			() => setNotification(null),
-			NOTIFICATION_DISMISS_MS,
-		);
-		return () => {
-			if (timeoutRef.current) clearTimeout(timeoutRef.current);
-		};
+		if (!notification || notification.sticky) return;
+		const id = setTimeout(() => setNotification(null), NOTIFICATION_DISMISS_MS);
+		return () => clearTimeout(id);
 	}, [notification]);
 
-	const show = useCallback((next: SettingsNotification | null) => {
-		setNotification(next);
-	}, []);
-
-	return [notification, show] as const;
+	return [notification, setNotification] as const;
 }
 
-/** Inline success/error banner shared by every variant. */
+/**
+ * Runs a card's server actions: tracks which one is in flight and reports its
+ * outcome. An action resolves to its success message (or a full notification),
+ * and to nothing when there is nothing to say.
+ */
+export function useSettingsAction() {
+	const [notification, setNotification] = useAutoNotification();
+	const [running, setRunning] = useState<string[]>([]);
+
+	const run = useCallback(
+		async (
+			name: string,
+			action: () => Promise<SettingsNotification | string | undefined>,
+		) => {
+			setRunning((names) => [...names, name]);
+			setNotification(null);
+			try {
+				const result = await action();
+				if (result) {
+					setNotification(
+						typeof result === "string"
+							? { type: "success", message: result }
+							: result,
+					);
+				}
+			} catch (err) {
+				setNotification({
+					type: "error",
+					message:
+						err instanceof Error && err.message
+							? err.message
+							: "Request failed",
+				});
+			} finally {
+				setRunning((names) => names.filter((n) => n !== name));
+			}
+		},
+		[setNotification],
+	);
+
+	return {
+		notification,
+		run,
+		isRunning: (name: string) => running.includes(name),
+		busy: running.length > 0,
+	};
+}
+
+/** Inline success/error banner shared by every card. */
 export function SettingsBanner({
 	notification,
 }: {
@@ -84,5 +96,69 @@ export function SettingsBanner({
 			)}
 			{notification.message}
 		</output>
+	);
+}
+
+/**
+ * The controls of one settings domain. The page layout supplies the title and
+ * container; this adds the outcome banner and the loading state.
+ */
+export function SettingsSection({
+	loading,
+	error,
+	notification = null,
+	children,
+}: {
+	loading?: boolean;
+	/** Why the section has nothing to show; replaces the controls. */
+	error?: string | null;
+	notification?: SettingsNotification | null;
+	children?: React.ReactNode;
+}) {
+	return (
+		<div className="flex flex-col gap-4">
+			<SettingsBanner notification={notification} />
+			{error ? (
+				<SettingsBanner notification={{ type: "error", message: error }} />
+			) : loading ? (
+				<output className="flex items-center gap-2 text-sm text-[#9ca1ab]">
+					<Loader2 className="w-4 h-4 text-[#6aa6ff] animate-spin" />
+					Loading…
+				</output>
+			) : (
+				children
+			)}
+		</div>
+	);
+}
+
+export function SaveButton({
+	onClick,
+	saving,
+	disabled,
+	className = "",
+	children = "Save",
+}: {
+	onClick: () => void;
+	saving: boolean;
+	disabled?: boolean;
+	className?: string;
+	children?: React.ReactNode;
+}) {
+	return (
+		<AnimatedButton
+			onClick={onClick}
+			disabled={disabled || saving}
+			className={`flex items-center justify-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-[color,background-color,border-color] duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${className}`}
+		>
+			{saving ? (
+				<>
+					<Loader2 className="w-4 h-4 animate-spin" />
+					Saving…
+				</>
+			) : (
+				children
+			)}
+		</AnimatedButton>
 	);
 }

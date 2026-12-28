@@ -1,5 +1,4 @@
 import { Hono } from "hono";
-import type { Context } from "hono";
 import type {
 	ConnectIntervalsIcuBody,
 	StartIntervalsIcuBackfillBody,
@@ -31,25 +30,15 @@ import { isValidTimezone } from "../lib/wallClock.js";
 
 const intervalsIcu = new Hono();
 
-function userIdOrNull(c: Context): string | null {
-	try {
-		return getUserId(c);
-	} catch {
-		return null;
-	}
-}
-
 /** GET /api/intervals-icu/status — connection + backfill progress. */
 intervalsIcu.get("/status", (c) => {
-	const userId = userIdOrNull(c);
-	if (!userId) return c.json({ error: "Unauthorized" }, 401);
+	const userId = getUserId(c);
 	return c.json(getIntervalsIcuStatus(userId));
 });
 
 /** POST /api/intervals-icu/connect — verify + store a personal API key. */
 intervalsIcu.post("/connect", async (c) => {
-	const userId = userIdOrNull(c);
-	if (!userId) return c.json({ error: "Unauthorized" }, 401);
+	const userId = getUserId(c);
 
 	const body = await c.req.json<ConnectIntervalsIcuBody>().catch(() => null);
 	const apiKey = body?.apiKey?.trim() ?? "";
@@ -108,8 +97,7 @@ intervalsIcu.post("/connect", async (c) => {
  * so the request returns immediately and progress is read from /status.
  */
 intervalsIcu.post("/backfill", async (c) => {
-	const userId = userIdOrNull(c);
-	if (!userId) return c.json({ error: "Unauthorized" }, 401);
+	const userId = getUserId(c);
 
 	const body = await c.req
 		.json<StartIntervalsIcuBackfillBody>()
@@ -139,8 +127,7 @@ intervalsIcu.post("/backfill", async (c) => {
 
 /** DELETE /api/intervals-icu/disconnect — forget the key; plan events survive. */
 intervalsIcu.delete("/disconnect", (c) => {
-	const userId = userIdOrNull(c);
-	if (!userId) return c.json({ error: "Unauthorized" }, 401);
+	const userId = getUserId(c);
 	cancelIntervalsIcuBackfill(userId);
 	deleteIntervalsIcuConnection(userId);
 	clearPlanSyncMarks(userId, "intervalsIcu");
@@ -149,8 +136,7 @@ intervalsIcu.delete("/disconnect", (c) => {
 
 /** POST /api/intervals-icu/sync — "Sync now" for completed activities. */
 intervalsIcu.post("/sync", async (c) => {
-	const userId = userIdOrNull(c);
-	if (!userId) return c.json({ error: "Unauthorized" }, 401);
+	const userId = getUserId(c);
 	try {
 		// The quick action covers the recent overlap only. Longer history goes
 		// through /backfill so the request never blocks on stream fetches.

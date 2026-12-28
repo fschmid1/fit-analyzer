@@ -40,15 +40,7 @@ function computeHeatmap(
 }
 
 heatmap.get("/", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const startDate = c.req.query("startDate");
 	const endDate = c.req.query("endDate");

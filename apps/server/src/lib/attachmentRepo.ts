@@ -51,6 +51,13 @@ export function serializeAttachmentRefs(
 	return JSON.stringify(refs);
 }
 
+/**
+ * How long an upload may stay unreferenced. An attachment is stored before the
+ * message that carries it, so a fresh one without references may be about to
+ * be sent.
+ */
+const UNREFERENCED_GRACE_HOURS = 24;
+
 // ─── Factory ──────────────────────────────────────────────────────────────────
 
 export type AttachmentRepo = ReturnType<typeof createAttachmentRepo>;
@@ -61,7 +68,7 @@ export type AttachmentRepo = ReturnType<typeof createAttachmentRepo>;
  * tests pass an in-memory database so they never touch disk.
  *
  * Owns attachment storage (bytes + metadata), ref parsing, and the
- * unreferenced-blob GC that runs inside history-replace transactions
+ * unreferenced-blob GC that runs when messages are deleted
  * (see apps/server/CONTEXT.md — "Attachment GC").
  */
 export function createAttachmentRepo(database: Database) {
@@ -76,12 +83,13 @@ export function createAttachmentRepo(database: Database) {
 	     FROM trainer_attachments WHERE id = ? AND user_id = ?`,
 	);
 
-	const deleteByIdStmt = database.prepare(
-		"DELETE FROM trainer_attachments WHERE id = ?",
+	const listExpiredStmt = database.prepare(
+		`SELECT id FROM trainer_attachments
+	     WHERE datetime(created_at) <= datetime('now', '-${UNREFERENCED_GRACE_HOURS} hours')`,
 	);
 
-	const countByIdStmt = database.prepare(
-		"SELECT COUNT(*) as c FROM trainer_attachments WHERE id = ?",
+	const deleteByIdStmt = database.prepare(
+		"DELETE FROM trainer_attachments WHERE id = ?",
 	);
 
 	return {
@@ -126,15 +134,14 @@ export function createAttachmentRepo(database: Database) {
 		},
 
 		/**
-		 * Attachment GC (see apps/server/CONTEXT.md): delete attachment rows that
-		 * no message references anymore. Scans all trainer_messages ref lists,
-		 * so it must run in the same transaction as the history replace.
+		 * Attachment GC (see apps/server/CONTEXT.md): delete attachments that
+		 * no message references anymore and whose grace period is over. Scans
+		 * all trainer_messages ref lists, so it must run in the same
+		 * transaction as the delete that dropped the references.
 		 */
 		deleteUnreferenced(): void {
-			const allIds = database
-				.prepare("SELECT id FROM trainer_attachments")
-				.all() as Array<{ id: string }>;
-			if (allIds.length === 0) return;
+			const candidates = listExpiredStmt.all() as Array<{ id: string }>;
+			if (candidates.length === 0) return;
 
 			const rows = database
 				.prepare(
@@ -151,15 +158,9 @@ export function createAttachmentRepo(database: Database) {
 				}
 			}
 
-			for (const { id } of allIds) {
+			for (const { id } of candidates) {
 				if (!referenced.has(id)) deleteByIdStmt.run(id);
 			}
-		},
-
-		/** True when an attachment with this id exists (any owner). */
-		exists(id: string): boolean {
-			const { c } = countByIdStmt.get(id) as { c: number };
-			return c > 0;
 		},
 	};
 }

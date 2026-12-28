@@ -73,3 +73,23 @@ export function findEndIndex(data: ChartDataPoint[], seconds: number): number {
 
 	return left;
 }
+
+export type ChartMetric = Exclude<keyof ChartDataPoint, "elapsedSeconds">;
+
+/** Smallest and largest non-null value across `metrics`, or null without any. */
+export function valueExtent(
+	data: ChartDataPoint[],
+	metrics: ChartMetric[],
+): [number, number] | null {
+	let min = Number.POSITIVE_INFINITY;
+	let max = Number.NEGATIVE_INFINITY;
+	for (const point of data) {
+		for (const metric of metrics) {
+			const value = point[metric];
+			if (value === null) continue;
+			if (value < min) min = value;
+			if (value > max) max = value;
+		}
+	}
+	return min <= max ? [min, max] : null;
+}

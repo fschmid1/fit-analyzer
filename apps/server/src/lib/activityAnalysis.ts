@@ -17,7 +17,7 @@ import {
 import { buildCoachInstructionsGuidance } from "./coachInstructionsGuidance.js";
 import { buildReplyShapeGuidance } from "./replyShapeGuidance.js";
 import { getProviderConfig } from "./providerConfig.js";
-import { recomputeSummaryPeakPowers } from "./tools/activityUtils.js";
+import { applyRideMetrics, computeRideMetrics } from "./rideMetrics.js";
 import { getToolDefinitions } from "./tools/registry.js";
 import { createTrainerToolLoop } from "./trainerToolLoop.js";
 import type { TrainerToolLoopOptions } from "./trainerToolLoop.js";
@@ -108,9 +108,9 @@ async function prepareRun(
 
 	const records = JSON.parse(row.records) as StoredRecord[];
 	const activity = {
-		summary: recomputeSummaryPeakPowers(
+		summary: applyRideMetrics(
 			JSON.parse(row.summary) as ActivitySummary,
-			records,
+			computeRideMetrics(records),
 		),
 		records,
 		laps: JSON.parse(row.laps) as LapMarker[],
@@ -175,6 +175,28 @@ function emitRunError(streamId: string, userId: string, message: string): void {
 }
 
 /**
+ * The provider can end a reply early and still call it finished. In a chat the
+ * athlete keeps what they got, but half a report must not replace a whole one.
+ */
+async function* failWhenCutOff(
+	stream: ReturnType<typeof createTrainerToolLoop>,
+): ReturnType<typeof createTrainerToolLoop> {
+	for await (const chunk of stream) {
+		if (chunk.type === "RUN_FINISHED") {
+			if (chunk.finishReason === "length") {
+				throw new Error("The report was cut off at the model's length limit");
+			}
+			if (chunk.finishReason === "content_filter") {
+				throw new Error(
+					"The report was cut off by the provider's content filter",
+				);
+			}
+		}
+		yield chunk;
+	}
+}
+
+/**
  * Produce one analysis and record its outcome. Settles in every case; the
  * stream's id is the same one a client attaches to.
  */
@@ -193,7 +215,9 @@ async function runAnalysis(
 	await new Promise<void>((resolve) => {
 		startTrainerStreamProducer(ctx.streamId, userId, undefined, (abortSignal) =>
 			withSettledResult(
-				createTrainerToolLoop({ ...prepared.loop, abortSignal }),
+				failWhenCutOff(
+					createTrainerToolLoop({ ...prepared.loop, abortSignal }),
+				),
 				(result, outcome) => {
 					if (ctx.isCurrent()) {
 						settle(userId, activityId, result.text, result.toolCalls, outcome);
@@ -237,16 +261,19 @@ function settle(
 		);
 		return;
 	}
-	if (outcome.type === "finished") {
-		repo.markError(activityId, userId, "The coach produced no report");
-		return;
-	}
-	if (outcome.type === "error") {
-		repo.markError(activityId, userId, outcome.message);
-		return;
-	}
 	// A partial report is not a report. The previous one, if any, is kept.
-	repo.markError(activityId, userId, "Analysis was stopped before it finished");
+	repo.markError(activityId, userId, failureMessage(outcome));
+}
+
+function failureMessage(outcome: LoopOutcome): string {
+	switch (outcome.type) {
+		case "finished":
+			return "The coach produced no report";
+		case "error":
+			return outcome.message;
+		case "aborted":
+			return "Analysis was stopped before it finished";
+	}
 }
 
 export const activityAnalysisQueue = createAnalysisQueue({

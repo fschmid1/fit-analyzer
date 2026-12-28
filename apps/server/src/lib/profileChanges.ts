@@ -31,7 +31,8 @@ export function buildProfileDiff(
 	const diff: ChangeDiff = {};
 	const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
 	for (const k of keys) {
-		if (before[k] !== after[k]) {
+		// Array fields are parsed afresh on every read, so compare by value.
+		if (JSON.stringify(before[k]) !== JSON.stringify(after[k])) {
 			diff[k] = { old: before[k] ?? null, new: after[k] ?? null };
 		}
 	}

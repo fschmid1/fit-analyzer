@@ -133,14 +133,30 @@ describe("threadRepo", () => {
 		});
 	});
 
-	describe("updateContextTokens", () => {
-		it("persists the context-token count", () => {
+	describe("message count and context tokens", () => {
+		it("estimates tokens from the messages until a run has measured them", () => {
 			const db = createTestDb();
-			const repo = createThreadRepo(db);
+			const threads = createThreadRepo(db);
+			const messages = createMessageRepo(db);
+			const thread = threads.create(USER_A, ACTIVITY_1, "Fork", null);
+			messages.insertMany(thread.id, [
+				{
+					id: "m",
+					role: "user",
+					content: "x".repeat(400),
+					createdAt: "2025-01-01T00:00:00.000Z",
+				},
+			]);
 
-			const thread = repo.create(USER_A, ACTIVITY_1, "T", null);
-			repo.updateContextTokens(USER_A, thread.id, 12345);
-			expect(repo.getById(USER_A, thread.id)?.contextTokens).toBe(12345);
+			const forked = threads.getById(USER_A, thread.id);
+			expect(forked?.messageCount).toBe(1);
+			expect(forked?.contextTokens).toBeGreaterThan(0);
+			expect(threads.listByActivity(USER_A, ACTIVITY_1)[0]).toEqual(
+				forked as NonNullable<typeof forked>,
+			);
+
+			db.exec("UPDATE trainer_chats SET context_tokens = 12345");
+			expect(threads.getById(USER_A, thread.id)?.contextTokens).toBe(12345);
 		});
 	});
 
@@ -162,30 +178,13 @@ describe("threadRepo", () => {
 		it("does not delete a thread belonging to another user", () => {
 			const db = createTestDb();
 			const repo = createThreadRepo(db);
+			const messages = createMessageRepo(db);
 
 			const thread = repo.create(USER_A, ACTIVITY_1, "T", null);
+			messages.insertMany(thread.id, makeMessages(3));
 			repo.delete(USER_B, thread.id);
 			expect(repo.getById(USER_A, thread.id)).not.toBeNull();
-		});
-	});
-
-	describe("touch", () => {
-		it("bumps updated_at without changing other columns", () => {
-			const db = createTestDb();
-			const repo = createThreadRepo(db);
-
-			const thread = repo.create(USER_A, ACTIVITY_1, "T", null);
-
-			// Force an old updated_at so we can detect the bump.
-			db.prepare(
-				`UPDATE trainer_chats SET updated_at = '2020-01-01 00:00:00' WHERE id = ?`,
-			).run(thread.id);
-			repo.touch(thread.id);
-
-			const fetched = repo.getById(USER_A, thread.id);
-			expect(fetched?.updatedAt).not.toBe("2020-01-01 00:00:00");
-			expect(fetched?.name).toBe("T");
-			expect(fetched?.coachModel).toBeNull();
+			expect(messages.count(thread.id)).toBe(3);
 		});
 	});
 });

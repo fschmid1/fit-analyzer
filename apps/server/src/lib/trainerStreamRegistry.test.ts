@@ -116,6 +116,26 @@ describe("trainerStreamRegistry", () => {
 		expect(cancelTrainerStream("unknown")).toBe(false);
 	});
 
+	it("ends a run that outlives its deadline with an error", async () => {
+		startTrainerStreamProducer(
+			"stream-timeout",
+			USER,
+			undefined,
+			async function* (signal) {
+				yield { type: "RUN_STARTED" } as ProducerChunk;
+				await new Promise((_resolve, reject) => {
+					signal.addEventListener("abort", () => reject(signal.reason));
+				});
+			},
+			10,
+		);
+
+		const replay = await readAll(createTrainerStreamConsumer("stream-timeout"));
+		expect(replay).toContain("RUN_ERROR");
+		expect(replay).toContain("took too long");
+		expect(replay.endsWith("data: [DONE]\n\n")).toBe(true);
+	});
+
 	it("finds the stream still producing for a thread, and nothing once it is done", async () => {
 		expect(findActiveTrainerStreamId("thread-3")).toBeNull();
 

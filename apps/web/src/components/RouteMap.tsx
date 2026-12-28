@@ -1,93 +1,45 @@
 import type { ActivityRecord } from "@fit-analyzer/shared";
-import type { LatLngTuple } from "leaflet";
 import { ChevronDown, Map as MapIcon } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { MapContainer, Polyline } from "react-leaflet";
-import { BasemapLayer, basemapMapOptions } from "./BasemapLayer";
-import {
-	DirectionIndicators,
-	FitBounds,
-	FlowingRouteOverlay,
-	gradientColor,
-} from "./routeMapShared";
+import { lazy, Suspense, useMemo, useState } from "react";
+import { routePoints } from "../lib/routePoints";
+import { ErrorBoundary } from "./ErrorBoundary";
+import { PageLoader } from "./PageLoader";
 
-interface Point {
-	lat: number;
-	lng: number;
-	gradient: number;
-}
-
-function pointsFromRecords(records: ActivityRecord[]): Point[] {
-	const result: Point[] = [];
-	for (const r of records) {
-		if (r.lat != null && r.lng != null) {
-			result.push({ lat: r.lat, lng: r.lng, gradient: r.gradient ?? 0 });
-		}
-	}
-	return result;
-}
-
-function pointsForRange(
-	records: ActivityRecord[],
-	range: [number, number],
-): Point[] {
-	const [start, end] = range;
-	const result: Point[] = [];
-	for (const r of records) {
-		if (
-			r.elapsedSeconds >= start &&
-			r.elapsedSeconds <= end &&
-			r.lat != null &&
-			r.lng != null
-		) {
-			result.push({ lat: r.lat, lng: r.lng, gradient: r.gradient ?? 0 });
-		}
-	}
-	return result;
-}
+const RouteMapCanvas = lazy(() =>
+	import("./RouteMapCanvas").then((m) => ({ default: m.RouteMapCanvas })),
+);
 
 interface RouteMapProps {
 	records: ActivityRecord[];
+	/** Inclusive range of record indices selected on the chart. */
 	selectionRange: [number, number] | null;
 }
 
 export function RouteMap({ records, selectionRange }: RouteMapProps) {
 	const [expanded, setExpanded] = useState(false);
 
-	const allPoints = useMemo(() => pointsFromRecords(records), [records]);
-	const allCoords: LatLngTuple[] = useMemo(
-		() => allPoints.map((p) => [p.lat, p.lng] as LatLngTuple),
-		[allPoints],
-	);
-
+	const points = useMemo(() => routePoints(records), [records]);
 	const selectedPoints = useMemo(() => {
 		if (!selectionRange) return null;
-		const pts = pointsForRange(records, selectionRange);
-		return pts.length >= 2 ? pts : null;
+		const selected = routePoints(records, selectionRange);
+		return selected.length >= 2 ? selected : null;
 	}, [records, selectionRange]);
 
-	const hasGps = allPoints.length >= 2;
-
-	const toggle = useCallback(() => setExpanded((prev) => !prev), []);
-
-	useEffect(() => {
-		if (!hasGps && expanded) setExpanded(false);
-	}, [hasGps, expanded]);
-
-	if (!hasGps) return null;
+	if (points.length < 2) return null;
 
 	return (
 		<div className="mx-6 mb-4 rounded-xl border border-[rgba(255,255,255,0.08)] overflow-hidden shrink-0">
 			<button
 				type="button"
-				onClick={toggle}
+				aria-expanded={expanded}
+				onClick={() => setExpanded((prev) => !prev)}
 				className="w-full flex items-center justify-between px-4 py-3 bg-[#1c1e23] hover:bg-[#272a31] transition-colors"
 			>
 				<div className="flex items-center gap-2">
 					<MapIcon size={16} stroke="#6aa6ff" />
 					<span className="text-sm font-medium text-[#f3f4f6]">Route</span>
 					<span className="text-xs text-[#9ca1ab]">
-						{allPoints.length.toLocaleString()} track points
+						{points.length.toLocaleString()} track points
 					</span>
 				</div>
 				<ChevronDown
@@ -97,56 +49,11 @@ export function RouteMap({ records, selectionRange }: RouteMapProps) {
 			</button>
 			{expanded && (
 				<div className="h-[800px] w-full relative">
-					<MapContainer
-						center={allCoords[0]}
-						zoom={13}
-						className="h-full w-full"
-						zoomControl={false}
-						{...basemapMapOptions}
-					>
-						<BasemapLayer />
-						<FitBounds coords={allCoords} />
-						{allPoints.slice(0, -1).map((a, i) => {
-							const b = allPoints[i + 1];
-							const avgGrad = (a.gradient + b.gradient) / 2;
-							return (
-								<Polyline
-									// biome-ignore lint/suspicious/noArrayIndexKey: immutable segments
-									key={`seg-${i}`}
-									positions={[
-										[a.lat, a.lng],
-										[b.lat, b.lng],
-									]}
-									pathOptions={{
-										color: gradientColor(avgGrad),
-										weight: 3,
-										opacity: 0.85,
-									}}
-								/>
-							);
-						})}
-						{selectedPoints?.slice(0, -1).map((a, i) => {
-							const b = selectedPoints[i + 1];
-							const avgGrad = (a.gradient + b.gradient) / 2;
-							return (
-								<Polyline
-									// biome-ignore lint/suspicious/noArrayIndexKey: immutable segments
-									key={`sel-${i}`}
-									positions={[
-										[a.lat, a.lng],
-										[b.lat, b.lng],
-									]}
-									pathOptions={{
-										color: gradientColor(avgGrad),
-										weight: 5,
-										opacity: 1,
-									}}
-								/>
-							);
-						})}
-						<FlowingRouteOverlay coords={allCoords} />
-						<DirectionIndicators coords={allCoords} />
-					</MapContainer>
+					<ErrorBoundary>
+						<Suspense fallback={<PageLoader className="h-full" />}>
+							<RouteMapCanvas points={points} selectedPoints={selectedPoints} />
+						</Suspense>
+					</ErrorBoundary>
 				</div>
 			)}
 		</div>

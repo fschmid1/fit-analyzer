@@ -1,20 +1,17 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from "react";
+import { useRef, useState } from "react";
 import { useDrag } from "@use-gesture/react";
 import { Timer, Zap, Heart, Gauge, ChevronRight, X } from "lucide-react";
-import type { ActivityRecord, LapMarker, Interval } from "@fit-analyzer/shared";
-import { computeIntervals, computeAverages } from "../lib/stats";
+import type { Interval } from "@fit-analyzer/shared";
 import { formatElapsedTime } from "../lib/formatters";
-import { saveIntervalMinutes, loadIntervalMinutes } from "../lib/storage";
+import { parseIntervalSeconds, type RideIntervals } from "../lib/stats";
 
 interface IntervalListProps {
-	records: ActivityRecord[];
-	laps: LapMarker[];
+	/** Lap markers in the ride; an interval needs at least two. */
+	lapCount: number;
+	intervals: RideIntervals;
 	onIntervalClick: (startSeconds: number, endSeconds: number) => void;
-	onIntervalsChange: (intervals: Interval[]) => void;
-	onIntervalMinutesChange: (minutes: string) => void;
-	customIntervals: [number, number][];
+	onMinutesChange: (minutes: string) => void;
 	onRemoveCustomInterval: (index: number) => void;
-	initialIntervalMinutes?: string;
 }
 
 interface SwipeableIntervalRowProps {
@@ -131,87 +128,24 @@ function SwipeableIntervalRow({
 }
 
 export function IntervalList({
-	records,
-	laps,
+	lapCount,
+	intervals,
 	onIntervalClick,
-	onIntervalsChange,
-	onIntervalMinutesChange,
-	customIntervals,
+	onMinutesChange,
 	onRemoveCustomInterval,
-	initialIntervalMinutes,
 }: IntervalListProps) {
-	const [intervalMinutes, setIntervalMinutes] = useState<string>(
-		() => initialIntervalMinutes || loadIntervalMinutes(),
-	);
 	const [activeKey, setActiveKey] = useState<string | null>(null);
 
-	const intervalSeconds = useMemo(() => {
-		const mins = Number.parseFloat(intervalMinutes);
-		if (Number.isNaN(mins) || mins <= 0) return 0;
-		return Math.round(mins * 60);
-	}, [intervalMinutes]);
+	const { minutes, laps: lapIntervals, custom: customIntervals } = intervals;
+	const intervalSeconds = parseIntervalSeconds(minutes);
+	const hasLaps = lapCount >= 2;
 
-	const lapIntervals: Interval[] = useMemo(() => {
-		if (intervalSeconds <= 0) return [];
-		return computeIntervals(records, laps, intervalSeconds);
-	}, [records, laps, intervalSeconds]);
+	if (!hasLaps && customIntervals.length === 0) return null;
 
-	// Build custom interval objects with stats
-	const customIntervalItems: Interval[] = useMemo(() => {
-		return customIntervals.map((range, idx) => {
-			const [start, end] = range;
-			const slice = records.filter(
-				(r) => r.elapsedSeconds >= start && r.elapsedSeconds <= end,
-			);
-			const stats =
-				slice.length > 0
-					? computeAverages(slice)
-					: {
-							avgPower: null,
-							normalizedPower: null,
-							avgHeartRate: null,
-							avgCadence: null,
-							normalizedCadence: null,
-							duration: 0,
-						};
-			return {
-				index: idx,
-				startSeconds: start,
-				endSeconds: end,
-				avgPower: stats.avgPower,
-				normalizedPower: stats.normalizedPower,
-				avgHeartRate: stats.avgHeartRate,
-				avgCadence: stats.avgCadence,
-				normalizedCadence: stats.normalizedCadence,
-				duration: stats.duration,
-			};
-		});
-	}, [records, customIntervals]);
-
-	useEffect(() => {
-		onIntervalsChange(lapIntervals);
-	}, [lapIntervals, onIntervalsChange]);
-
-	const handleLapClick = useCallback(
-		(interval: Interval) => {
-			setActiveKey(`lap-${interval.index}`);
-			onIntervalClick(interval.startSeconds, interval.endSeconds);
-		},
-		[onIntervalClick],
-	);
-
-	const handleCustomClick = useCallback(
-		(interval: Interval) => {
-			setActiveKey(`custom-${interval.index}`);
-			onIntervalClick(interval.startSeconds, interval.endSeconds);
-		},
-		[onIntervalClick],
-	);
-
-	const hasLaps = laps.length >= 2;
-	const hasContent = hasLaps || customIntervals.length > 0;
-
-	if (!hasContent) return null;
+	const handleClick = (key: string, interval: Interval) => {
+		setActiveKey(key);
+		onIntervalClick(interval.startSeconds, interval.endSeconds);
+	};
 
 	const tableHeader = (
 		<div className="grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_1.25rem] gap-2 px-3 py-1.5 text-[10px] uppercase tracking-wider text-[#9ca1ab] font-medium">
@@ -249,8 +183,7 @@ export function IntervalList({
 						</span>
 						{hasLaps && (
 							<span className="text-xs text-[#9ca1ab]">
-								({laps.length - 1} lap{laps.length - 1 !== 1 ? "s" : ""}{" "}
-								detected)
+								({lapCount - 1} lap{lapCount - 1 !== 1 ? "s" : ""} detected)
 							</span>
 						)}
 					</div>
@@ -268,11 +201,9 @@ export function IntervalList({
 								min="0.1"
 								step="0.5"
 								placeholder="min"
-								value={intervalMinutes}
+								value={minutes}
 								onChange={(e) => {
-									setIntervalMinutes(e.target.value);
-									saveIntervalMinutes(e.target.value);
-									onIntervalMinutesChange(e.target.value);
+									onMinutesChange(e.target.value);
 									setActiveKey(null);
 								}}
 								className="w-20 px-2.5 py-1.5 text-xs font-medium text-[#f3f4f6] bg-[#1c1e23]/80 border border-[rgba(255,255,255,0.14)] rounded-lg placeholder-[#9ca1ab]/50 focus:outline-none focus:border-[#6aa6ff]/60 focus:ring-1 focus:ring-[#6aa6ff]/30 transition-colors [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -292,7 +223,7 @@ export function IntervalList({
 								interval={interval}
 								activeKey={activeKey}
 								rowKey={`lap-${interval.index}`}
-								onClick={() => handleLapClick(interval)}
+								onClick={() => handleClick(`lap-${interval.index}`, interval)}
 							/>
 						))}
 					</div>
@@ -311,20 +242,22 @@ export function IntervalList({
 				)}
 
 				{/* Custom intervals */}
-				{customIntervalItems.length > 0 && (
+				{customIntervals.length > 0 && (
 					<div className={lapIntervals.length > 0 ? "mt-4" : ""}>
 						<p className="text-xs font-medium text-[#f59e0b] uppercase tracking-wider mb-2 px-3">
 							Custom intervals
 						</p>
 						<div className="space-y-1 max-h-48 overflow-y-auto pr-1 scrollbar-thin">
 							{lapIntervals.length === 0 && tableHeader}
-							{customIntervalItems.map((interval) => (
+							{customIntervals.map((interval) => (
 								<SwipeableIntervalRow
 									key={`custom-${interval.index}`}
 									interval={interval}
 									activeKey={activeKey}
 									rowKey={`custom-${interval.index}`}
-									onClick={() => handleCustomClick(interval)}
+									onClick={() =>
+										handleClick(`custom-${interval.index}`, interval)
+									}
 									trailing={
 										<button
 											type="button"

@@ -118,8 +118,6 @@ export function createTestDb(): Database {
 			ON plan_refresh_log(user_id, week_key DESC);
 		CREATE TABLE user_settings (
 			user_id TEXT PRIMARY KEY,
-			compare_thread_ids TEXT NOT NULL DEFAULT '[]',
-			compare_enabled INTEGER NOT NULL DEFAULT 0,
 			training_timezone TEXT,
 			health_source TEXT NOT NULL DEFAULT 'openwearables',
 			proactive_enabled INTEGER NOT NULL DEFAULT 0,

@@ -1,49 +1,35 @@
 import { db } from "../../db.js";
+import type { ToolDefinition } from "@fit-analyzer/shared";
 import {
-	buildPowerBySecond,
-	mapStoredRecords,
-	peakPowerFromSeconds,
-	type StoredRecord,
-	type ToolDefinition,
-	type ToolResult,
-} from "@fit-analyzer/shared";
+	PEAK_POWER_SECONDS,
+	rideMetricsRepo,
+	type PeakPowerKey,
+	type RideMetricsRow,
+} from "../rideMetrics.js";
 import { toolError, type ToolHandler } from "./registry.js";
 
-const DURATIONS_SECONDS = [5, 30, 60, 300, 600, 1200, 3600] as const;
+type ActivityRow = RideMetricsRow & { date: string };
 
-const mostRecentStmt = db.prepare(
-	`SELECT id, date, records, summary FROM activities
+const mostRecentStmt = db.prepare<ActivityRow, [string]>(
+	`SELECT id, date, ride_metrics FROM activities
      WHERE user_id = ?
      ORDER BY date DESC, created_at DESC
      LIMIT 1`,
 );
 
-const getByIdStmt = db.prepare(
-	`SELECT id, date, records, summary FROM activities
+const getByIdStmt = db.prepare<ActivityRow, [string, string]>(
+	`SELECT id, date, ride_metrics FROM activities
      WHERE id = ? AND user_id = ?`,
 );
 
-const allSummariesAndRecordsStmt = db.prepare(
-	"SELECT records, summary FROM activities WHERE user_id = ?",
+const allMetricsStmt = db.prepare<RideMetricsRow, [string]>(
+	"SELECT id, ride_metrics FROM activities WHERE user_id = ?",
 );
 
-interface ActivityRow {
-	id: string;
-	date: string;
-	records: string;
-	summary: string;
-}
-
-function computePowerCurve(
-	records: StoredRecord[],
-): Record<number, number | null> {
-	const powerBySecond = buildPowerBySecond(mapStoredRecords(records));
-	const out: Record<number, number | null> = {};
-	for (const seconds of DURATIONS_SECONDS) {
-		out[seconds] = peakPowerFromSeconds(powerBySecond, seconds);
-	}
-	return out;
-}
+const DURATIONS = Object.entries(PEAK_POWER_SECONDS) as [
+	PeakPowerKey,
+	number,
+][];
 
 export const powerCurveDefinition: ToolDefinition = {
 	name: "power_curve",
@@ -66,10 +52,10 @@ export const powerCurveHandler: ToolHandler = async (args, context) => {
 	try {
 		const activityId =
 			typeof args.activityId === "string" ? args.activityId.trim() : "";
-		let row: ActivityRow | undefined;
+		let row: ActivityRow | null;
 
 		if (activityId) {
-			row = getByIdStmt.get(activityId, userId) as ActivityRow | undefined;
+			row = getByIdStmt.get(activityId, userId);
 			if (!row) {
 				return toolError(
 					"power_curve",
@@ -77,48 +63,23 @@ export const powerCurveHandler: ToolHandler = async (args, context) => {
 				);
 			}
 		} else {
-			row = mostRecentStmt.get(userId) as ActivityRow | undefined;
+			row = mostRecentStmt.get(userId);
 			if (!row) {
 				return toolError("power_curve", "No activities found for this user.");
 			}
 		}
 
-		let activityRecords: StoredRecord[];
-		try {
-			activityRecords = JSON.parse(row.records) as StoredRecord[];
-		} catch {
-			return toolError("power_curve", "Failed to parse activity records.");
-		}
-		const current = computePowerCurve(activityRecords);
+		const current = rideMetricsRepo.forRow(row).peakPowers;
+		const allTimePeaks = allMetricsStmt
+			.all(userId)
+			.map((r) => rideMetricsRepo.forRow(r).peakPowers);
 
-		const allRows = allSummariesAndRecordsStmt.all(userId) as {
-			records: string;
-			summary: string;
-		}[];
-
-		const allTimeBest: Record<number, number> = {};
-		for (const seconds of DURATIONS_SECONDS) allTimeBest[seconds] = 0;
-		for (const r of allRows) {
-			let recs: StoredRecord[];
-			try {
-				recs = JSON.parse(r.records) as StoredRecord[];
-			} catch {
-				continue;
-			}
-			const curve = computePowerCurve(recs);
-			for (const seconds of DURATIONS_SECONDS) {
-				const value = curve[seconds];
-				if (value != null) {
-					allTimeBest[seconds] = Math.max(allTimeBest[seconds], value);
-				}
-			}
-		}
-
-		const durations = DURATIONS_SECONDS.map((seconds) => {
-			const currentVal = current[seconds] ?? null;
-			const bestVal = allTimeBest[seconds] > 0 ? allTimeBest[seconds] : null;
+		const durations = DURATIONS.map(([key, seconds]) => {
+			const currentVal = current?.[key] ?? null;
+			const best = Math.max(0, ...allTimePeaks.map((p) => p?.[key] ?? 0));
+			const bestVal = best > 0 ? best : null;
 			const percent =
-				currentVal != null && bestVal != null && bestVal > 0
+				currentVal != null && bestVal != null
 					? Math.round((currentVal / bestVal) * 100)
 					: null;
 			return {

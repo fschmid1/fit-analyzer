@@ -138,24 +138,20 @@ export function buildLaps(laps: StravaLap[], timeArr: number[]): LapMarker[] {
  * `fetch`; tests pass in a fake that returns canned Strava responses.
  */
 export interface StravaFetch {
-	/**
-	 * Fetch the activity object. Must throw on non-2xx.
-	 */
+	/** Fetch the activity object. Throws on any error. */
 	fetchActivity(
 		stravaActivityId: number,
 		accessToken: string,
 	): Promise<StravaActivity>;
 	/**
-	 * Fetch the streams (time/watts/heartrate/...). Returns an empty object
-	 * when Strava reports streams unavailable (non-2xx).
+	 * Fetch the streams (time/watts/heartrate/...). Empty when the activity has
+	 * none (404, e.g. a manual entry); throws on every other error.
 	 */
 	fetchStreams(
 		stravaActivityId: number,
 		accessToken: string,
 	): Promise<StravaStreams>;
-	/**
-	 * Fetch laps. Returns an empty array on non-2xx.
-	 */
+	/** Fetch laps. Empty on 404; throws on every other error. */
 	fetchLaps(
 		stravaActivityId: number,
 		accessToken: string,
@@ -164,33 +160,40 @@ export interface StravaFetch {
 
 const STRAVA_API = "https://www.strava.com/api/v3";
 
+export class StravaApiError extends Error {
+	constructor(
+		readonly status: number,
+		what: string,
+	) {
+		super(`Failed to fetch ${what}: ${status}`);
+	}
+}
+
+export function stravaGet(path: string, token: string): Promise<Response> {
+	return fetch(`${STRAVA_API}${path}`, {
+		headers: { Authorization: `Bearer ${token}` },
+	});
+}
+
 export const defaultStravaFetch: StravaFetch = {
 	async fetchActivity(id, token) {
-		const res = await fetch(`${STRAVA_API}/activities/${id}`, {
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		if (!res.ok)
-			throw new Error(`Failed to fetch activity ${id}: ${res.status}`);
+		const res = await stravaGet(`/activities/${id}`, token);
+		if (!res.ok) throw new StravaApiError(res.status, `activity ${id}`);
 		return (await res.json()) as StravaActivity;
 	},
 	async fetchStreams(id, token) {
-		const res = await fetch(
-			`${STRAVA_API}/activities/${id}/streams?keys=time,watts,heartrate,cadence,velocity_smooth,grade_smooth,latlng&key_by_type=true`,
-			{ headers: { Authorization: `Bearer ${token}` } },
+		const res = await stravaGet(
+			`/activities/${id}/streams?keys=time,watts,heartrate,cadence,velocity_smooth,grade_smooth,latlng&key_by_type=true`,
+			token,
 		);
-		if (!res.ok) {
-			console.warn(
-				`[strava] Streams unavailable for activity ${id}: ${res.status}`,
-			);
-			return {};
-		}
+		if (res.status === 404) return {};
+		if (!res.ok) throw new StravaApiError(res.status, `streams of ${id}`);
 		return (await res.json()) as StravaStreams;
 	},
 	async fetchLaps(id, token) {
-		const res = await fetch(`${STRAVA_API}/activities/${id}/laps`, {
-			headers: { Authorization: `Bearer ${token}` },
-		});
-		if (!res.ok) return [];
+		const res = await stravaGet(`/activities/${id}/laps`, token);
+		if (res.status === 404) return [];
+		if (!res.ok) throw new StravaApiError(res.status, `laps of ${id}`);
 		return (await res.json()) as StravaLap[];
 	},
 };

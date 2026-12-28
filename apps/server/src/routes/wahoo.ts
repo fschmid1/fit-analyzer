@@ -2,39 +2,26 @@ import { Hono } from "hono";
 import { db } from "../db.js";
 import { env } from "../env.js";
 import { importActivity } from "../lib/activityImporter.js";
+import { isActivityDeleted } from "../lib/activityTombstones.js";
 import {
-	defaultFitDownloader,
 	wahooWorkoutToPayload,
 	type WahooWorkout,
 	type WahooWorkoutSummary,
 	type WahooWorkoutsResponse,
 } from "../lib/wahooImportAdapter.js";
 import { getUserId } from "../lib/getUserId.js";
-import { oauthStateStore } from "../lib/oauthStateStore.js";
+import { mountOAuthRoutes } from "../lib/oauthRoutes.js";
 import {
-	type OAuth2Provider,
-	type OAuth2TokenStore,
-	type StoredToken,
-	OAuth2Flow,
-} from "../lib/oauth2.js";
+	isWahooWebhookEnabled,
+	setWahooWebhookEnabled,
+	wahooFlow,
+	wahooProvider,
+	wahooTokenStore,
+} from "../lib/wahooConnection.js";
 
 const wahoo = new Hono();
 
 // ─── Types ────────────────────────────────────────────────────────────────────
-
-interface WahooTokenResponse {
-	access_token: string;
-	refresh_token: string;
-	expires_in: number;
-	token_type: string;
-}
-
-interface WahooUser {
-	id: number;
-	first: string;
-	last: string;
-	email?: string;
-}
 
 interface WahooWebhookEvent {
 	event_type: "workout_summary";
@@ -48,134 +35,11 @@ interface WahooWebhookEvent {
 	};
 }
 
-// ─── OAuth2 provider + token store ────────────────────────────────────────────
-
-interface WahooTokenRow {
-	user_id: string;
-	access_token: string;
-	refresh_token: string;
-	expires_at: number;
-	wahoo_user_id: number | null;
-	scope: string;
-	webhook_enabled: number;
-}
-
-function rowToToken(row: WahooTokenRow): StoredToken {
-	return {
-		userId: row.user_id,
-		accessToken: row.access_token,
-		refreshToken: row.refresh_token,
-		expiresAt: row.expires_at,
-		providerUserId: row.wahoo_user_id,
-		scope: row.scope,
-	};
-}
-
-const WAHOO_SCOPE = "user_read user_write workouts_read offline_data";
-
-const wahooProvider: OAuth2Provider = {
-	name: "wahoo",
-	authorizeUrl: "https://api.wahooligan.com/oauth/authorize",
-	tokenUrl: "https://api.wahooligan.com/oauth/token",
-	clientId: env.WAHOO_CLIENT_ID ?? "",
-	clientSecret: env.WAHOO_CLIENT_SECRET ?? "",
-	redirectUri: env.WAHOO_REDIRECT_URI ?? "",
-	scope: WAHOO_SCOPE,
-	// Wahoo requires redirect_uri in the code-for-token exchange.
-	extraExchangeParams: { redirect_uri: env.WAHOO_REDIRECT_URI ?? "" },
-	parseTokenResponse: (body) => {
-		const b = body as WahooTokenResponse;
-		return {
-			accessToken: b.access_token,
-			refreshToken: b.refresh_token,
-			expiresAt: Math.floor(Date.now() / 1000) + b.expires_in,
-			providerUserId: null, // fetched separately below
-			scope: WAHOO_SCOPE,
-		};
-	},
-	fetchProviderUserId: async (accessToken) => {
-		const res = await fetch("https://api.wahooligan.com/v1/user", {
-			headers: { Authorization: `Bearer ${accessToken}` },
-		});
-		if (!res.ok) {
-			console.error(`[wahoo] Failed to fetch Wahoo user: ${res.status}`);
-			return null;
-		}
-		const user = (await res.json()) as WahooUser;
-		console.log(
-			`[wahoo] Fetched Wahoo user: id=${user.id}, name=${user.first} ${user.last}`,
-		);
-		return user.id;
-	},
-	deauthorize: async (accessToken) => {
-		await fetch("https://api.wahooligan.com/v1/permissions", {
-			method: "DELETE",
-			headers: { Authorization: `Bearer ${accessToken}` },
-		});
-		console.log("[wahoo] Deauthorized app");
-	},
-};
-
-const getTokenStmt = db.prepare<WahooTokenRow, [string]>(
-	`SELECT user_id, access_token, refresh_token, expires_at, wahoo_user_id, scope, webhook_enabled
-   FROM wahoo_tokens WHERE user_id = ?`,
-);
-
-const getTokenByWahooUserStmt = db.prepare<WahooTokenRow, [number]>(
-	`SELECT user_id, access_token, refresh_token, expires_at, wahoo_user_id, scope, webhook_enabled
-   FROM wahoo_tokens WHERE wahoo_user_id = ?`,
-);
-
-const upsertTokenStmt = db.prepare(
-	`INSERT OR REPLACE INTO wahoo_tokens
-     (user_id, access_token, refresh_token, expires_at, wahoo_user_id, scope, webhook_enabled, updated_at)
-   VALUES (?, ?, ?, ?, ?, ?, COALESCE((SELECT webhook_enabled FROM wahoo_tokens WHERE user_id = ?), 0), datetime('now'))`,
-);
-
-const updateTokenStmt = db.prepare(
-	`UPDATE wahoo_tokens
-   SET access_token = ?, refresh_token = ?, expires_at = ?, updated_at = datetime('now')
-   WHERE user_id = ?`,
-);
-
-const setWebhookEnabledStmt = db.prepare(
-	`UPDATE wahoo_tokens SET webhook_enabled = ?, updated_at = datetime('now') WHERE user_id = ?`,
-);
-
-const wahooTokenStore: OAuth2TokenStore = {
-	get: (userId) => {
-		const row = getTokenStmt.get(userId);
-		return row ? rowToToken(row) : null;
-	},
-	getByProviderUserId: (wahooUserId) => {
-		const row = getTokenByWahooUserStmt.get(wahooUserId);
-		return row ? rowToToken(row) : null;
-	},
-	upsert: (token) => {
-		upsertTokenStmt.run(
-			token.userId,
-			token.accessToken,
-			token.refreshToken,
-			token.expiresAt,
-			token.providerUserId ?? null,
-			token.scope,
-			token.userId,
-		);
-	},
-	updateTokens: (userId, accessToken, refreshToken, expiresAt) => {
-		updateTokenStmt.run(accessToken, refreshToken, expiresAt, userId);
-	},
-	delete: (userId) => {
-		db.prepare("DELETE FROM wahoo_tokens WHERE user_id = ?").run(userId);
-	},
-};
-
-const wahooFlow = new OAuth2Flow(wahooProvider, wahooTokenStore);
-
 /**
  * Fetch a workout's FIT file, parse it, and persist it via the shared importer.
  * - "imported" / "updated": workout was imported (newly or as a replacement)
- * - "skipped": workout is not a biking workout — do not retry
+ * - "skipped": not a biking workout, unchanged, or deleted by the athlete — do
+ *   not retry
  * - "pending": workout is biking but has no downloadable FIT file yet — the
  *   caller may want to retry later (Wahoo uploads the FIT file to its CDN
  *   asynchronously, and does NOT re-fire the workout_summary webhook when it
@@ -185,17 +49,15 @@ async function importWorkout(
 	userId: string,
 	workout: WahooWorkout,
 ): Promise<"imported" | "updated" | "skipped" | "pending"> {
-	const result = await wahooWorkoutToPayload(userId, workout, {
-		downloader: defaultFitDownloader,
-	});
+	if (isActivityDeleted(db, "wahoo", String(workout.id), userId)) {
+		return "skipped";
+	}
+	const result = await wahooWorkoutToPayload(userId, workout);
 	if ("skipped" in result) {
 		return result.skipped === "not-biking" ? "skipped" : "pending";
 	}
 
-	const importResult = await importActivity(db, result.payload);
-	// Map importer "skipped" (no content change) to route "skipped" so the
-	// webhook backoff loop and sync counter don't treat it as a re-import.
-	return importResult.status === "skipped" ? "skipped" : importResult.status;
+	return (await importActivity(db, result.payload)).status;
 }
 
 /**
@@ -219,137 +81,37 @@ async function fetchWorkout(
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
-/** GET /api/wahoo/connect — redirect to Wahoo OAuth */
-wahoo.get("/connect", (c) => {
-	console.log("[wahoo] /connect requested");
-	if (!env.WAHOO_CLIENT_ID || !env.WAHOO_CLIENT_SECRET) {
-		console.log(
-			"[wahoo] /connect aborted: missing WAHOO_CLIENT_ID or WAHOO_CLIENT_SECRET",
-		);
-		return c.json(
-			{
-				error: "WAHOO_CLIENT_ID and WAHOO_CLIENT_SECRET are not configured",
-			},
-			501,
-		);
-	}
-	if (!env.WAHOO_REDIRECT_URI) {
-		console.log("[wahoo] /connect aborted: missing WAHOO_REDIRECT_URI");
-		return c.json({ error: "WAHOO_REDIRECT_URI is not configured" }, 501);
-	}
-
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		console.log("[wahoo] /connect aborted: missing authenticated user header");
-		return c.json({ error: "Unauthorized" }, 401);
-	}
-
-	const state = oauthStateStore.create(wahooProvider.name, userId);
-	console.log(`[wahoo] Created OAuth state ${state} for user ${userId}`);
-	console.log(`[wahoo] Initiating OAuth for user ${userId}`);
-	return c.redirect(wahooFlow.buildAuthorizeUrl(state));
-});
-
-/** GET /api/wahoo/callback — exchange code for tokens */
-wahoo.get("/callback", async (c) => {
-	console.log(`[wahoo] Received callback from Wahoo: ${c.req.url}`);
-	const { code, state, error } = c.req.query();
-	console.log(
-		`[wahoo] Callback params: hasCode=${Boolean(code)}, state=${state ?? "missing"}, error=${error ?? "none"}`,
-	);
-
-	if (error || !code || !state) {
-		console.warn(
-			`[wahoo] OAuth denied or missing params: ${error ?? "no code/state"}`,
-		);
-		return c.redirect("/settings?wahoo=error");
-	}
-
-	const userId = oauthStateStore.consume(wahooProvider.name, state);
-	console.log(
-		`[wahoo] Callback state lookup: state=${state}, found=${Boolean(userId)}`,
-	);
-	if (!userId) {
-		console.warn("[wahoo] Invalid or expired state parameter");
-		return c.redirect("/settings?wahoo=error");
-	}
-	console.log(`[wahoo] Callback resolved user from state: userId=${userId}`);
-
-	try {
-		console.log(`[wahoo] Starting token exchange for user ${userId}`);
-		const parsed = await wahooFlow.exchangeCode(code);
-		console.log(
-			`[wahoo] Token exchange parsed for user ${userId}: wahooUserId=${parsed.providerUserId ?? "none"}`,
-		);
-
-		if (parsed.providerUserId == null) {
-			console.error(`[wahoo] Failed to resolve Wahoo user id for ${userId}`);
-			return c.redirect("/settings?wahoo=error");
+mountOAuthRoutes(wahoo, {
+	provider: wahooProvider,
+	flow: wahooFlow,
+	complete: async ({ userId, code }) => {
+		const token = await wahooFlow.exchangeCode(code);
+		// Webhooks are matched to a local user by this id.
+		if (token.providerUserId == null) {
+			throw new Error("Could not resolve the Wahoo user id");
 		}
-
-		console.log(`[wahoo] Persisting Wahoo tokens for user ${userId}`);
-		wahooTokenStore.upsert({
-			userId,
-			accessToken: parsed.accessToken,
-			refreshToken: parsed.refreshToken,
-			expiresAt: parsed.expiresAt,
-			providerUserId: parsed.providerUserId,
-			scope: parsed.scope ?? "",
-		});
-
-		console.log(
-			`[wahoo] Connected Wahoo user ${parsed.providerUserId} for local user ${userId}`,
-		);
-		return c.redirect("/settings?wahoo=connected");
-	} catch (err) {
-		console.error("[wahoo] Callback error:", err);
-		return c.redirect("/settings?wahoo=error");
-	}
+		wahooTokenStore.upsert({ userId, ...token });
+	},
 });
 
 /** GET /api/wahoo/status — check connection status */
 wahoo.get("/status", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
-	const row = getTokenStmt.get(userId);
-	if (!row) return c.json({ connected: false });
+	const token = wahooTokenStore.get(userId);
+	if (!token) return c.json({ connected: false });
 
 	return c.json({
 		connected: true,
-		wahooUserId: row.wahoo_user_id,
-		scope: row.scope,
-		webhookEnabled: row.webhook_enabled === 1,
+		wahooUserId: token.providerUserId,
+		scope: token.scope,
+		webhookEnabled: isWahooWebhookEnabled(userId),
 	});
-});
-
-/** DELETE /api/wahoo/disconnect — remove stored tokens and deauthorize */
-wahoo.delete("/disconnect", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
-
-	await wahooFlow.deauthorize(userId);
-	return c.json({ ok: true });
 });
 
 /** POST /api/wahoo/sync — import biking workouts. Pass daysBack=all for all time. */
 wahoo.post("/sync", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const daysBackParam = c.req.query("daysBack");
 
@@ -547,12 +309,7 @@ function deriveWebhookUrl(): string {
 
 /** PUT /api/wahoo/webhook/register — enable webhooks on the Wahoo user record */
 wahoo.post("/webhook/register", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	if (!env.WAHOO_WEBHOOK_TOKEN) {
 		return c.json({ error: "WAHOO_WEBHOOK_TOKEN is not configured" }, 501);
@@ -586,19 +343,14 @@ wahoo.post("/webhook/register", async (c) => {
 		return c.json({ error: `Wahoo API error: ${res.status}` }, 502);
 	}
 
-	setWebhookEnabledStmt.run(1, userId);
+	setWahooWebhookEnabled(userId, true);
 	console.log(`[wahoo] Registered webhook ${webhookUrl} for user ${userId}`);
 	return c.json({ ok: true, webhookUrl });
 });
 
 /** DELETE /api/wahoo/webhook/register — disable webhooks on the Wahoo user record */
 wahoo.delete("/webhook/register", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	let accessToken: string;
 	try {
@@ -625,7 +377,7 @@ wahoo.delete("/webhook/register", async (c) => {
 		return c.json({ error: `Wahoo API error: ${res.status}` }, 502);
 	}
 
-	setWebhookEnabledStmt.run(0, userId);
+	setWahooWebhookEnabled(userId, false);
 	console.log(`[wahoo] Unregistered webhook for user ${userId}`);
 	return c.json({ ok: true });
 });

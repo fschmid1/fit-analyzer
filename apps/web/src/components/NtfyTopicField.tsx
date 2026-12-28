@@ -1,51 +1,33 @@
-import { useEffect, useState } from "react";
-import { BellRing, Loader2 } from "lucide-react";
-import { updateNtfyTopic } from "../lib/api";
-import { AnimatedButton } from "./AnimatedButton";
+import { BellRing } from "lucide-react";
+import { useSettings } from "../lib/settingsContext";
+import { useDraft } from "../lib/useDraft";
+import {
+	SaveButton,
+	type useSettingsAction,
+} from "../pages/settings/settingsShared";
 
 interface NtfyTopicFieldProps {
-	topic: string;
-	helperText?: string;
-	onNotify: (
-		notification: { type: "success" | "error"; message: string } | null,
-	) => void;
-	onSaved?: () => void;
+	/** The card's action runner; the save reports as its "topic" action. */
+	run: ReturnType<typeof useSettingsAction>["run"];
+	saving: boolean;
+	helperText: string;
 }
 
-/** Shared ntfy topic field + save flow used by notification-enabled settings cards. */
+/** The one ntfy topic every notification shares, editable from several cards. */
 export function NtfyTopicField({
-	topic,
+	run,
+	saving,
 	helperText,
-	onNotify,
-	onSaved,
 }: NtfyTopicFieldProps) {
-	const [value, setValue] = useState(topic);
-	const [saving, setSaving] = useState(false);
+	const { data, save } = useSettings();
+	const topic = useDraft(data?.waxedChainReminder.ntfyTopic ?? "");
 
-	useEffect(() => {
-		setValue(topic);
-	}, [topic]);
-
-	const handleSave = async () => {
-		setSaving(true);
-		onNotify(null);
-		try {
-			const saved = await updateNtfyTopic(value);
-			setValue(saved);
-			onSaved?.();
-			onNotify({
-				type: "success",
-				message: "Notification topic updated.",
-			});
-		} catch (err) {
-			onNotify({
-				type: "error",
-				message: err instanceof Error ? err.message : "Failed to update topic",
-			});
-		} finally {
-			setSaving(false);
-		}
-	};
+	const handleSave = () =>
+		run("topic", async () => {
+			await save({ ntfyTopic: topic.value });
+			topic.settle(topic.value);
+			return "Notification topic updated.";
+		});
 
 	return (
 		<label className="flex flex-col gap-1.5">
@@ -56,22 +38,14 @@ export function NtfyTopicField({
 			<div className="flex items-center gap-2">
 				<input
 					type="text"
-					value={value}
-					onChange={(event) => setValue(event.target.value)}
+					value={topic.value}
+					onChange={(event) => topic.set(event.target.value)}
 					placeholder="training-plan"
 					className="flex-1 px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 				/>
-				<AnimatedButton
-					onClick={handleSave}
-					disabled={saving}
-					className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 hover:border-[#6aa6ff]/40 rounded-xl transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-				>
-					{saving ? <Loader2 className="w-4 h-4 animate-spin" /> : "Save"}
-				</AnimatedButton>
+				<SaveButton onClick={handleSave} saving={saving} />
 			</div>
-			{helperText && (
-				<span className="text-xs text-[#9ca1ab]">{helperText}</span>
-			)}
+			<span className="text-xs text-[#9ca1ab]">{helperText}</span>
 		</label>
 	);
 }

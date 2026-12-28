@@ -10,7 +10,7 @@ import {
 	type CoachCheckinRecord,
 	type CoachCheckinRepo,
 } from "../lib/coachCheckinRepo.js";
-import { type AuthentikContext, getUserId } from "../lib/getUserId.js";
+import { getUserId } from "../lib/getUserId.js";
 import { deriveCheckinPresentation } from "../lib/proactivePolicy.js";
 import { localDateInTimezone } from "../lib/wallClock.js";
 import {
@@ -79,32 +79,21 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 		return toCoachCheckin(record, timezone, activityIds);
 	};
 
-	const requireUser = (c: AuthentikContext): string | null => {
-		try {
-			return getUserId(c);
-		} catch {
-			return null;
-		}
-	};
-
 	// Static routes must be registered before parameterized ones so
 	// /checkins/unread-count is not swallowed by /checkins/:id.
 	coach.get("/checkins/unread-count", (c) => {
-		const userId = requireUser(c);
-		if (!userId) return c.json({ error: "Unauthorized" }, 401);
+		const userId = getUserId(c);
 		return c.json({ unreadCount: deps.checkinRepo.unreadCount(userId) });
 	});
 
 	coach.post("/checkins/read-all", (c) => {
-		const userId = requireUser(c);
-		if (!userId) return c.json({ error: "Unauthorized" }, 401);
+		const userId = getUserId(c);
 		const updated = deps.checkinRepo.markAllRead(userId);
 		return c.json({ ok: true, updated });
 	});
 
 	coach.get("/checkins", async (c) => {
-		const userId = requireUser(c);
-		if (!userId) return c.json({ error: "Unauthorized" }, 401);
+		const userId = getUserId(c);
 		const timezone = deps.getTimezone(userId) || "UTC";
 
 		const limitRaw = c.req.query("limit");
@@ -171,24 +160,21 @@ export function createCoachRoutes(deps: CoachRouteDeps) {
 	});
 
 	coach.get("/checkins/:id", async (c) => {
-		const userId = requireUser(c);
-		if (!userId) return c.json({ error: "Unauthorized" }, 401);
+		const userId = getUserId(c);
 		const record = deps.checkinRepo.getById(userId, c.req.param("id"));
 		if (!record) return c.json({ error: "Check-in not found" }, 404);
 		return c.json(await serializeCheckin(userId, record));
 	});
 
 	coach.post("/checkins/:id/read", async (c) => {
-		const userId = requireUser(c);
-		if (!userId) return c.json({ error: "Unauthorized" }, 401);
+		const userId = getUserId(c);
 		const record = deps.checkinRepo.markRead(userId, c.req.param("id"));
 		if (!record) return c.json({ error: "Check-in not found" }, 404);
 		return c.json({ checkin: await serializeCheckin(userId, record) });
 	});
 
 	coach.post("/checkins/:id/dismiss", async (c) => {
-		const userId = requireUser(c);
-		if (!userId) return c.json({ error: "Unauthorized" }, 401);
+		const userId = getUserId(c);
 		const record = deps.checkinRepo.markDismissed(userId, c.req.param("id"));
 		if (!record) return c.json({ error: "Check-in not found" }, 404);
 		return c.json({ checkin: await serializeCheckin(userId, record) });

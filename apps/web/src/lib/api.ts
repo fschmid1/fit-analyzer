@@ -3,6 +3,7 @@ import {
 	type ActivityListItem,
 	type ActivityStats,
 	type AnalysisStatus,
+	type AppendTrainerMessagesBody,
 	type AthleteProfile,
 	type CoachCheckin,
 	type CoachCheckinsResponse,
@@ -77,17 +78,42 @@ async function request<T>(
 	return data;
 }
 
-async function requestSettings<T>(
-	body: unknown,
-	pick: (settings: UserSettingsResponse) => T,
+/** Delete a resource; one that is already gone counts as deleted. */
+async function requestDelete(
+	path: string,
 	fallbackError: string,
-): Promise<T> {
-	const settings = await request<UserSettingsResponse>(
+): Promise<void> {
+	const res = await fetch(`${API_BASE}${path}`, { method: "DELETE" });
+	if (res.ok || res.status === 404) return;
+	const data = (await res.json().catch(() => ({}))) as { error?: string };
+	throw new Error(data.error ?? fallbackError);
+}
+
+/** Fields `PATCH /me/settings` accepts; the server leaves absent ones alone. */
+export type UserSettingsPatch = UpdateAthleteProfileBody & {
+	enabled?: boolean;
+	thresholdKm?: number;
+	ntfyTopic?: string;
+	coachModel?: string;
+	coachVerbosity?: CoachVerbosity;
+	coachInstructions?: string;
+	favoriteModels?: string[];
+	owUserId?: string;
+	healthSource?: HealthSource;
+	planRefreshEnabled?: boolean;
+	proactive?: UpdateProactiveSettingsBody;
+	stravaAutoDescription?: StravaDescriptionMode;
+};
+
+/** Resolves to all settings as stored after the change. */
+export async function updateUserSettings(
+	patch: UserSettingsPatch,
+): Promise<UserSettingsResponse> {
+	return request(
 		"/me/settings",
-		jsonInit("PATCH", body),
-		fallbackError,
+		jsonInit("PATCH", patch),
+		"Failed to save settings",
 	);
-	return pick(settings);
 }
 
 export interface UserInfo {
@@ -173,56 +199,10 @@ export async function fetchZones(): Promise<ZonesResponse> {
 	return request("/me/zones", { cache: "no-store" }, "Failed to fetch zones");
 }
 
-export async function updateWaxedChainReminderSettings(input: {
-	enabled: boolean;
-	thresholdKm: number;
-	ntfyTopic: string;
-}): Promise<WaxedChainReminderSettings> {
-	return requestSettings(
-		input,
-		(s) => s.waxedChainReminder,
-		"Failed to update settings",
-	);
-}
-
-export async function updateCoachModelSettings(input: {
-	coachModel: string;
-}): Promise<CoachModelSettings> {
-	return requestSettings(
-		{ coachModel: input.coachModel },
-		(s) => s.coachModel,
-		"Failed to update settings",
-	);
-}
-
-export async function updateCoachVerbosity(input: {
-	verbosity: CoachVerbosity;
-}): Promise<CoachVerbosity> {
-	return requestSettings(
-		{ coachVerbosity: input.verbosity },
-		(s) => s.coachVerbosity,
-		"Failed to update settings",
-	);
-}
-
-export async function updateCoachInstructions(input: {
-	instructions: string;
-}): Promise<string> {
-	return requestSettings(
-		{ coachInstructions: input.instructions },
-		(s) => s.coachInstructions,
-		"Failed to update settings",
-	);
-}
-
 export async function updateFavoriteModels(
 	favoriteModels: string[],
 ): Promise<string[]> {
-	return requestSettings(
-		{ favoriteModels },
-		(s) => s.favoriteModels,
-		"Failed to update favorites",
-	);
+	return (await updateUserSettings({ favoriteModels })).favoriteModels;
 }
 
 export async function resetWaxedChainReminderProgress(): Promise<WaxedChainReminderSettings> {
@@ -241,16 +221,6 @@ export async function sendWaxedChainReminderTest(): Promise<void> {
 		"/me/settings/waxed-chain/send-test",
 		{ method: "POST" },
 		"Failed to send test notification",
-	);
-}
-
-export async function updateOpenwearablesSettings(input: {
-	owUserId: string;
-}): Promise<OpenwearablesSettings> {
-	return requestSettings(
-		{ owUserId: input.owUserId },
-		(s) => s.openwearables,
-		"Failed to update settings",
 	);
 }
 
@@ -273,24 +243,33 @@ export async function fetchTrainingSessions(): Promise<CrossTrainingSession[]> {
 	return data.sessions;
 }
 
-export async function fetchActivity(id: string): Promise<
-	ParsedActivity & {
-		id: string;
-		intervals: Interval[];
-		intervalMinutes: string;
-		customRanges: [number, number][];
-		analysis?: string | null;
-		analysisToolCalls?: UIToolCall[];
-		analysisStatus: AnalysisStatus;
-		analysisError: string | null;
-	}
-> {
-	const res = await fetch(`${API_BASE}/activities/${id}`);
-	if (!res.ok) throw new Error("Failed to fetch activity");
-	const data = await res.json();
+export interface ActivityDetail extends ParsedActivity {
+	id: string;
+	intervals: Interval[];
+	intervalMinutes: string;
+	customRanges: [number, number][];
+	analysis: string | null;
+	analysisToolCalls?: UIToolCall[];
+	analysisStatus: AnalysisStatus;
+	analysisError: string | null;
+}
+
+type StoredActivityDetail = Omit<ActivityDetail, "records"> & {
+	records: StoredRecord[];
+};
+
+export async function fetchActivity(
+	id: string,
+	signal?: AbortSignal,
+): Promise<ActivityDetail> {
+	const data = await request<StoredActivityDetail>(
+		`/activities/${id}`,
+		{ signal },
+		"Failed to fetch activity",
+	);
 	return {
 		id: data.id,
-		records: data.records.map((r: StoredRecord) => ({
+		records: data.records.map((r) => ({
 			...r,
 			timestamp: new Date(r.timestamp),
 		})),
@@ -306,23 +285,28 @@ export async function fetchActivity(id: string): Promise<
 	};
 }
 
+type AnalysisStreamChunk =
+	| { type: "RUN_ERROR"; error?: { message?: string } }
+	| { type: "TEXT_MESSAGE_CONTENT"; delta?: string }
+	| ToolStreamChunk;
+
 export interface StreamActivityAnalysisCallbacks {
 	onText?: (text: string) => void;
 	onToolChunk?: (chunk: ToolStreamChunk) => void;
-	onError?: (error: { message: string }) => void;
 }
 
 /**
  * Watch the coach's analysis of one ride. The analysis runs on the server;
  * this only attaches to it. A page that reopens mid-analysis attaches to the
- * same run and receives its chunks from the beginning.
+ * same run and receives its chunks from the beginning. Rejects when the run
+ * reports an error.
  */
 export async function streamActivityAnalysis(
 	activityId: string,
 	callbacks: StreamActivityAnalysisCallbacks,
 	signal?: AbortSignal,
 	options: { regenerate?: boolean } = {},
-): Promise<{ text: string; toolCalls: UIToolCall[]; complete: boolean }> {
+): Promise<{ text: string; complete: boolean }> {
 	const res = await fetch(
 		`${API_BASE}/trainer/analyze/${activityId}${options.regenerate ? "?regenerate=true" : ""}`,
 		{ method: "POST", signal },
@@ -338,7 +322,6 @@ export async function streamActivityAnalysis(
 	const decoder = new TextDecoder();
 	let buffer = "";
 	let accumulated = "";
-	const toolCalls: UIToolCall[] = [];
 
 	while (true) {
 		const { done, value } = await reader.read();
@@ -356,65 +339,28 @@ export async function streamActivityAnalysis(
 			const payload = dataLine.slice(6).trim();
 			if (payload === "[DONE]") {
 				callbacks.onText?.(accumulated);
-				return { text: accumulated, toolCalls, complete: true };
+				return { text: accumulated, complete: true };
 			}
 			if (!payload) continue;
+			let chunk: AnalysisStreamChunk;
 			try {
-				const chunk = JSON.parse(payload) as
-					| {
-							type: string;
-							delta?: string;
-							content?: string;
-							error?: { message?: string };
-					  }
-					| ToolStreamChunk;
-
-				if (chunk.type === "RUN_ERROR") {
-					const message =
-						"error" in chunk && chunk.error?.message
-							? chunk.error.message
-							: "Analysis stream reported an error";
-					callbacks.onError?.({ message });
-					throw new Error(message);
-				}
-
-				if (chunk.type === "TEXT_MESSAGE_CONTENT") {
-					const delta =
-						typeof (chunk as { delta?: string }).delta === "string"
-							? (chunk as { delta: string }).delta
-							: typeof (chunk as { content?: string }).content === "string"
-								? (chunk as { content: string }).content
-								: "";
-					accumulated += delta;
-					callbacks.onText?.(accumulated);
-				}
-
-				if (chunk.type === "TOOL_RESULT") {
-					const toolChunk = chunk as ToolStreamChunk;
-					callbacks.onToolChunk?.(toolChunk);
-					const existing = toolCalls.find((t) => t.id === toolChunk.toolCallId);
-					const incoming: UIToolCall = {
-						id: toolChunk.toolCallId,
-						name: toolChunk.toolName,
-						arguments: existing?.arguments ?? {},
-						status: toolChunk.error ? "error" : "done",
-						result: {
-							id: toolChunk.toolCallId,
-							name: toolChunk.toolName,
-							content: toolChunk.content,
-							display: toolChunk.display,
-							error: toolChunk.error,
-						},
-					};
-					const idx = toolCalls.findIndex((t) => t.id === incoming.id);
-					if (idx === -1) {
-						toolCalls.push(incoming);
-					} else {
-						toolCalls[idx] = incoming;
-					}
-				}
+				chunk = JSON.parse(payload);
 			} catch {
 				// Ignore malformed chunks so the stream stays resilient.
+				continue;
+			}
+
+			if (chunk.type === "RUN_ERROR") {
+				throw new Error(
+					chunk.error?.message ?? "Analysis stream reported an error",
+				);
+			}
+			if (chunk.type === "TEXT_MESSAGE_CONTENT") {
+				accumulated += chunk.delta ?? "";
+				callbacks.onText?.(accumulated);
+			}
+			if (chunk.type === "TOOL_RESULT") {
+				callbacks.onToolChunk?.(chunk);
 			}
 		}
 	}
@@ -427,7 +373,7 @@ export async function streamActivityAnalysis(
 	// is still running or has failed elsewhere; the text gathered so far is
 	// not a finished report.
 	callbacks.onText?.(accumulated);
-	return { text: accumulated, toolCalls, complete: false };
+	return { text: accumulated, complete: false };
 }
 
 export async function saveActivityToServer(
@@ -463,9 +409,7 @@ export async function updateIntervals(
 }
 
 export async function deleteActivity(id: string): Promise<void> {
-	const res = await fetch(`${API_BASE}/activities/${id}`, { method: "DELETE" });
-	if (!res.ok && res.status !== 404)
-		throw new Error("Failed to delete activity");
+	await requestDelete(`/activities/${id}`, "Failed to delete activity");
 }
 
 // ─── Threads ─────────────────────────────────────────────────────────────────
@@ -473,10 +417,12 @@ export async function deleteActivity(id: string): Promise<void> {
 export async function fetchThreads(
 	activityId: string,
 ): Promise<TrainerThread[]> {
-	const res = await fetch(`${API_BASE}/trainer/threads/${activityId}`);
-	if (!res.ok) return [];
-	const data = await res.json();
-	return data.threads ?? [];
+	const data = await request<{ threads: TrainerThread[] }>(
+		`/trainer/threads/${activityId}`,
+		undefined,
+		"Failed to load threads",
+	);
+	return data.threads;
 }
 
 export async function createThread(
@@ -484,13 +430,11 @@ export async function createThread(
 	name: string,
 	coachModel?: string,
 ): Promise<TrainerThread> {
-	const res = await fetch(`${API_BASE}/trainer/threads/${activityId}`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ name, coachModel }),
-	});
-	if (!res.ok) throw new Error("Failed to create thread");
-	const data = await res.json();
+	const data = await request<{ thread: TrainerThread }>(
+		`/trainer/threads/${activityId}`,
+		jsonInit("POST", { name, coachModel }),
+		"Failed to create thread",
+	);
 	return data.thread;
 }
 
@@ -499,25 +443,27 @@ export async function appendAnalysisToThread(
 	analysis: string,
 	toolCalls?: UIToolCall[],
 ): Promise<void> {
-	const history = await fetchTrainerHistory(threadId, undefined, { limit: 1 });
-	const now = new Date().toISOString();
-	const newMessages: TrainerMessage[] = [
-		{
-			id: randomUUID(),
-			role: "user",
-			content:
-				"Here is the generated analysis for this ride. Let's discuss it and dig deeper where useful.",
-			createdAt: now,
-		},
-		{
-			id: randomUUID(),
-			role: "assistant",
-			content: analysis,
-			createdAt: now,
-			...(toolCalls && toolCalls.length > 0 ? { toolCalls } : {}),
-		},
-	];
-	await saveTrainerHistory(threadId, [...history.messages, ...newMessages]);
+	const body: AppendTrainerMessagesBody = {
+		messages: [
+			{
+				id: randomUUID(),
+				role: "user",
+				content:
+					"Here is the generated analysis for this ride. Let's discuss it and dig deeper where useful.",
+			},
+			{
+				id: randomUUID(),
+				role: "assistant",
+				content: analysis,
+				...(toolCalls && toolCalls.length > 0 ? { toolCalls } : {}),
+			},
+		],
+	};
+	await request(
+		`/trainer/history/${threadId}/messages`,
+		jsonInit("POST", body),
+		"Failed to add the analysis to the thread",
+	);
 }
 
 export async function createThreadWithAnalysis(
@@ -536,37 +482,30 @@ export async function renameThread(
 	threadId: string,
 	name: string,
 ): Promise<void> {
-	await fetch(`${API_BASE}/trainer/threads/${threadId}`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ name }),
-	});
+	await request(
+		`/trainer/threads/${threadId}`,
+		jsonInit("PATCH", { name }),
+		"Failed to rename thread",
+	);
 }
 
 export async function updateThreadModel(
 	threadId: string,
 	coachModel: string,
 ): Promise<void> {
-	await fetch(`${API_BASE}/trainer/threads/${threadId}`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ coachModel }),
-	});
-}
-
-export async function updateThreadContextTokens(
-	threadId: string,
-	contextTokens: number,
-): Promise<void> {
-	await fetch(`${API_BASE}/trainer/threads/${threadId}`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ contextTokens }),
-	});
+	await request(
+		`/trainer/threads/${threadId}`,
+		jsonInit("PATCH", { coachModel }),
+		"Failed to change the thread's model",
+	);
 }
 
 export async function deleteThread(threadId: string): Promise<void> {
-	await fetch(`${API_BASE}/trainer/threads/${threadId}`, { method: "DELETE" });
+	await request(
+		`/trainer/threads/${threadId}`,
+		{ method: "DELETE" },
+		"Failed to delete thread",
+	);
 }
 
 export async function getMostRecentThread(
@@ -577,6 +516,14 @@ export async function getMostRecentThread(
 	return threads.reduce((latest, t) =>
 		new Date(t.updatedAt) > new Date(latest.updatedAt) ? t : latest,
 	);
+}
+
+/** The thread was deleted, has expired or belongs to someone else. */
+export class ThreadNotFoundError extends Error {
+	constructor() {
+		super("Thread not found");
+		this.name = "ThreadNotFoundError";
+	}
 }
 
 export async function fetchTrainerHistory(
@@ -590,36 +537,49 @@ export async function fetchTrainerHistory(
 	const qs = params.toString();
 	const url = `${API_BASE}/trainer/history/${threadId}${qs ? `?${qs}` : ""}`;
 	const res = await fetch(url, { signal });
-	if (!res.ok)
-		return {
-			threadId,
-			messages: [],
-			updatedAt: new Date().toISOString(),
-			nextCursor: null,
-			hasMore: false,
-			total: 0,
-			activeStreamId: null,
-		};
+	if (res.status === 404) throw new ThreadNotFoundError();
+	if (!res.ok) throw new Error("Failed to load messages");
 	return res.json();
 }
 
 /** Ask the server to stop the coach run behind a stream. The run outlives the page, so detaching is not enough. */
 export async function cancelTrainerStream(streamId: string): Promise<void> {
-	await fetch(`${API_BASE}/trainer/chat/${streamId}`, {
+	const res = await fetch(`${API_BASE}/trainer/chat/${streamId}`, {
 		method: "DELETE",
-		credentials: "same-origin",
 	});
+	// 404: the run is already over.
+	if (!res.ok && res.status !== 404) {
+		throw new Error("Failed to stop the coach's reply");
+	}
 }
 
-export async function saveTrainerHistory(
+/**
+ * Delete every message after `messageId`, which is kept, and drop any run
+ * still answering the thread. Returns how many messages were deleted.
+ */
+export async function truncateTrainerHistory(
 	threadId: string,
-	messages: TrainerMessage[],
-): Promise<void> {
-	await fetch(`${API_BASE}/trainer/history/${threadId}`, {
-		method: "PUT",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ messages }),
-	});
+	messageId: string,
+): Promise<number> {
+	const { deleted } = await request<{ deleted: number }>(
+		`/trainer/history/${threadId}/after/${encodeURIComponent(messageId)}`,
+		{ method: "DELETE" },
+		"Failed to update the thread",
+	);
+	return deleted;
+}
+
+/** Returns how many stored messages were deleted: 0 for one the server never had. */
+export async function deleteTrainerMessage(
+	threadId: string,
+	messageId: string,
+): Promise<number> {
+	const { deleted } = await request<{ deleted: number }>(
+		`/trainer/history/${threadId}/messages/${encodeURIComponent(messageId)}`,
+		{ method: "DELETE" },
+		"Failed to delete message",
+	);
+	return deleted;
 }
 
 export async function compactTrainerHistory(
@@ -669,14 +629,26 @@ export interface StravaStatus {
 }
 
 export async function fetchStravaStatus(): Promise<StravaStatus> {
-	const res = await fetch(`${API_BASE}/strava/status`);
-	if (!res.ok) return { connected: false };
-	return res.json();
+	return request(
+		"/strava/status",
+		{ cache: "no-store" },
+		"Failed to load Strava status",
+	);
+}
+
+export interface SyncResult {
+	imported: number;
+	updated: number;
+	skipped?: number;
+	/** Rides the provider listed but that could not be imported. */
+	failed?: number;
+	/** True when the provider's rate limit ended the sync early. */
+	rateLimited?: boolean;
 }
 
 export async function syncStravaActivities(
 	daysBack: number | "all" = 30,
-): Promise<{ imported: number; updated: number }> {
+): Promise<SyncResult> {
 	return request(
 		`/strava/sync?daysBack=${daysBack}`,
 		{ method: "POST" },
@@ -685,7 +657,11 @@ export async function syncStravaActivities(
 }
 
 export async function disconnectStrava(): Promise<void> {
-	await fetch(`${API_BASE}/strava/disconnect`, { method: "DELETE" });
+	await request(
+		"/strava/disconnect",
+		{ method: "DELETE" },
+		"Failed to disconnect",
+	);
 }
 
 export function connectStrava(options: { reauthorize?: boolean } = {}): void {
@@ -698,11 +674,11 @@ export function connectStrava(options: { reauthorize?: boolean } = {}): void {
 export async function fetchStravaDescriptionPreview(
 	activityId: string,
 ): Promise<StravaDescriptionPreview> {
-	const res = await fetch(
-		`${API_BASE}/activities/${activityId}/strava-description`,
+	return request(
+		`/activities/${activityId}/strava-description`,
+		undefined,
+		"Failed to load Strava description",
 	);
-	if (!res.ok) throw new Error("Failed to load Strava description");
-	return res.json();
 }
 
 /**
@@ -761,25 +737,6 @@ export function removeStravaDescription(
 	});
 }
 
-export async function updateStravaAutoDescription(
-	mode: StravaDescriptionMode,
-): Promise<StravaDescriptionMode> {
-	const res = await fetch(`${API_BASE}/me/settings`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ stravaAutoDescription: mode }),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update settings" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update settings",
-		);
-	}
-	return (data as UserSettingsResponse).stravaAutoDescription;
-}
-
 export async function registerStravaWebhook(): Promise<{ id: number }> {
 	return request(
 		"/strava/webhook/subscription",
@@ -799,15 +756,11 @@ export async function unregisterStravaWebhook(): Promise<void> {
 // ─── Google Calendar ──────────────────────────────────────────────────────────
 
 export async function fetchGoogleCalendarStatus(): Promise<GoogleCalendarStatus> {
-	const res = await fetch(`${API_BASE}/google/status`);
-	if (!res.ok)
-		return {
-			connected: false,
-			calendarId: null,
-			timezone: null,
-			calendarUrl: null,
-		};
-	return res.json();
+	return request(
+		"/google/status",
+		{ cache: "no-store" },
+		"Failed to load Google Calendar status",
+	);
 }
 
 /** Start the Calendar connection flow, carrying the browser-detected
@@ -818,7 +771,11 @@ export function connectGoogleCalendar(): void {
 }
 
 export async function disconnectGoogleCalendar(): Promise<void> {
-	await fetch(`${API_BASE}/google/disconnect`, { method: "DELETE" });
+	await request(
+		"/google/disconnect",
+		{ method: "DELETE" },
+		"Failed to disconnect",
+	);
 }
 
 export async function updateCalendarTimezone(timezone: string): Promise<void> {
@@ -829,39 +786,24 @@ export async function updateCalendarTimezone(timezone: string): Promise<void> {
 	);
 }
 
+/** The stored training timezone, or null when none was set yet. */
 export async function fetchTrainingTimezone(): Promise<string | null> {
-	const res = await fetch(`${API_BASE}/me/training-timezone`, {
-		cache: "no-store",
-	});
-	if (!res.ok) return null;
-	const data = (await res.json()) as { timezone: string | null };
+	const data = await request<{ timezone: string | null }>(
+		"/me/training-timezone",
+		{ cache: "no-store" },
+		"Failed to load timezone",
+	);
 	return data.timezone;
 }
 
 // ─── IntervalsIcu ────────────────────────────────────────────────────────────
 
 export async function fetchIntervalsIcuStatus(): Promise<IntervalsIcuStatus> {
-	const res = await fetch(`${API_BASE}/intervals-icu/status`, {
-		cache: "no-store",
-	});
-	if (!res.ok)
-		return {
-			connected: false,
-			athleteId: null,
-			athleteName: null,
-			keyValid: null,
-			lastSyncAt: null,
-			backfill: {
-				status: "idle",
-				imported: 0,
-				failed: 0,
-				days: null,
-				startedAt: null,
-				finishedAt: null,
-				error: null,
-			},
-		};
-	return res.json();
+	return request(
+		"/intervals-icu/status",
+		{ cache: "no-store" },
+		"Failed to load intervals.icu status",
+	);
 }
 
 export async function connectIntervalsIcu(
@@ -890,7 +832,11 @@ export async function startIntervalsIcuBackfill(
 }
 
 export async function disconnectIntervalsIcu(): Promise<void> {
-	await fetch(`${API_BASE}/intervals-icu/disconnect`, { method: "DELETE" });
+	await request(
+		"/intervals-icu/disconnect",
+		{ method: "DELETE" },
+		"Failed to disconnect",
+	);
 }
 
 export async function syncIntervalsIcuNow(): Promise<{
@@ -932,93 +878,51 @@ export async function refreshTrainingPlan(): Promise<{
 // ─── Training state (ADR-0009) ───────────────────────────────────────────────
 
 export async function fetchTrainingNotes(): Promise<TrainingNote[]> {
-	const res = await fetch(`${API_BASE}/training-state/notes`, {
-		cache: "no-store",
-	});
-	if (!res.ok) throw new Error("Failed to load Training state");
-	const data = (await res.json()) as TrainingNotesResponse;
+	const data = await request<TrainingNotesResponse>(
+		"/training-state/notes",
+		{ cache: "no-store" },
+		"Failed to load Training state",
+	);
 	return data.notes ?? [];
 }
 
 export async function createTrainingNote(
 	input: CreateTrainingNoteBody,
 ): Promise<TrainingNote> {
-	const res = await fetch(`${API_BASE}/training-state/notes`, {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to add Training note" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to add Training note",
-		);
-	}
-	return (data as { note: TrainingNote }).note;
+	const data = await request<{ note: TrainingNote }>(
+		"/training-state/notes",
+		jsonInit("POST", input),
+		"Failed to add Training note",
+	);
+	return data.note;
 }
 
 export async function updateTrainingNote(
 	id: string,
 	input: UpdateTrainingNoteBody,
 ): Promise<TrainingNote> {
-	const res = await fetch(`${API_BASE}/training-state/notes/${id}`, {
-		method: "PATCH",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(input),
-	});
-	const data = await res
-		.json()
-		.catch(() => ({ error: "Failed to update Training note" }));
-	if (!res.ok) {
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to update Training note",
-		);
-	}
-	return (data as { note: TrainingNote }).note;
+	const data = await request<{ note: TrainingNote }>(
+		`/training-state/notes/${id}`,
+		jsonInit("PATCH", input),
+		"Failed to update Training note",
+	);
+	return data.note;
 }
 
 export async function deleteTrainingNote(id: string): Promise<void> {
-	const res = await fetch(`${API_BASE}/training-state/notes/${id}`, {
-		method: "DELETE",
-	});
-	if (!res.ok && res.status !== 404) {
-		const data = await res
-			.json()
-			.catch(() => ({ error: "Failed to delete Training note" }));
-		throw new Error(
-			(data as { error?: string }).error ?? "Failed to delete Training note",
-		);
-	}
+	await requestDelete(
+		`/training-state/notes/${id}`,
+		"Failed to delete Training note",
+	);
 }
 
 export async function fetchRefreshLog(): Promise<PlanRefreshLogEntry[]> {
-	const res = await fetch(`${API_BASE}/training-state/refresh-log`, {
-		cache: "no-store",
-	});
-	if (!res.ok) throw new Error("Failed to load Refresh log");
-	const data = (await res.json()) as PlanRefreshLogResponse;
+	const data = await request<PlanRefreshLogResponse>(
+		"/training-state/refresh-log",
+		{ cache: "no-store" },
+		"Failed to load Refresh log",
+	);
 	return data.entries ?? [];
-}
-
-export async function updatePlanRefreshSettings(input: {
-	enabled: boolean;
-}): Promise<PlanRefreshSettings> {
-	return requestSettings(
-		{ planRefreshEnabled: input.enabled },
-		(s) => s.planRefresh,
-		"Failed to update plan refresh settings",
-	);
-}
-
-export async function updateNtfyTopic(topic: string): Promise<string> {
-	const settings = await requestSettings(
-		{ ntfyTopic: topic },
-		(s) => s,
-		"Failed to update notification topic",
-	);
-	return settings.waxedChainReminder.ntfyTopic;
 }
 
 export interface StravaEventsPage {
@@ -1042,16 +946,11 @@ export async function fetchRouteGpx(routeId: string): Promise<{
 	coordinates: ([number, number] | [number, number, number])[];
 	gpx: string | null;
 }> {
-	const res = await fetch(`${API_BASE}/strava/routes/${routeId}/gpx`);
-	if (!res.ok) return { coordinates: [], gpx: null };
-	const data = (await res.json()) as {
-		coordinates?: ([number, number] | [number, number, number])[];
-		gpx?: string | null;
-	};
-	return {
-		coordinates: data.coordinates ?? [],
-		gpx: data.gpx ?? null,
-	};
+	return request(
+		`/strava/routes/${routeId}/gpx`,
+		undefined,
+		"Failed to load route",
+	);
 }
 
 // ─── Wahoo ────────────────────────────────────────────────────────────────────
@@ -1064,14 +963,16 @@ export interface WahooStatus {
 }
 
 export async function fetchWahooStatus(): Promise<WahooStatus> {
-	const res = await fetch(`${API_BASE}/wahoo/status`);
-	if (!res.ok) return { connected: false };
-	return res.json();
+	return request(
+		"/wahoo/status",
+		{ cache: "no-store" },
+		"Failed to load Wahoo status",
+	);
 }
 
 export async function syncWahooActivities(
 	daysBack: number | "all" = 30,
-): Promise<{ imported: number; updated: number; skipped: number }> {
+): Promise<SyncResult> {
 	return request(
 		`/wahoo/sync?daysBack=${daysBack}`,
 		{ method: "POST" },
@@ -1080,7 +981,11 @@ export async function syncWahooActivities(
 }
 
 export async function disconnectWahoo(): Promise<void> {
-	await fetch(`${API_BASE}/wahoo/disconnect`, { method: "DELETE" });
+	await request(
+		"/wahoo/disconnect",
+		{ method: "DELETE" },
+		"Failed to disconnect",
+	);
 }
 
 export function connectWahoo(): void {
@@ -1236,16 +1141,6 @@ export async function markAllCheckinsRead(): Promise<number> {
 	return data.updated;
 }
 
-export async function updateProactiveSettings(
-	input: UpdateProactiveSettingsBody,
-): Promise<ProactiveSettings> {
-	return requestSettings(
-		{ proactive: input },
-		(s) => s.proactive,
-		"Failed to update proactive coach settings",
-	);
-}
-
 export async function sendProactiveTestNotification(): Promise<void> {
 	await request(
 		"/me/settings/proactive/send-test",
@@ -1256,11 +1151,13 @@ export async function sendProactiveTestNotification(): Promise<void> {
 
 // ─── Health Auto Export ────────────────────────────────────────────────────
 
-export async function fetchHaeStatus(): Promise<{
+export interface HaeStatus {
 	configured: boolean;
 	lastSyncAt?: string | null;
 	healthSource?: HealthSource;
-}> {
+}
+
+export async function fetchHaeStatus(): Promise<HaeStatus> {
 	return request(
 		"/health-auto-export/status",
 		undefined,
@@ -1278,26 +1175,6 @@ export async function generateHaeKey(): Promise<{ apiKey: string }> {
 
 export async function clearHaeSettings(): Promise<void> {
 	await request("/health-auto-export", { method: "DELETE" }, "Failed to clear");
-}
-
-export async function updateHealthSource(
-	healthSource: HealthSource,
-): Promise<HealthAutoExportSettings> {
-	return requestSettings(
-		{ healthSource },
-		(s) => s.healthAutoExport,
-		"Failed to update health source",
-	);
-}
-
-export async function updateAthleteProfile(
-	input: UpdateAthleteProfileBody,
-): Promise<AthleteProfile> {
-	return requestSettings(
-		input,
-		(s) => s.athleteProfile,
-		"Failed to update athlete profile",
-	);
 }
 
 // ─── Zone overrides ────────────────────────────────────────────────────────

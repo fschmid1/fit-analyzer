@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
-import { History } from "lucide-react";
 import type { ProfileChangeEntry } from "@fit-analyzer/shared";
 import { PROFILE_CHANGE_SOURCE_LABELS } from "@fit-analyzer/shared";
 import { fetchProfileChanges } from "../lib/api";
 import { subscribeProfileChanged } from "../lib/profileStore";
-import { SettingsCard } from "./SettingsCard";
+import { SettingsSection } from "../pages/settings/settingsShared";
 
 function formatValue(v: unknown): string {
 	if (v == null) return "—";
@@ -68,13 +67,8 @@ export function ProfileChangelogCard() {
 	const recent = entries.slice(0, 10);
 
 	return (
-		<SettingsCard
-			icon={<History className="w-5 h-5 text-[#a3c6ff]" />}
-			title="Change history"
-			subtitle="Recent profile and zone updates by you or the trainer."
-			loading={loading}
-		>
-			{!loading && recent.length === 0 && (
+		<SettingsSection loading={loading}>
+			{recent.length === 0 && (
 				<p className="text-sm text-[#6f747e]">No changes yet.</p>
 			)}
 			{recent.length > 0 && (
@@ -125,6 +119,6 @@ export function ProfileChangelogCard() {
 					})}
 				</div>
 			)}
-		</SettingsCard>
+		</SettingsSection>
 	);
 }

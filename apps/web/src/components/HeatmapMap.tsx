@@ -3,6 +3,7 @@ import L from "leaflet";
 import "leaflet.heat";
 import { useEffect, useRef } from "react";
 import { MapContainer, useMap } from "react-leaflet";
+import { boundsOf } from "../lib/geo";
 import { BasemapLayer, basemapMapOptions } from "./BasemapLayer";
 
 type HeatLayer = L.Layer & {
@@ -74,17 +75,12 @@ interface FitBoundsProps {
 function FitBounds({ points }: FitBoundsProps) {
 	const map = useMap();
 	useEffect(() => {
-		if (points.length >= 2) {
-			const lats = points.map((p) => p.lat);
-			const lngs = points.map((p) => p.lng);
-			const bounds: [[number, number], [number, number]] = [
-				[Math.min(...lats), Math.min(...lngs)],
-				[Math.max(...lats), Math.max(...lngs)],
-			];
-			map.fitBounds(bounds, { padding: [20, 20] });
-		} else if (points.length === 1) {
+		if (points.length === 1) {
 			map.setView([points[0].lat, points[0].lng], 13);
+			return;
 		}
+		const bounds = boundsOf(points);
+		if (bounds) map.fitBounds(bounds, { padding: [20, 20] });
 	}, [map, points]);
 	return null;
 }

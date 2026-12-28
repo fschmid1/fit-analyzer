@@ -24,13 +24,13 @@ const DEFAULT_COASTING = 5;
 
 interface AutoDetectIntervalsProps {
 	records: ActivityRecord[];
-	onAddInterval: (startSeconds: number, endSeconds: number) => void;
+	onAddIntervals: (ranges: [number, number][]) => void;
 	customIntervals: [number, number][];
 }
 
 export function AutoDetectIntervals({
 	records,
-	onAddInterval,
+	onAddIntervals,
 	customIntervals,
 }: AutoDetectIntervalsProps) {
 	const hasPower =
@@ -102,17 +102,12 @@ export function AutoDetectIntervals({
 		[customIntervals],
 	);
 
-	const anyAvailable = detectedIntervals.some(
+	const available = detectedIntervals.filter(
 		(i) => !isAlreadyAdded(i.startSeconds, i.endSeconds),
 	);
 
-	const handleAddAll = useCallback(() => {
-		for (const interval of detectedIntervals) {
-			if (!isAlreadyAdded(interval.startSeconds, interval.endSeconds)) {
-				onAddInterval(interval.startSeconds, interval.endSeconds);
-			}
-		}
-	}, [detectedIntervals, isAlreadyAdded, onAddInterval]);
+	const handleAddAll = () =>
+		onAddIntervals(available.map((i) => [i.startSeconds, i.endSeconds]));
 
 	if (!hasPower) return null;
 
@@ -221,20 +216,14 @@ export function AutoDetectIntervals({
 								/>
 								<span className="text-xs text-[#9ca1ab]">s</span>
 							</div>
-							{detectedIntervals.length > 0 && anyAvailable && (
+							{available.length > 0 && (
 								<button
 									type="button"
 									onClick={handleAddAll}
 									className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-[#f3f4f6] bg-[#6aa6ff]/20 hover:bg-[#6aa6ff]/30 border border-[#6aa6ff]/30 rounded-lg transition-colors cursor-pointer"
 								>
 									<Plus className="w-3 h-3" />
-									Add all (
-									{
-										detectedIntervals.filter(
-											(i) => !isAlreadyAdded(i.startSeconds, i.endSeconds),
-										).length
-									}
-									)
+									Add all ({available.length})
 								</button>
 							)}
 						</div>
@@ -254,10 +243,9 @@ export function AutoDetectIntervals({
 											key={`detected-${interval.index}`}
 											disabled={added}
 											onClick={() =>
-												onAddInterval(
-													interval.startSeconds,
-													interval.endSeconds,
-												)
+												onAddIntervals([
+													[interval.startSeconds, interval.endSeconds],
+												])
 											}
 											className={`w-full grid grid-cols-[2.5rem_1fr_1fr_4.5rem_4.5rem_4.5rem_4.5rem_4.5rem_2.5rem] gap-2 px-3 py-2 text-xs rounded-lg transition-colors cursor-pointer ${
 												added

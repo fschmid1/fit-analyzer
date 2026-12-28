@@ -23,7 +23,6 @@ import {
 	startPlanRefreshScheduler,
 } from "./lib/planRefreshScheduler.js";
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
-import { runCompareRemovalMigration } from "./lib/compareRemovalMigration.js";
 import { startActivityAnalysisWorker } from "./lib/activityAnalysis.js";
 import { startStravaDescriptionWorker } from "./lib/stravaDescriptionWiring.js";
 import {
@@ -39,9 +38,6 @@ import {
 } from "./lib/proactiveScheduler.js";
 
 initTools();
-
-// One-time Compare-mode removal and Training state extraction (ADR-0009).
-await runCompareRemovalMigration();
 
 // Coach chat threads are throwaway: sweep threads inactive for over 24h.
 expireCoachThreads();

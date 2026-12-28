@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
 	AlertCircle,
 	CheckCircle2,
@@ -7,9 +7,7 @@ import {
 	Link2Off,
 	Loader2,
 	RefreshCw,
-	Settings2,
 } from "lucide-react";
-import type { IntervalsIcuStatus } from "@fit-analyzer/shared";
 import {
 	connectIntervalsIcu,
 	disconnectIntervalsIcu,
@@ -19,9 +17,13 @@ import {
 	syncIntervalsIcuNow,
 } from "../lib/api";
 import { AnimatedButton } from "./AnimatedButton";
-import { ConnectCard } from "./ConnectCard";
 import { TrainingTimezoneField } from "./TrainingTimezoneField";
-import { SettingsBanner } from "../pages/settings/settingsShared";
+import { utcToLocaleString } from "../lib/formatters";
+import { useIntegration } from "../pages/settings/integrationsStatus";
+import {
+	SettingsSection,
+	useSettingsAction,
+} from "../pages/settings/settingsShared";
 
 const BACKFILL_OPTIONS = [
 	{ days: 90, label: "Last 90 days" },
@@ -56,36 +58,18 @@ export function IntervalsIcuConnect({
 	onSynced,
 }: {
 	/** Called after a sync or history import updates activities and sessions. */
-	onSynced?: () => void;
+	onSynced: () => void;
 }) {
-	const [status, setStatus] = useState<IntervalsIcuStatus | null>(null);
-	const [loading, setLoading] = useState(true);
+	const { status, loading, error, setStatus } = useIntegration("intervalsIcu");
+	const { notification, run, isRunning } = useSettingsAction();
 	const [apiKey, setApiKey] = useState("");
 	const [backfillDays, setBackfillDays] = useState(0);
 	const [historyDays, setHistoryDays] = useState(90);
-	const [importing, setImporting] = useState(false);
-	const [connecting, setConnecting] = useState(false);
-	const [disconnecting, setDisconnecting] = useState(false);
-	const [syncing, setSyncing] = useState(false);
 	const [syncResult, setSyncResult] = useState<string | null>(null);
-	const [notification, setNotification] = useState<{
-		type: "success" | "error";
-		message: string;
-	} | null>(null);
-
-	const load = useCallback(async () => {
-		try {
-			setStatus(await fetchIntervalsIcuStatus());
-		} catch {
-			setNotification({ type: "error", message: "Failed to load status." });
-		} finally {
-			setLoading(false);
-		}
-	}, []);
-
-	useEffect(() => {
-		void load();
-	}, [load]);
+	const connecting = isRunning("connect");
+	const disconnecting = isRunning("disconnect");
+	const syncing = isRunning("sync");
+	const importing = isRunning("backfill");
 
 	// Poll while a history import is running so progress moves without a refresh.
 	// A finished run refreshes the history once, so a long import shows up as
@@ -96,74 +80,42 @@ export function IntervalsIcuConnect({
 			void fetchIntervalsIcuStatus()
 				.then((next) => {
 					setStatus(next);
-					if (next.backfill.status !== "running") onSynced?.();
+					if (next.backfill.status !== "running") onSynced();
 				})
 				.catch(() => {});
 		}, 4000);
 		return () => window.clearInterval(id);
-	}, [status?.backfill.status, onSynced]);
+	}, [status?.backfill.status, onSynced, setStatus]);
 
-	useEffect(() => {
-		if (!notification) return;
-		const id = setTimeout(() => setNotification(null), 5000);
-		return () => clearTimeout(id);
-	}, [notification]);
-
-	const handleConnect = async () => {
-		if (!apiKey.trim()) {
-			setNotification({ type: "error", message: "Paste your API key first." });
-			return;
-		}
-		setConnecting(true);
-		try {
+	const handleConnect = () =>
+		run("connect", async () => {
+			if (!apiKey.trim()) throw new Error("Paste your API key first.");
 			const timezone =
 				(await fetchTrainingTimezone()) ??
 				Intl.DateTimeFormat().resolvedOptions().timeZone;
-			const next = await connectIntervalsIcu({
-				apiKey: apiKey.trim(),
-				timezone,
-				backfillDays: backfillDays > 0 ? backfillDays : null,
-			});
-			setStatus(next);
+			setStatus(
+				await connectIntervalsIcu({
+					apiKey: apiKey.trim(),
+					timezone,
+					backfillDays: backfillDays > 0 ? backfillDays : null,
+				}),
+			);
 			setApiKey("");
-			setNotification({
-				type: "success",
-				message:
-					backfillDays > 0
-						? `Connected. Importing ${backfillRangeLabel(backfillDays)} in the background.`
-						: "Connected to intervals.icu.",
-			});
-		} catch (err) {
-			setNotification({
-				type: "error",
-				message: (err as Error).message || "Failed to connect.",
-			});
-		} finally {
-			setConnecting(false);
-		}
-	};
+			return backfillDays > 0
+				? `Connected. Importing ${backfillRangeLabel(backfillDays)} in the background.`
+				: "Connected to intervals.icu.";
+		});
 
-	const handleDisconnect = async () => {
-		setDisconnecting(true);
-		try {
+	const handleDisconnect = () =>
+		run("disconnect", async () => {
 			await disconnectIntervalsIcu();
 			setStatus(await fetchIntervalsIcuStatus());
-			setNotification({
-				type: "success",
-				message:
-					"Disconnected. Planned workouts already on intervals.icu were left in place.",
-			});
-		} catch {
-			setNotification({ type: "error", message: "Failed to disconnect." });
-		} finally {
-			setDisconnecting(false);
-		}
-	};
+			return "Disconnected. Planned workouts already on intervals.icu were left in place.";
+		});
 
-	const handleSync = async () => {
-		setSyncing(true);
-		setSyncResult(null);
-		try {
+	const handleSync = () =>
+		run("sync", async () => {
+			setSyncResult(null);
 			const result = await syncIntervalsIcuNow();
 			const parts: string[] = [];
 			if (result.imported) parts.push(`${result.imported} rides imported`);
@@ -175,61 +127,28 @@ export function IntervalsIcuConnect({
 			parts.push(`${result.skipped} already known`);
 			if (result.failed) parts.push(`${result.failed} failed`);
 			setSyncResult(`${parts.join(", ")}.`);
+			onSynced();
 			setStatus(await fetchIntervalsIcuStatus());
-			onSynced?.();
-		} catch (err) {
-			setNotification({
-				type: "error",
-				message: (err as Error).message || "Sync failed.",
-			});
-		} finally {
-			setSyncing(false);
-		}
-	};
+			return undefined;
+		});
 
-	const handleBackfill = async () => {
-		setImporting(true);
-		try {
-			const next = await startIntervalsIcuBackfill(historyDays);
-			setStatus(next);
-			setNotification({
-				type: "success",
-				message: `Importing ${backfillRangeLabel(historyDays)} in the background.`,
-			});
-		} catch (err) {
-			setNotification({
-				type: "error",
-				message: (err as Error).message || "Failed to start history import.",
-			});
-		} finally {
-			setImporting(false);
-		}
-	};
+	const handleBackfill = () =>
+		run("backfill", async () => {
+			setStatus(await startIntervalsIcuBackfill(historyDays));
+			return `Importing ${backfillRangeLabel(historyDays)} in the background.`;
+		});
 
 	const backfillProgress = status?.backfill;
 	const backfillRunning = backfillProgress?.status === "running";
 	const keyRevoked = status?.connected && status.keyValid === false;
 
 	return (
-		<ConnectCard
-			title="intervals.icu"
-			accent="#0ea5e9"
+		<SettingsSection
 			loading={loading}
-			connected={status?.connected ?? null}
-			statusText={
-				loading
-					? "Checking connection…"
-					: status?.connected
-						? keyRevoked
-							? "Key rejected — reconnect"
-							: `Connected${status.athleteName ? ` · ${status.athleteName}` : ""}`
-						: "Not connected"
-			}
-			icon={<Settings2 className="w-5 h-5 text-[#0ea5e9]" />}
+			error={error}
+			notification={notification}
 		>
-			{notification && <SettingsBanner notification={notification} />}
-
-			{!loading && !status?.connected && (
+			{!status?.connected && (
 				<>
 					<p className="text-xs text-[#9ca1ab]">
 						Connect with a personal API key so the coach can plan workouts on
@@ -295,7 +214,7 @@ export function IntervalsIcuConnect({
 				</>
 			)}
 
-			{!loading && status?.connected && (
+			{status?.connected && (
 				<div className="flex flex-col gap-3">
 					<TrainingTimezoneField />
 					{keyRevoked && (
@@ -332,7 +251,7 @@ export function IntervalsIcuConnect({
 
 					{status.lastSyncAt && (
 						<p className="text-[11px] text-[#8a8f99]">
-							Last activity sync: {new Date(status.lastSyncAt).toLocaleString()}
+							Last activity sync: {utcToLocaleString(status.lastSyncAt)}
 						</p>
 					)}
 
@@ -414,6 +333,6 @@ export function IntervalsIcuConnect({
 					</div>
 				</div>
 			)}
-		</ConnectCard>
+		</SettingsSection>
 	);
 }

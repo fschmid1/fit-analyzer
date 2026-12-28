@@ -89,7 +89,7 @@ function makeProvider(opts: {
 				refreshToken: b.refresh_token,
 				expiresAt,
 				providerUserId: b.athlete?.id ?? b.user?.id ?? null,
-				scope: b.scope,
+				scope: b.scope ?? "",
 			};
 		},
 		fetchProviderUserId: opts.withFetchUser
@@ -379,6 +379,36 @@ describe("OAuth2Flow.getValidToken", () => {
 		} finally {
 			globalThis.fetch = original;
 		}
+	});
+
+	it("shares one refresh between concurrent callers, then allows another", async () => {
+		const store = makeTokenStore();
+		const expired = {
+			userId: "u1",
+			accessToken: "old",
+			refreshToken: "ref",
+			expiresAt: 0,
+			providerUserId: null,
+			scope: "",
+		};
+		store.upsert(expired);
+		const fetchMock = mockFetch([
+			jsonResponse({ access_token: "a1", refresh_token: "r1" }),
+			jsonResponse({ error: "down" }, 500),
+			jsonResponse({ access_token: "a2", refresh_token: "r2" }),
+		]);
+		globalThis.fetch = fetchMock as unknown as typeof fetch;
+		const flow = new OAuth2Flow(makeProvider({}), store);
+
+		expect(
+			await Promise.all([flow.getValidToken("u1"), flow.getValidToken("u1")]),
+		).toEqual(["a1", "a1"]);
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+
+		// A failed refresh is not remembered.
+		store.upsert(expired);
+		await expect(flow.getValidToken("u1")).rejects.toThrow("500");
+		expect(await flow.getValidToken("u1")).toBe("a2");
 	});
 
 	it("throws when the user has no stored token", async () => {

@@ -6,6 +6,7 @@ import { createCoachTriggerRepo } from "./coachTriggerRepo.js";
 import { createProactiveSettingsRepo } from "./proactiveSettings.js";
 import { maybeEnqueueRideDebrief } from "./proactiveTriggers.js";
 import { importActivity } from "./activityImporter.js";
+import { ACTIVITY_TOMBSTONE_SCHEMA } from "./activityTombstones.js";
 import { createCoachRoutes } from "../routes/coach.js";
 import { loadProactiveActivityByRideKey } from "./proactiveActivityQueries.js";
 
@@ -57,6 +58,7 @@ const noSideEffects = {
 
 function setup() {
 	const db = createTestDb();
+	db.exec(ACTIVITY_TOMBSTONE_SCHEMA);
 	db.exec(`
 		CREATE TABLE activities (
 			id TEXT PRIMARY KEY,

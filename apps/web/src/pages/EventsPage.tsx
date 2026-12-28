@@ -13,9 +13,23 @@ import {
 	MapPin,
 	Users,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { EventRouteMap } from "../components/EventRouteMap";
+import {
+	lazy,
+	Suspense,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
+import { ErrorBoundary } from "../components/ErrorBoundary";
+import { PageLoader } from "../components/PageLoader";
 import { fetchRouteGpx, fetchStravaEvents } from "../lib/api";
+
+const EventRouteMap = lazy(() =>
+	import("../components/EventRouteMap").then((m) => ({
+		default: m.EventRouteMap,
+	})),
+);
 
 function formatEventDate(dateStr: string): string {
 	const d = new Date(dateStr);
@@ -75,7 +89,7 @@ function EventCard({ event }: EventCardProps) {
 			return;
 		}
 		setRouteExpanded(true);
-		if (routeCoords || routeError) return;
+		if (routeCoords) return;
 		if (!event.route) return;
 		setRouteLoading(true);
 		setRouteError(false);
@@ -88,7 +102,7 @@ function EventCard({ event }: EventCardProps) {
 		} finally {
 			setRouteLoading(false);
 		}
-	}, [routeExpanded, routeCoords, routeError, event.route]);
+	}, [routeExpanded, routeCoords, event.route]);
 
 	const downloadGpx = useCallback(() => {
 		if (!routeGpx || !event.route) return;
@@ -211,7 +225,11 @@ function EventCard({ event }: EventCardProps) {
 								</div>
 							)}
 							{routeExpanded && !routeLoading && !routeError && routeCoords && (
-								<EventRouteMap coordinates={routeCoords} />
+								<ErrorBoundary>
+									<Suspense fallback={<PageLoader className="h-[300px]" />}>
+										<EventRouteMap coordinates={routeCoords} />
+									</Suspense>
+								</ErrorBoundary>
 							)}
 							{routeExpanded &&
 								!routeLoading &&
@@ -284,7 +302,14 @@ export function EventsPage() {
 
 		const observer = new IntersectionObserver(
 			(entries) => {
-				if (entries[0].isIntersecting && hasMore && !loadingMore && !loading) {
+				// A failed page waits for Retry; reloading it on sight would loop.
+				if (
+					entries[0].isIntersecting &&
+					hasMore &&
+					!loadingMore &&
+					!loading &&
+					!error
+				) {
 					load(pageRef.current + 1);
 				}
 			},
@@ -293,7 +318,7 @@ export function EventsPage() {
 
 		observer.observe(sentinel);
 		return () => observer.disconnect();
-	}, [hasMore, loadingMore, loading, load]);
+	}, [hasMore, loadingMore, loading, error, load]);
 
 	const upcoming = events.filter((e) => !e.isPast);
 	const past = events.filter((e) => e.isPast);
@@ -309,7 +334,7 @@ export function EventsPage() {
 		);
 	}
 
-	if (error) {
+	if (error && events.length === 0) {
 		return (
 			<div className="flex-1 flex items-center justify-center overflow-hidden p-4">
 				<div className="flex flex-col items-center gap-3 text-center max-w-md">
@@ -363,6 +388,23 @@ export function EventsPage() {
 							))}
 						</div>
 					</section>
+				)}
+
+				{error && (
+					<div
+						role="alert"
+						className="flex items-center gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+					>
+						<AlertCircle className="h-4 w-4 shrink-0" />
+						<span className="flex-1">Could not load more events: {error}</span>
+						<button
+							type="button"
+							onClick={() => load(pageRef.current + 1)}
+							className="cursor-pointer text-xs font-medium text-[#f3f4f6] hover:text-white"
+						>
+							Retry
+						</button>
+					</div>
 				)}
 
 				{loadingMore && (

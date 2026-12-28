@@ -3,20 +3,18 @@ import type { ToolDefinition, ToolStreamChunk } from "@fit-analyzer/shared";
 import { isSilentToolName } from "@fit-analyzer/shared";
 import { executeTool, getToolDefinitions } from "./tools/registry.js";
 import type { ToolHandlerContext } from "./tools/registry.js";
-import { createOllamaTrainerStream } from "./ollamaTrainerStream.js";
-import { createTrainerStream } from "./trainerStream.js";
+import { streamOllamaDeltas } from "./ollamaTrainerStream.js";
+import { streamOpenAiDeltas } from "./trainerStream.js";
+import {
+	emitProviderStream,
+	type FinishReason,
+	type ProviderStreamOptions,
+} from "./trainerStreamEmitter.js";
 
 const DEFAULT_MAX_TOOL_ROUNDS = 10;
 
-export interface TrainerToolLoopOptions {
-	baseUrl: string;
-	apiKey: string;
-	model: string;
-	systemPrompt: string;
-	messages: ModelMessage[];
+export interface TrainerToolLoopOptions extends ProviderStreamOptions {
 	provider: "openrouter" | "ollama-cloud";
-	includeReasoning?: boolean;
-	metadata?: Record<string, unknown>;
 	threadId?: string;
 	userId: string;
 	tools?: ToolDefinition[];
@@ -27,7 +25,6 @@ export interface TrainerToolLoopOptions {
 	 */
 	allowedToolNames?: string[];
 	maxToolRounds?: number;
-	abortSignal?: AbortSignal;
 }
 
 type YieldedChunk = StreamChunk | ToolStreamChunk;
@@ -42,23 +39,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function normalizeArgs(input: unknown): Record<string, unknown> | null {
-	if (isRecord(input)) return input;
-	if (typeof input === "string") {
-		const trimmed = input.trim();
-		if (!trimmed) return {};
-		try {
-			const parsed = JSON.parse(trimmed);
-			return isRecord(parsed) ? parsed : null;
-		} catch {
-			return null;
-		}
-	}
-	return null;
-}
-
-function appendAssistantToolCallMessage(
-	messages: ModelMessage[],
+function assistantToolCallMessage(
 	observations: ToolCallObservation[],
 ): ModelMessage {
 	const toolCalls: ToolCall[] = observations.map((o) => ({
@@ -76,6 +57,60 @@ function appendAssistantToolCallMessage(
 	};
 }
 
+/**
+ * Keeps the text of successive rounds apart: each round is a separate provider
+ * reply, but all of them land in one message, where "Let me check." followed by
+ * "## Overview" would otherwise read as one line. Returns the delta to emit,
+ * empty when there is nothing to emit yet.
+ */
+function createRoundJoiner() {
+	let tail = "";
+	let atRoundStart = true;
+	return {
+		startRound() {
+			atRoundStart = true;
+		},
+		next(delta: string): string {
+			let out = delta;
+			if (atRoundStart && tail) {
+				const text = delta.trimStart();
+				if (!text) return "";
+				const separator = tail.endsWith("\n\n")
+					? ""
+					: tail.endsWith("\n")
+						? "\n"
+						: "\n\n";
+				out = separator + text;
+			}
+			atRoundStart = false;
+			tail = (tail + out).slice(-2);
+			return out;
+		},
+	};
+}
+
+/** Settle with `promise`, or reject as soon as `signal` aborts. */
+async function untilAborted<T>(
+	promise: Promise<T>,
+	signal: AbortSignal | undefined,
+): Promise<T> {
+	if (!signal) return promise;
+	signal.throwIfAborted();
+	const aborted = Promise.withResolvers<never>();
+	const onAbort = () => aborted.reject(signal.reason);
+	signal.addEventListener("abort", onAbort, { once: true });
+	try {
+		return await Promise.race([promise, aborted.promise]);
+	} finally {
+		signal.removeEventListener("abort", onAbort);
+	}
+}
+
+/**
+ * Run the coach until it stops asking for tools. Throws when a provider stream
+ * fails or the run is aborted; `withSettledResult` turns that into the
+ * RUN_ERROR a client sees.
+ */
 export async function* createTrainerToolLoop(
 	options: TrainerToolLoopOptions,
 ): AsyncGenerator<YieldedChunk> {
@@ -83,187 +118,118 @@ export async function* createTrainerToolLoop(
 		options.maxToolRounds && options.maxToolRounds > 0
 			? options.maxToolRounds
 			: DEFAULT_MAX_TOOL_ROUNDS;
+	const { abortSignal } = options;
 	const allTools = options.tools ?? getToolDefinitions();
 	const allowedToolNames = new Set(
 		options.allowedToolNames ?? allTools.map((t) => t.name),
 	);
 	const tools = allTools.filter((t) => allowedToolNames.has(t.name));
 	const messages: ModelMessage[] = [...options.messages];
+	const streamDeltas =
+		options.provider === "ollama-cloud"
+			? streamOllamaDeltas
+			: streamOpenAiDeltas;
+	const joiner = createRoundJoiner();
 
-	// Generate a single messageId that all rounds share so the tanstack
-	// processor keeps everything in one assistant message.
-	const sharedMessageId = crypto.randomUUID();
-	// Generate a single runId so the client sees one logical run envelope
-	// across all tool-call rounds. RUN_FINISHED is suppressed for tool_calls
-	// rounds and only emitted once at the very end.
-	const sharedRunId = crypto.randomUUID();
+	// All rounds share one messageId so the tanstack processor keeps everything
+	// in one assistant message, and one runId so the client sees one logical run
+	// envelope. RUN_FINISHED is suppressed for tool_calls rounds and only
+	// emitted once at the very end.
+	const run = {
+		model: options.model,
+		threadId: options.threadId,
+		messageId: crypto.randomUUID(),
+		runId: crypto.randomUUID(),
+	};
 
 	for (let round = 0; round <= maxRounds; round++) {
-		if (options.abortSignal?.aborted) return;
-		const isFirstRound = round === 0;
-		const observations: ToolCallObservation[] = [];
+		abortSignal?.throwIfAborted();
+		joiner.startRound();
 
-		const stream =
-			options.provider === "ollama-cloud"
-				? createOllamaTrainerStream({
-						baseUrl: options.baseUrl,
-						apiKey: options.apiKey,
-						model: options.model,
-						systemPrompt: options.systemPrompt,
-						messages,
-						threadId: options.threadId,
-						tools: tools.length > 0 ? tools : undefined,
-						messageId: sharedMessageId,
-						runId: sharedRunId,
-						abortSignal: options.abortSignal,
-					})
-				: createTrainerStream({
-						baseUrl: options.baseUrl,
-						apiKey: options.apiKey,
-						model: options.model,
-						systemPrompt: options.systemPrompt,
-						messages,
-						includeReasoning: options.includeReasoning,
-						metadata: options.metadata,
-						threadId: options.threadId,
-						tools: tools.length > 0 ? tools : undefined,
-						messageId: sharedMessageId,
-						runId: sharedRunId,
-						abortSignal: options.abortSignal,
-					});
-
-		let finishReason:
-			| "stop"
-			| "length"
-			| "content_filter"
-			| "tool_calls"
-			| null = "stop";
-		let textStarted = false;
-		let textEnded = false;
-		const partialToolCalls = new Map<string, ToolCallObservation>();
+		let finishReason: FinishReason | null = null;
+		const toolCalls = new Map<string, ToolCallObservation>();
 		const silentToolCallIds = new Set<string>();
 
-		for await (const chunk of stream) {
-			if (!isFirstRound && chunk.type === "RUN_STARTED") {
-				// Suppress repeated RUN_STARTED on continuation rounds so the
-				// client only sees a single logical run envelope.
-				continue;
-			}
-
-			if (chunk.type === "TOOL_CALL_START") {
-				const args = normalizeArgs((chunk as { input?: unknown }).input);
-				partialToolCalls.set(chunk.toolCallId, {
-					id: chunk.toolCallId,
-					name: chunk.toolName,
-					arguments: args ?? {},
-				});
-				if (isSilentToolName(chunk.toolName)) {
-					silentToolCallIds.add(chunk.toolCallId);
+		for await (const chunk of emitProviderStream(
+			streamDeltas({ ...options, messages, tools }),
+			run,
+		)) {
+			switch (chunk.type) {
+				case "RUN_STARTED":
+					if (round > 0) continue;
+					break;
+				case "TEXT_MESSAGE_CONTENT": {
+					const delta = joiner.next(chunk.delta);
+					if (delta) yield { ...chunk, delta };
 					continue;
 				}
+				case "TOOL_CALL_START":
+					if (isSilentToolName(chunk.toolName)) {
+						silentToolCallIds.add(chunk.toolCallId);
+						continue;
+					}
+					break;
+				case "TOOL_CALL_ARGS":
+					if (silentToolCallIds.has(chunk.toolCallId)) continue;
+					break;
+				case "TOOL_CALL_END":
+					toolCalls.set(chunk.toolCallId, {
+						id: chunk.toolCallId,
+						name: chunk.toolName,
+						arguments: isRecord(chunk.input) ? chunk.input : {},
+					});
+					if (isSilentToolName(chunk.toolName)) continue;
+					break;
+				case "RUN_FINISHED":
+					finishReason = chunk.finishReason;
+					if (finishReason === "tool_calls") continue;
+					break;
 			}
-
-			if (chunk.type === "TOOL_CALL_ARGS") {
-				if (silentToolCallIds.has(chunk.toolCallId)) continue;
-			}
-
-			if (chunk.type === "TOOL_CALL_END") {
-				const args = normalizeArgs((chunk as { input?: unknown }).input);
-				partialToolCalls.set(chunk.toolCallId, {
-					id: chunk.toolCallId,
-					name: chunk.toolName,
-					arguments: args ?? {},
-				});
-				if (isSilentToolName(chunk.toolName)) {
-					silentToolCallIds.add(chunk.toolCallId);
-					continue;
-				}
-			}
-
-			if (chunk.type === "RUN_FINISHED") {
-				finishReason = chunk.finishReason;
-				if (finishReason === "tool_calls") {
-					continue;
-				}
-			}
-
-			if (chunk.type === "TEXT_MESSAGE_START") {
-				textStarted = true;
-			}
-
-			if (chunk.type === "TEXT_MESSAGE_END") {
-				textEnded = true;
-			}
-
 			yield chunk;
 		}
 
-		// If the stream ended in a text turn without sending TEXT_MESSAGE_END,
-		// emit one so the client sees a well-formed envelope.
-		if (textStarted && !textEnded && finishReason === "stop") {
-			yield {
-				type: "TEXT_MESSAGE_END",
-				messageId: "loop-close",
-				model: options.model,
-				timestamp: Date.now(),
-			};
-		}
+		// The provider stream already emitted RUN_FINISHED, so we're done.
+		if (finishReason !== "tool_calls") return;
 
-		if (finishReason !== "tool_calls") {
-			// Plain stop/length/content_filter — the inner stream already
-			// emitted RUN_FINISHED, so we're done.
-			return;
-		}
-
-		// Preserve order of tool calls as they appeared in the stream.
-		const ordered: ToolCallObservation[] = [];
-		const seen = new Set<string>();
-		for (const obs of partialToolCalls.values()) {
-			if (!seen.has(obs.id)) {
-				seen.add(obs.id);
-				ordered.push(obs);
-			}
-		}
-		observations.push(...ordered);
-
-		if (observations.length === 0) {
-			// Provider reported tool_calls finish reason without any
-			// TOOL_CALL_END — bail out to avoid an infinite loop.
+		if (toolCalls.size === 0) {
+			// Provider reported tool_calls without any payload — bail out to
+			// avoid an infinite loop.
 			yield {
 				type: "RUN_ERROR",
-				runId: sharedRunId,
+				runId: run.runId,
 				error: { message: "Provider requested tool_calls without payload" },
 				timestamp: Date.now(),
 			};
 			return;
 		}
 
-		// Append the assistant message that contained the tool calls.
-		messages.push(appendAssistantToolCallMessage(messages, observations));
+		messages.push(assistantToolCallMessage([...toolCalls.values()]));
 
 		// Execute each tool sequentially and append tool-result messages.
-		for (const obs of observations) {
-			if (options.abortSignal?.aborted) return;
+		for (const call of toolCalls.values()) {
 			const toolContext: ToolHandlerContext = {
 				userId: options.userId,
 				threadId: options.threadId,
 			};
-			const allowed = allowedToolNames.has(obs.name);
+			const allowed = allowedToolNames.has(call.name);
 			const toolResult = allowed
-				? await executeTool(obs.name, obs.arguments, toolContext)
+				? await untilAborted(
+						executeTool(call.name, call.arguments, toolContext),
+						abortSignal,
+					)
 				: {
 						id: "",
-						name: obs.name,
+						name: call.name,
 						content: "",
 						display: null,
-						error: `Tool not allowed: ${obs.name}`,
+						error: `Tool not allowed: ${call.name}`,
 					};
 
-			if (!allowed || !isSilentToolName(obs.name)) {
+			if (!allowed || !isSilentToolName(call.name)) {
 				yield {
 					type: "TOOL_RESULT",
-					toolCallId: obs.id,
-					toolName: obs.name,
+					toolCallId: call.id,
+					toolName: call.name,
 					content: toolResult.content,
 					display: toolResult.display,
 					error: toolResult.error,
@@ -271,14 +237,13 @@ export async function* createTrainerToolLoop(
 				} satisfies ToolStreamChunk;
 			}
 
-			const content = toolResult.error
-				? `Error: ${toolResult.error}`
-				: toolResult.content;
 			messages.push({
 				role: "tool",
-				content,
-				toolCallId: obs.id,
-				name: obs.name,
+				content: toolResult.error
+					? `Error: ${toolResult.error}`
+					: toolResult.content,
+				toolCallId: call.id,
+				name: call.name,
 			});
 		}
 
@@ -287,7 +252,7 @@ export async function* createTrainerToolLoop(
 			// error to the client.
 			yield {
 				type: "RUN_ERROR",
-				runId: sharedRunId,
+				runId: run.runId,
 				error: {
 					message: `Tool loop exceeded ${maxRounds} rounds; aborting`,
 				},

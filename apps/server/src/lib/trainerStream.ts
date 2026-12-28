@@ -1,32 +1,38 @@
-import type { ModelMessage, StreamChunk } from "@tanstack/ai";
-import type { ToolDefinition } from "@fit-analyzer/shared";
+import type { ModelMessage } from "@tanstack/ai";
+import {
+	type FinishReason,
+	openProviderStream,
+	type ProviderDelta,
+	type ProviderStreamOptions,
+	providerErrorMessage,
+	readLines,
+	toFunctionTool,
+} from "./trainerStreamEmitter.js";
 
-type OpenAiCompatibleToolCallDelta = {
-	index?: number;
-	id?: string;
-	type?: "function";
-	function?: {
-		name?: string;
-		arguments?: string;
-	};
-};
+/** OpenAI-compatible chat completions, as OpenRouter serves them. */
 
-type OpenAiCompatibleStreamChunk = {
+type OpenAiStreamChunk = {
+	/** Sent inside a stream that already started with a 200. */
+	error?: unknown;
 	choices?: Array<{
 		delta?: {
-			content?: string;
-			reasoning?: string;
-			reasoning_content?: string;
-			reasoning_text?: string;
-			tool_calls?: OpenAiCompatibleToolCallDelta[];
+			content?: string | null;
+			reasoning?: string | null;
+			reasoning_content?: string | null;
+			reasoning_text?: string | null;
+			tool_calls?: Array<{
+				index?: number;
+				id?: string;
+				function?: { name?: string; arguments?: string };
+			}> | null;
 		};
-		finish_reason?: "stop" | "length" | "content_filter" | "tool_calls" | null;
+		finish_reason?: FinishReason | "error" | null;
 	}>;
 	usage?: {
 		prompt_tokens?: number;
 		completion_tokens?: number;
 		total_tokens?: number;
-	};
+	} | null;
 };
 
 function messageContentToString(
@@ -89,17 +95,6 @@ function toOpenAiContent(
 	});
 }
 
-function toOpenAiTool(tool: ToolDefinition) {
-	return {
-		type: "function" as const,
-		function: {
-			name: tool.name,
-			description: tool.description,
-			parameters: tool.parameters,
-		},
-	};
-}
-
 export function toOpenAiMessages(
 	systemPrompt: string,
 	messages: ModelMessage[],
@@ -120,276 +115,73 @@ export function toOpenAiMessages(
 	return [{ role: "system", content: systemPrompt }, ...mapped];
 }
 
-async function* parseOpenAiSse(
-	response: Response,
-): AsyncGenerator<OpenAiCompatibleStreamChunk> {
-	const reader = response.body?.getReader();
-	if (!reader) throw new Error("Stream body is not readable");
-
-	const decoder = new TextDecoder();
-	let buffer = "";
-
-	while (true) {
-		const { done, value } = await reader.read();
-		if (done) break;
-
-		buffer += decoder.decode(value, { stream: true });
-		const events = buffer.split("\n\n");
-		buffer = events.pop() ?? "";
-
-		for (const event of events) {
-			const lines = event.split("\n");
-			let data: string | undefined;
-			for (const line of lines) {
-				if (line.startsWith("data: ")) {
-					data = line.slice(6).trim();
-				} else if (line.startsWith("event: ") || line.trim() === "") {
-					// Ignore SSE event name / field names and empty lines.
-				} else if (line.trim()) {
-					// Unknown line: don't mistake an event name line for data.
-					data = undefined;
-				}
-			}
-			if (data === undefined) continue;
-			if (!data) continue;
-			if (data === "[DONE]") return;
-			yield JSON.parse(data) as OpenAiCompatibleStreamChunk;
-		}
-	}
-}
-
-interface ToolCallAccumulator {
-	id: string;
-	name: string;
-	arguments: string;
-}
-
-function safeParseArgs(raw: string): Record<string, unknown> | null {
-	if (!raw.trim()) return {};
-	try {
-		const parsed = JSON.parse(raw);
-		if (parsed && typeof parsed === "object") {
-			return parsed as Record<string, unknown>;
-		}
-		return null;
-	} catch {
-		return null;
-	}
-}
-
-export async function* createTrainerStream(options: {
-	baseUrl: string;
-	apiKey: string;
-	model: string;
-	systemPrompt: string;
-	messages: ModelMessage[];
-	includeReasoning?: boolean;
-	metadata?: Record<string, unknown>;
-	threadId?: string;
-	tools?: ToolDefinition[];
-	messageId?: string;
-	runId?: string;
-	abortSignal?: AbortSignal;
-}): AsyncGenerator<StreamChunk> {
-	const runId = options.runId ?? crypto.randomUUID();
-	const messageId = options.messageId ?? crypto.randomUUID();
-	const stepId = crypto.randomUUID();
-	let stepStarted = false;
-	let accumulatedText = "";
-	let accumulatedReasoning = "";
-	let finishReason: "stop" | "length" | "content_filter" | "tool_calls" | null =
-		"stop";
-	let usage:
-		| {
-				promptTokens: number;
-				completionTokens: number;
-				totalTokens: number;
-		  }
-		| undefined;
-
-	const toolCallAccumulators = new Map<number, ToolCallAccumulator>();
-	const toolCallOrder: number[] = [];
-	let toolCallDeltaCount = 0;
-
-	yield {
-		type: "RUN_STARTED",
-		runId,
-		threadId: options.threadId,
-		model: options.model,
-		timestamp: Date.now(),
-	};
-
-	// Emit TEXT_MESSAGE_START immediately so the tanstack processor creates
-	// the assistant message with our ID before any STEP_FINISHED or other
-	// events arrive (otherwise thinking gets its own separate message).
-	yield {
-		type: "TEXT_MESSAGE_START",
-		messageId,
-		role: "assistant",
-		model: options.model,
-		timestamp: Date.now(),
-	};
-
-	const body: Record<string, unknown> = {
-		model: options.model,
-		messages: toOpenAiMessages(options.systemPrompt, options.messages),
-		stream: true,
-	};
-
-	if (options.includeReasoning) {
-		body.include_reasoning = true;
-	}
-
-	if (options.metadata) {
-		body.metadata = options.metadata;
-	}
-
-	if (options.tools && options.tools.length > 0) {
-		body.tools = options.tools.map(toOpenAiTool);
-	}
-
-	const response = await fetch(`${options.baseUrl}/chat/completions`, {
-		method: "POST",
-		headers: {
-			Authorization: `Bearer ${options.apiKey}`,
-			"Content-Type": "application/json",
-		},
-		body: JSON.stringify(body),
-		signal: options.abortSignal,
-	});
-
-	if (!response.ok) {
-		const errorText = await response.text().catch(() => "");
-		throw new Error(
-			`Stream failed: ${response.status} ${response.statusText}${errorText ? ` - ${errorText}` : ""}`,
-		);
-	}
-
-	for await (const chunk of parseOpenAiSse(response)) {
-		const choice = chunk.choices?.[0];
-		const delta = choice?.delta;
-
-		if (options.includeReasoning) {
-			const reasoningDelta =
-				delta?.reasoning ??
-				delta?.reasoning_content ??
-				delta?.reasoning_text ??
-				"";
-			if (reasoningDelta) {
-				if (!stepStarted) {
-					stepStarted = true;
-					yield {
-						type: "STEP_STARTED",
-						stepId,
-						stepType: "thinking",
-						model: options.model,
-						timestamp: Date.now(),
-					};
-				}
-
-				accumulatedReasoning += reasoningDelta;
-				yield {
-					type: "STEP_FINISHED",
-					stepId,
-					delta: reasoningDelta,
-					content: accumulatedReasoning,
-					model: options.model,
-					timestamp: Date.now(),
-				};
-			}
-		}
-
-		const textDelta = delta?.content ?? "";
-		if (textDelta) {
-			accumulatedText += textDelta;
-			yield {
-				type: "TEXT_MESSAGE_CONTENT",
-				messageId,
-				delta: textDelta,
-				content: accumulatedText,
-				model: options.model,
-				timestamp: Date.now(),
-			};
-		}
-
-		if (delta?.tool_calls) {
-			for (const tc of delta.tool_calls) {
-				const idx = tc.index ?? 0;
-				let acc = toolCallAccumulators.get(idx);
-				if (!acc) {
-					acc = {
-						id: tc.id ?? `tool_${crypto.randomUUID()}`,
-						name: tc.function?.name ?? "",
-						arguments: "",
-					};
-					toolCallAccumulators.set(idx, acc);
-					toolCallOrder.push(idx);
-					yield {
-						type: "TOOL_CALL_START",
-						toolCallId: acc.id,
-						toolName: acc.name,
-						timestamp: Date.now(),
-					};
-				}
-				if (tc.id) acc.id = tc.id;
-				if (tc.function?.name) acc.name = tc.function.name;
-				if (tc.function?.arguments) {
-					acc.arguments += tc.function.arguments;
-					toolCallDeltaCount++;
-					yield {
-						type: "TOOL_CALL_ARGS",
-						toolCallId: acc.id,
-						delta: tc.function.arguments,
-						timestamp: Date.now(),
-					};
-				}
-			}
-		}
-
-		if (choice?.finish_reason !== undefined) {
-			finishReason = choice.finish_reason;
-		}
-
-		if (chunk.usage) {
-			usage = {
-				promptTokens: chunk.usage.prompt_tokens ?? 0,
-				completionTokens: chunk.usage.completion_tokens ?? 0,
-				totalTokens: chunk.usage.total_tokens ?? 0,
-			};
-		}
-	}
-
-	// Emit TOOL_CALL_END for every accumulated tool call so the client/UI
-	// can finalize the call's parsed `input`.
-	for (const idx of toolCallOrder) {
-		const acc = toolCallAccumulators.get(idx);
-		if (!acc) continue;
-		yield {
-			type: "TOOL_CALL_END",
-			toolCallId: acc.id,
-			toolName: acc.name,
-			input: safeParseArgs(acc.arguments),
-			timestamp: Date.now(),
-		};
-	}
-
-	const requiresToolContinuation = finishReason === "tool_calls";
-
-	if (!requiresToolContinuation) {
-		yield {
-			type: "TEXT_MESSAGE_END",
-			messageId,
+export async function* streamOpenAiDeltas(
+	options: ProviderStreamOptions,
+): AsyncGenerator<ProviderDelta> {
+	const response = await openProviderStream(
+		`${options.baseUrl}/chat/completions`,
+		options,
+		{
 			model: options.model,
-			timestamp: Date.now(),
+			messages: toOpenAiMessages(options.systemPrompt, options.messages),
+			stream: true,
+			...(options.includeReasoning ? { include_reasoning: true } : {}),
+			...(options.metadata ? { metadata: options.metadata } : {}),
+			...(options.tools?.length
+				? { tools: options.tools.map(toFunctionTool) }
+				: {}),
+		},
+	);
+
+	let finished = false;
+	let hasToolCalls = false;
+
+	for await (const line of readLines(response)) {
+		// Everything else is SSE framing: comments, event names, ids.
+		if (!line.startsWith("data:")) continue;
+		const data = line.slice("data:".length).trim();
+		if (!data) continue;
+		if (data === "[DONE]") {
+			// Some upstreams close the stream without ever giving a reason.
+			if (!finished) {
+				yield { finishReason: hasToolCalls ? "tool_calls" : "stop" };
+			}
+			return;
+		}
+
+		const chunk = JSON.parse(data) as OpenAiStreamChunk;
+		const choice = chunk.choices?.[0];
+		const finishReason = choice?.finish_reason;
+		if (chunk.error || finishReason === "error") {
+			throw new Error(providerErrorMessage(chunk.error));
+		}
+
+		const delta = choice?.delta;
+		if (finishReason) finished = true;
+		if (delta?.tool_calls?.length) hasToolCalls = true;
+
+		yield {
+			reasoning: options.includeReasoning
+				? (delta?.reasoning ??
+					delta?.reasoning_content ??
+					delta?.reasoning_text ??
+					undefined)
+				: undefined,
+			text: delta?.content ?? undefined,
+			toolCalls: delta?.tool_calls?.map((call) => ({
+				key: call.index ?? 0,
+				id: call.id,
+				name: call.function?.name,
+				arguments: call.function?.arguments,
+			})),
+			finishReason: finishReason ?? undefined,
+			usage: chunk.usage
+				? {
+						promptTokens: chunk.usage.prompt_tokens ?? 0,
+						completionTokens: chunk.usage.completion_tokens ?? 0,
+						totalTokens: chunk.usage.total_tokens ?? 0,
+					}
+				: undefined,
 		};
 	}
-
-	yield {
-		type: "RUN_FINISHED",
-		runId,
-		finishReason,
-		usage,
-		model: options.model,
-		timestamp: Date.now(),
-	};
 }

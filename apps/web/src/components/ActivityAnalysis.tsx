@@ -17,6 +17,7 @@ import { addChartHighlight } from "../lib/chartHighlightStore";
 import { mdComponents } from "../components/trainer/markdownComponents";
 import { DotsLoader } from "../components/trainer/DotsLoader";
 import { ToolCallCard } from "../components/trainer/ToolCallCard";
+import { applyToolChunks } from "../components/trainer/trainerHelpers";
 import { streamActivityAnalysis } from "../lib/api";
 
 interface ActivityAnalysisProps {
@@ -75,24 +76,7 @@ export function ActivityAnalysis({
 			}
 		}
 
-		setToolCalls((prev) => {
-			const existing = prev.find((t) => t.id === chunk.toolCallId);
-			const incoming: UIToolCall = {
-				id: chunk.toolCallId,
-				name: chunk.toolName,
-				arguments: existing?.arguments ?? {},
-				status: chunk.error ? "error" : "done",
-				result: {
-					id: chunk.toolCallId,
-					name: chunk.toolName,
-					content: chunk.content,
-					display: chunk.display,
-					error: chunk.error,
-				},
-			};
-			const idx = prev.findIndex((t) => t.id === incoming.id);
-			return idx === -1 ? [...prev, incoming] : prev.with(idx, incoming);
-		});
+		setToolCalls((prev) => applyToolChunks(prev, chunk));
 	}, []);
 
 	/**

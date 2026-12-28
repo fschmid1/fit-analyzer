@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { useChat } from "@tanstack/ai-react";
 import type { UIMessage } from "@tanstack/ai-react";
-import type { MultimodalContent } from "@tanstack/ai-client";
 import type { StreamChunk, ContentPart } from "@tanstack/ai";
 import type {
 	ToolStreamChunk,
 	UIToolCall,
-	ChartHighlight,
 	TrainerAttachmentRef,
+	TrainerChatHistory,
 } from "@fit-analyzer/shared";
 import {
 	ArrowDown,
@@ -27,10 +25,10 @@ import {
 	type ModelEntry,
 } from "@fit-analyzer/shared";
 import {
-	cancelTrainerStream,
+	deleteTrainerMessage,
 	fetchTrainerHistory,
-	saveTrainerHistory,
 	trainerAttachmentUrl,
+	truncateTrainerHistory,
 	uploadTrainerAttachment,
 } from "../../lib/api";
 import {
@@ -38,12 +36,7 @@ import {
 	processAttachmentImage,
 } from "../../lib/attachmentUpload";
 import { createTrainerStreamConnection } from "../../lib/trainerStreamConnection";
-import {
-	clearActiveTrainerStream,
-	clearTrainerDraft,
-	loadActiveTrainerStream,
-	loadTrainerDraft,
-} from "../../lib/trainerStreamState";
+import { ConfirmDialog } from "../ConfirmDialog";
 import { ModelPicker } from "./ModelPicker";
 import {
 	PendingAttachmentStrip,
@@ -51,38 +44,30 @@ import {
 } from "./PendingAttachmentStrip";
 import { AttachmentLightbox } from "./AttachmentLightbox";
 import {
-	applyResumedChunk,
 	applyToolChunks,
-	getAttachmentRefs,
-	getTextContent,
-	isPersistableTrainerMessage,
+	findRetryQuestion,
+	getContentSize,
 	isToolChunk,
-	patchMessagesWithToolCalls,
-	stripTrailingAssistant,
-	streamResumedChat,
-	toTrainerMessage,
 	toUIMessage,
 } from "./trainerHelpers";
-import { useTrainerHistoryPersist } from "./useTrainerHistoryPersist";
+import { applyToolSideEffects } from "./toolSideEffects";
 import { DotsLoader } from "./DotsLoader";
 import { ChatMessageRow } from "./ChatMessageRow";
-import { addChartHighlight } from "../../lib/chartHighlightStore";
-import { notifyProfileChanged } from "../../lib/profileStore";
 
 const PAGE_SIZE = 20;
 const TOP_SENTINEL_THRESHOLD_PX = 200;
+const FOLLOW_THRESHOLD_PX = 80;
 
 interface TrainerChatProps {
 	threadId: string;
 	activityId: string;
-	initialMessages: UIMessage[];
+	/** The newest page of the thread, as the server has it now. */
+	history: TrainerChatHistory;
+	/** Sent as the athlete's first message as soon as the chat is up. */
+	autoSendPrompt: string | null;
+	onAutoSent: () => void;
+	/** Text waiting in the composer when the chat opens; never sent by itself. */
 	initialInput: string;
-	initialToolCalls?: UIToolCall[];
-	initialNextCursor: string | null;
-	initialHasMore: boolean;
-	initialTotal: number;
-	autoSend?: boolean;
-	onBack: () => void;
 	onOpenThreads: () => void;
 	threadModel: string | null;
 	defaultModel: string | null;
@@ -92,17 +77,17 @@ interface TrainerChatProps {
 	onToggleFavorite: (modelId: string) => void;
 }
 
+function errorMessage(err: unknown): string {
+	return err instanceof Error ? err.message : "Something went wrong";
+}
+
 export function TrainerChat({
 	threadId,
 	activityId,
-	initialMessages,
-	initialToolCalls,
+	history,
+	autoSendPrompt,
+	onAutoSent,
 	initialInput,
-	initialNextCursor,
-	initialHasMore,
-	initialTotal,
-	autoSend,
-	onBack,
 	onOpenThreads,
 	threadModel,
 	defaultModel,
@@ -117,56 +102,13 @@ export function TrainerChat({
 	if (connectionRef.current === null) {
 		connectionRef.current = createTrainerStreamConnection(threadId);
 	}
-	const [toolCalls, setToolCalls] = useState<UIToolCall[]>(
-		initialToolCalls ?? [],
-	);
-	useEffect(() => {
-		setToolCalls(initialToolCalls ?? []);
-	}, [initialToolCalls]);
+	const [initialMessages] = useState(() => history.messages.map(toUIMessage));
+	// Results of the tool calls watched live; stored messages carry their own.
+	const [toolCalls, setToolCalls] = useState<UIToolCall[]>([]);
 	const handleChunk = useCallback((chunk: StreamChunk | ToolStreamChunk) => {
 		if (isToolChunk(chunk)) {
 			setToolCalls((prev) => applyToolChunks(prev, chunk));
-			if (
-				chunk.toolName === "highlight_chart" &&
-				chunk.display &&
-				!chunk.error
-			) {
-				const d = chunk.display as {
-					activityId?: string;
-					startSeconds: number;
-					endSeconds: number;
-					label?: string;
-					color?: string;
-				};
-				if (
-					typeof d.startSeconds === "number" &&
-					typeof d.endSeconds === "number" &&
-					d.startSeconds >= 0 &&
-					d.endSeconds >= 0 &&
-					d.endSeconds >= d.startSeconds
-				) {
-					addChartHighlight({
-						activityId: d.activityId,
-						startSeconds: d.startSeconds,
-						endSeconds: d.endSeconds,
-						label: d.label,
-						color: d.color,
-					});
-				} else {
-					console.warn(
-						"Malformed highlight_chart display — skipping:",
-						chunk.display,
-					);
-				}
-			}
-			if (
-				(chunk.toolName === "update_profile" ||
-					chunk.toolName === "set_zones" ||
-					chunk.toolName === "reset_zones") &&
-				!chunk.error
-			) {
-				notifyProfileChanged();
-			}
+			applyToolSideEffects(chunk);
 		}
 	}, []);
 	const {
@@ -181,12 +123,11 @@ export function TrainerChat({
 	} = useChat({
 		connection: connectionRef.current,
 		initialMessages,
-		body: { threadId },
 		onChunk: handleChunk as unknown as (chunk: StreamChunk) => void,
 	});
 
 	const inputRef = useRef(initialInput);
-	const [hasInput, setHasInput] = useState(!!initialInput.trim());
+	const [hasInput, setHasInput] = useState(initialInput.trim() !== "");
 	const imageInputRef = useRef<HTMLInputElement>(null);
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -196,6 +137,7 @@ export function TrainerChat({
 	const [confirmDeleteMessageId, setConfirmDeleteMessageId] = useState<
 		string | null
 	>(null);
+	const [actionError, setActionError] = useState<string | null>(null);
 	const [pendingAttachments, setPendingAttachments] = useState<
 		PendingAttachment[]
 	>([]);
@@ -210,10 +152,10 @@ export function TrainerChat({
 
 	// Pagination state
 	const [nextCursor, setNextCursor] = useState<string | null>(
-		initialNextCursor,
+		history.nextCursor,
 	);
-	const [hasMore, setHasMore] = useState(initialHasMore);
-	const [totalServerMessages, setTotalServerMessages] = useState(initialTotal);
+	const [hasMore, setHasMore] = useState(history.hasMore);
+	const [totalServerMessages, setTotalServerMessages] = useState(history.total);
 	const [loadingMore, setLoadingMore] = useState(false);
 	const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
 	const loadingMoreRef = useRef(false);
@@ -231,65 +173,23 @@ export function TrainerChat({
 	const attachmentsBlindToModel = isKnownTextOnlyModel(activeModel) === true;
 
 	// A coach run belongs to the server, so one that was started earlier (in
-	// this tab or any other) is still going. Pick up its stream and render
-	// it from the beginning; the stored history already holds every turn
-	// that completed before this page loaded.
-	const [resuming, setResuming] = useState(false);
+	// this tab or any other) is still going. Watch it from its beginning; the
+	// stored history already holds the question it answers.
+	const openedRef = useRef(false);
+	const { activeStreamId } = history;
 	useEffect(() => {
-		const activeStream = loadActiveTrainerStream(threadId);
-		if (!activeStream) return;
+		if (openedRef.current) return;
+		openedRef.current = true;
+		if (activeStreamId) {
+			connectionRef.current?.attachNext(activeStreamId);
+			void reload();
+		} else if (autoSendPrompt) {
+			onAutoSent();
+			setTotalServerMessages((n) => n + 2);
+			void sendMessage(autoSendPrompt);
+		}
+	}, [activeStreamId, autoSendPrompt, onAutoSent, reload, sendMessage]);
 
-		const abortController = new AbortController();
-		let baseMessages = stripTrailingAssistant(initialMessages);
-		setMessages(baseMessages);
-		setResuming(true);
-
-		const finish = () => {
-			setResuming(false);
-			clearActiveTrainerStream(threadId);
-			clearTrainerDraft(threadId);
-		};
-		streamResumedChat(
-			activeStream.streamId,
-			(chunk) => {
-				baseMessages = applyResumedChunk(baseMessages, chunk);
-				setMessages(baseMessages);
-
-				if (
-					chunk.type === "RUN_FINISHED" &&
-					chunk.finishReason !== "tool_calls"
-				) {
-					// The reply is persisted by the server; the merged
-					// history is saved when this client's own state settles.
-					finish();
-				}
-				if (chunk.type === "RUN_ERROR") {
-					finish();
-				}
-			},
-			abortController.signal,
-		)
-			// A normal return means the server sent [DONE]: the run is over.
-			// Otherwise this connection dropped while the run carries on;
-			// keep the marker so the next visit reattaches.
-			.then((done) => {
-				setResuming(false);
-				if (done) finish();
-			})
-			.catch((resumeError) => {
-				setResuming(false);
-				if (resumeError instanceof Error && resumeError.name === "AbortError")
-					return;
-				// The run itself is unaffected by this connection failing.
-				console.error("Failed to resume trainer stream:", resumeError);
-			});
-
-		return () => {
-			abortController.abort();
-		};
-	}, [initialMessages, setMessages, threadId]);
-
-	const autoSentRef = useRef(false);
 	const pendingAttachmentsRef = useRef(pendingAttachments);
 	pendingAttachmentsRef.current = pendingAttachments;
 
@@ -302,21 +202,14 @@ export function TrainerChat({
 		[],
 	);
 
-	useEffect(() => {
-		if (!autoSend || autoSentRef.current) return;
-		const text = inputRef.current.trim();
-		if (!text) return;
-		autoSentRef.current = true;
-		inputRef.current = "";
-		if (textareaRef.current) textareaRef.current.value = "";
-		setHasInput(false);
-		sendMessage(text);
-	}, [autoSend, sendMessage]);
-
 	const scrollRafRef = useRef<number>(0);
+	// Whether the athlete was at the bottom before the latest content arrived.
+	const isAtBottomRef = useRef(true);
 	const updateScrollButtons = useCallback(() => {
 		const el = scrollRef.current;
 		if (!el) return;
+		isAtBottomRef.current =
+			el.scrollHeight - el.scrollTop - el.clientHeight < FOLLOW_THRESHOLD_PX;
 		if (scrollRafRef.current) return;
 		scrollRafRef.current = requestAnimationFrame(() => {
 			scrollRafRef.current = 0;
@@ -343,8 +236,8 @@ export function TrainerChat({
 	const isFirstRender = useRef(true);
 	const prevLastMessageId = useRef<string | undefined>(undefined);
 	const lastMessageId = messages[messages.length - 1]?.id;
-	const lastMessageTextLen = messages[messages.length - 1]?.parts?.length ?? 0;
-	// biome-ignore lint/correctness/useExhaustiveDependencies: lastMessageTextLen is intentionally included to re-trigger scroll during streaming updates to the same message id
+	const lastMessageSize = getContentSize(messages[messages.length - 1]);
+	// biome-ignore lint/correctness/useExhaustiveDependencies: lastMessageSize is intentionally included to re-trigger scroll during streaming updates to the same message id
 	useEffect(() => {
 		if (lastMessageId === undefined) {
 			isFirstRender.current = false;
@@ -370,18 +263,11 @@ export function TrainerChat({
 		}
 
 		// Same message, text changed (streaming)
-		const el = scrollRef.current;
-		if (el) {
-			const wasNearBottom =
-				el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-			if (wasNearBottom || status === "submitted") {
-				bottomRef.current?.scrollIntoView({ behavior });
-				setTimeout(updateScrollButtons, 60);
-			} else {
-				updateScrollButtons();
-			}
+		if (isAtBottomRef.current || status === "submitted") {
+			bottomRef.current?.scrollIntoView({ behavior });
 		}
-	}, [lastMessageId, lastMessageTextLen, updateScrollButtons, status]);
+		setTimeout(updateScrollButtons, 60);
+	}, [lastMessageId, lastMessageSize, updateScrollButtons, status]);
 
 	// Infinite scroll: load older pages when sentinel is near the top.
 	const loadOlderMessages = useCallback(async () => {
@@ -440,46 +326,6 @@ export function TrainerChat({
 			void loadOlderMessages();
 		}
 	}, [hasMore, loadOlderMessages, updateScrollButtons]);
-
-	// Before saving, make sure we have the full server history. The local
-	// window may be a paginated subset, and PUT replaces the whole row set.
-	const ensureFullHistory = useCallback(
-		async (current: UIMessage[]): Promise<UIMessage[]> => {
-			if (!hasMore) return current;
-			// Walk all remaining pages so the saved list is complete.
-			let cursor = nextCursor;
-			let safety = 50;
-			const collected: UIMessage[] = [];
-			while (cursor && safety-- > 0) {
-				const page = await fetchTrainerHistory(threadId, undefined, {
-					cursor,
-					limit: PAGE_SIZE,
-				});
-				collected.push(...page.messages.map(toUIMessage));
-				if (!page.hasMore || !page.nextCursor) break;
-				cursor = page.nextCursor;
-			}
-			// Local state wins over server state for any id collisions
-			// (e.g. messages the user just edited or deleted).
-			const byId = new Map<string, UIMessage>();
-			for (const m of collected) byId.set(m.id, m);
-			for (const m of current) byId.set(m.id, m);
-			return [...byId.values()].sort(
-				(a, b) =>
-					new Date(a.createdAt ?? 0).getTime() -
-					new Date(b.createdAt ?? 0).getTime(),
-			);
-		},
-		[hasMore, nextCursor, threadId],
-	);
-
-	useTrainerHistoryPersist(
-		threadId,
-		messages,
-		status,
-		toolCalls,
-		ensureFullHistory,
-	);
 
 	const hasPendingUploads = pendingAttachments.some(
 		(p) => p.status === "processing" || p.status === "uploading",
@@ -605,41 +451,69 @@ export function TrainerChat({
 		[handleSend],
 	);
 
-	const handleConfirmDelete = useCallback(
-		(messageId: string) => {
-			setConfirmDeleteMessageId(null);
-			const nextMessages = messages.filter((m) => m.id !== messageId);
-			setMessages(nextMessages);
-			setTotalServerMessages((n) => Math.max(0, n - 1));
-			(async () => {
-				const full = await ensureFullHistory(
-					patchMessagesWithToolCalls(nextMessages, toolCalls),
-				);
-				const toSave = full
-					.filter((m) => m.role === "user" || m.role === "assistant")
-					.map(toTrainerMessage)
-					.filter(isPersistableTrainerMessage);
-				saveTrainerHistory(threadId, toSave).catch(console.error);
-			})();
-			clearTrainerDraft(threadId);
-		},
-		[messages, setMessages, threadId, ensureFullHistory, toolCalls],
-	);
-
-	// The run lives on the server, so detaching is not enough to stop it:
-	// ask the server to cancel it, otherwise it would finish and be stored
-	// as if the athlete had let it run. Read the marker before stop(),
-	// since stop() aborts the connection and the abort path only detaches.
-	const cancelActiveRun = useCallback(() => {
-		const active = loadActiveTrainerStream(threadId);
+	// The run lives on the server, so detaching is not enough to stop it: it
+	// would finish and be stored as if the athlete had let it run.
+	const cancelActiveRun = useCallback(async () => {
+		const cancelled = connectionRef.current?.cancelRun();
 		stop();
-		if (active) cancelTrainerStream(active.streamId).catch(() => {});
-		clearActiveTrainerStream(threadId);
-	}, [stop, threadId]);
+		await cancelled;
+	}, [stop]);
 
 	const handleStop = useCallback(() => {
-		cancelActiveRun();
+		setActionError(null);
+		cancelActiveRun().catch((err: unknown) => {
+			setActionError(errorMessage(err));
+		});
 	}, [cancelActiveRun]);
+
+	const handleConfirmDelete = useCallback(
+		async (messageId: string) => {
+			setConfirmDeleteMessageId(null);
+			setActionError(null);
+			try {
+				const deleted = await deleteTrainerMessage(threadId, messageId);
+				setMessages(messagesRef.current.filter((m) => m.id !== messageId));
+				setTotalServerMessages((n) => Math.max(0, n - deleted));
+			} catch (err) {
+				setActionError(errorMessage(err));
+			}
+		},
+		[threadId, setMessages],
+	);
+
+	// Asks a question again: the server cuts the thread back to it, then
+	// answers it anew. The question keeps its id and its attachments.
+	const retryingRef = useRef(false);
+	const handleRetry = useCallback(
+		async (messageId: string) => {
+			const retry = findRetryQuestion(messagesRef.current, messageId);
+			if (!retry || retryingRef.current) return;
+			retryingRef.current = true;
+			setActionError(null);
+			try {
+				await cancelActiveRun();
+				const deleted = await truncateTrainerHistory(
+					threadId,
+					retry.question.id,
+				);
+				setMessages(retry.kept);
+				setTotalServerMessages((n) => Math.max(0, n - deleted) + 1);
+			} catch (err) {
+				setActionError(errorMessage(err));
+				return;
+			} finally {
+				retryingRef.current = false;
+			}
+			await reload();
+		},
+		[threadId, cancelActiveRun, setMessages, reload],
+	);
+
+	const handleOpenAttachment = useCallback(
+		(refs: TrainerAttachmentRef[], index: number) =>
+			setLightbox({ refs, index }),
+		[],
+	);
 
 	const isGeneralChat = activityId === "general";
 
@@ -689,7 +563,7 @@ export function TrainerChat({
 					</span>
 					<span className="truncate text-xs text-[#9ca1ab]">
 						{status === "submitted" && "Sending…"}
-						{(status === "streaming" || resuming) && "Responding…"}
+						{status === "streaming" && "Responding…"}
 						{(status === "ready" || status === "error") &&
 							(coachModelName
 								? `${coachModelName} via ${getModelProvider(activeModel) === "ollama-cloud" ? "Ollama Cloud" : "OpenRouter"} · ${totalServerMessages} message${totalServerMessages === 1 ? "" : "s"}`
@@ -739,106 +613,20 @@ export function TrainerChat({
 						</div>
 					)}
 
-					{messages.map((msg, msgIndex) => {
-						const isLastMsg = msg.id === lastMessageId;
-						const isCurrentlyStreaming =
-							isLastMsg && (status === "streaming" || resuming);
-
-						const handleRetry = async () => {
-							const msgText = getTextContent(msg);
-							const msgRefs = getAttachmentRefs(msg);
-							const buildContent = (
-								text: string,
-								refs: TrainerAttachmentRef[],
-							): string | MultimodalContent => {
-								if (refs.length === 0) return text;
-								const parts: ContentPart[] = [];
-								if (text) parts.push({ type: "text", content: text });
-								for (const r of refs) {
-									parts.push({
-										type: "image",
-										source: {
-											type: "url",
-											value: trainerAttachmentUrl(r.id),
-										},
-										metadata: { attachment: r },
-									});
-								}
-								return { content: parts };
-							};
-							const sendContent = buildContent(msgText, msgRefs);
-							if (msg.role === "user") {
-								// Resending supersedes any in-flight run; cancel it on
-								// the server so it cannot append a reply to the
-								// history we are about to truncate.
-								if (isLoading) cancelActiveRun();
-								const truncated = messages.slice(0, msgIndex);
-								setMessages(truncated);
-								const full = await ensureFullHistory(
-									patchMessagesWithToolCalls(truncated, toolCalls),
-								);
-								const toSave = full
-									.filter((m) => m.role === "user" || m.role === "assistant")
-									.map(toTrainerMessage)
-									.filter(isPersistableTrainerMessage);
-								// Await the whole-history PUT: the server appends the
-								// new user turn separately, and a late PUT would
-								// delete the question while keeping its reply.
-								await saveTrainerHistory(threadId, toSave).catch(console.error);
-								setTotalServerMessages((n) => Math.max(0, n - 1));
-								await sendMessage(sendContent);
-								return;
+					{messages.map((msg) => (
+						<ChatMessageRow
+							key={msg.id}
+							msg={msg}
+							isCurrentlyStreaming={
+								msg.id === lastMessageId && status === "streaming"
 							}
-							const isLastAssistant =
-								messages.findLastIndex((m) => m.role === "assistant") ===
-								msgIndex;
-							if (isLastAssistant) {
-								await reload();
-								return;
-							}
-							const lastUserIndex = messages.findLastIndex(
-								(m, idx) => m.role === "user" && idx < msgIndex,
-							);
-							if (lastUserIndex === -1) return;
-							const userMsg = messages[lastUserIndex];
-							const userText = getTextContent(userMsg);
-							const userRefs = getAttachmentRefs(userMsg);
-							const userContent = buildContent(userText, userRefs);
-							// Same as above: superseding the run must cancel it on
-							// the server before the history it writes to is truncated.
-							if (isLoading) cancelActiveRun();
-							const truncated = messages.slice(0, lastUserIndex);
-							setMessages(truncated);
-							const full = await ensureFullHistory(
-								patchMessagesWithToolCalls(truncated, toolCalls),
-							);
-							const toSave = full
-								.filter((m) => m.role === "user" || m.role === "assistant")
-								.map(toTrainerMessage)
-								.filter(isPersistableTrainerMessage);
-							// Await the whole-history PUT before sending: the server
-							// appends the new user turn separately, and a late PUT
-							// would delete the question while keeping its reply.
-							await saveTrainerHistory(threadId, toSave).catch(console.error);
-							setTotalServerMessages((n) => Math.max(0, n - 1));
-							await sendMessage(userContent);
-						};
-
-						return (
-							<ChatMessageRow
-								key={msg.id}
-								msg={msg}
-								msgIndex={msgIndex}
-								isLastMsg={isLastMsg}
-								isCurrentlyStreaming={isCurrentlyStreaming}
-								externalToolCalls={toolCalls}
-								onDelete={() => setConfirmDeleteMessageId(msg.id)}
-								onRetry={handleRetry}
-								attachmentsBlindToModel={attachmentsBlindToModel}
-								onOpenAttachment={(refs, i) => setLightbox({ refs, index: i })}
-							/>
-						);
-					})}
+							externalToolCalls={toolCalls}
+							onDelete={setConfirmDeleteMessageId}
+							onRetry={handleRetry}
+							attachmentsBlindToModel={attachmentsBlindToModel}
+							onOpenAttachment={handleOpenAttachment}
+						/>
+					))}
 
 					{status === "submitted" && (
 						<div className="flex justify-start">
@@ -848,10 +636,10 @@ export function TrainerChat({
 						</div>
 					)}
 
-					{error && (
+					{(actionError || error) && (
 						<div className="flex justify-start">
 							<div className="min-w-0 max-w-[calc(100%-1rem)] overflow-hidden rounded-lg px-4 py-3 text-sm bg-rose-500/10 border border-rose-500/20 text-rose-400 [overflow-wrap:anywhere] sm:max-w-[80%]">
-								Error: {error.message}
+								Error: {actionError ?? error?.message}
 							</div>
 						</div>
 					)}
@@ -883,33 +671,13 @@ export function TrainerChat({
 						)}
 					</div>
 				)}
-				{confirmDeleteMessageId &&
-					createPortal(
-						<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60">
-							<div className="w-72 rounded-lg bg-[#1c1e23] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
-								<p className="text-sm text-[#b6d2ff] mb-4">
-									Are you sure you want to delete this message?
-								</p>
-								<div className="flex justify-end gap-2">
-									<button
-										type="button"
-										onClick={() => setConfirmDeleteMessageId(null)}
-										className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
-									>
-										Cancel
-									</button>
-									<button
-										type="button"
-										onClick={() => handleConfirmDelete(confirmDeleteMessageId)}
-										className="px-3 py-1.5 text-xs text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-lg transition-colors cursor-pointer"
-									>
-										Delete
-									</button>
-								</div>
-							</div>
-						</div>,
-						document.body,
-					)}
+				{confirmDeleteMessageId && (
+					<ConfirmDialog
+						message="Are you sure you want to delete this message?"
+						onConfirm={() => handleConfirmDelete(confirmDeleteMessageId)}
+						onCancel={() => setConfirmDeleteMessageId(null)}
+					/>
+				)}
 			</div>
 
 			{/* Input bar */}
@@ -921,8 +689,8 @@ export function TrainerChat({
 						onRetry={retryPending}
 					/>
 					<textarea
-						ref={textareaRef}
 						defaultValue={initialInput}
+						ref={textareaRef}
 						onChange={(e) => {
 							inputRef.current = e.target.value;
 							const next = !!e.target.value.trim();
@@ -970,7 +738,7 @@ export function TrainerChat({
 							onToggleFavorite={onToggleFavorite}
 						/>
 						<div className="ml-auto">
-							{isLoading || resuming ? (
+							{isLoading ? (
 								<button
 									type="button"
 									onClick={handleStop}

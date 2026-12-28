@@ -53,10 +53,6 @@ const upsertStmt = db.prepare(
 	   updated_at = excluded.updated_at`,
 );
 
-const setKeyValidStmt = db.prepare(
-	"UPDATE intervals_icu_connections SET key_valid = ?, updated_at = datetime('now') WHERE user_id = ?",
-);
-
 const deleteStmt = db.prepare(
 	"DELETE FROM intervals_icu_connections WHERE user_id = ?",
 );
@@ -100,11 +96,6 @@ export function saveIntervalsIcuConnection(
 	upsertStmt.run(userId, input.apiKey, input.athleteId, input.athleteName);
 }
 
-/** Remember whether the stored key last worked, for the settings card. */
-export function setIntervalsIcuKeyValid(userId: string, valid: boolean): void {
-	setKeyValidStmt.run(valid ? 1 : 0, userId);
-}
-
 /** Forget the key. Planned workouts left on intervals.icu survive (ADR-0005). */
 export function deleteIntervalsIcuConnection(userId: string): void {
 	deleteStmt.run(userId);
@@ -141,16 +132,13 @@ export function getIntervalsIcuStatus(userId: string): IntervalsIcuStatus {
 }
 
 /** Users the activity poller should visit: connected, last key still works. */
-export function listPollableIntervalsIcuUsers(): {
-	userId: string;
-	apiKey: string;
-}[] {
-	const rows = db
-		.prepare<{ user_id: string; api_key: string }, []>(
-			"SELECT user_id, api_key FROM intervals_icu_connections WHERE api_key IS NOT NULL AND key_valid IS NOT 0",
+export function listPollableIntervalsIcuUsers(): string[] {
+	return db
+		.prepare<{ user_id: string }, []>(
+			"SELECT user_id FROM intervals_icu_connections WHERE api_key IS NOT NULL AND key_valid IS NOT 0",
 		)
-		.all();
-	return rows.map((r) => ({ userId: r.user_id, apiKey: r.api_key }));
+		.all()
+		.map((row) => row.user_id);
 }
 
 /** Record a clean poll: the poller has caught up, failures reset. */
@@ -214,9 +202,4 @@ export function finishIntervalsIcuBackfill(
 	error: string | null,
 ): void {
 	finishBackfillStmt.run(error ? "error" : "done", error, userId);
-}
-
-/** HTTP Basic credential for the API: username `API_KEY`, password the key. */
-export function intervalsIcuAuthHeader(apiKey: string): string {
-	return `Basic ${btoa(`API_KEY:${apiKey}`)}`;
 }

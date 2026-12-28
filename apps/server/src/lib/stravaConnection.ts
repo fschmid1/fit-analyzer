@@ -1,11 +1,7 @@
 import { db } from "../db.js";
 import { env } from "../env.js";
-import {
-	OAuth2Flow,
-	type OAuth2Provider,
-	type OAuth2TokenStore,
-	type StoredToken,
-} from "./oauth2.js";
+import { OAuth2Flow, type OAuth2Provider } from "./oauth2.js";
+import { createOAuthTokenStore } from "./oauthTokenStore.js";
 
 /**
  * The Strava connection: provider, token table, OAuth flow, and the one place
@@ -21,15 +17,6 @@ interface StravaTokenResponse {
 	expires_at: number;
 	athlete: { id: number };
 	scope?: string;
-}
-
-interface StravaTokenRow {
-	user_id: string;
-	access_token: string;
-	refresh_token: string;
-	expires_at: number;
-	athlete_id: number;
-	scope: string;
 }
 
 /** Scopes the app requests. `activity:write` powers the managed description. */
@@ -58,17 +45,6 @@ export function hasStravaWriteScope(scope: string | null | undefined): boolean {
 	return parseStravaScopes(scope).includes(STRAVA_WRITE_SCOPE);
 }
 
-function rowToToken(row: StravaTokenRow): StoredToken {
-	return {
-		userId: row.user_id,
-		accessToken: row.access_token,
-		refreshToken: row.refresh_token,
-		expiresAt: row.expires_at,
-		providerUserId: row.athlete_id,
-		scope: row.scope,
-	};
-}
-
 export const stravaProvider: OAuth2Provider = {
 	name: "strava",
 	authorizeUrl: "https://www.strava.com/oauth/authorize",
@@ -90,53 +66,10 @@ export const stravaProvider: OAuth2Provider = {
 	},
 };
 
-const getTokenStmt = db.prepare<StravaTokenRow, [string]>(
-	`SELECT user_id, access_token, refresh_token, expires_at, athlete_id, scope
-   FROM strava_tokens WHERE user_id = ?`,
+export const stravaTokenStore = createOAuthTokenStore(
+	db,
+	"strava_tokens",
+	"athlete_id",
 );
-
-const getTokenByAthleteStmt = db.prepare<StravaTokenRow, [number]>(
-	`SELECT user_id, access_token, refresh_token, expires_at, athlete_id, scope
-   FROM strava_tokens WHERE athlete_id = ?`,
-);
-
-const upsertTokenStmt = db.prepare(
-	`INSERT OR REPLACE INTO strava_tokens
-     (user_id, access_token, refresh_token, expires_at, athlete_id, scope, updated_at)
-   VALUES (?, ?, ?, ?, ?, ?, datetime('now'))`,
-);
-
-const updateTokenStmt = db.prepare(
-	`UPDATE strava_tokens
-   SET access_token = ?, refresh_token = ?, expires_at = ?, updated_at = datetime('now')
-   WHERE user_id = ?`,
-);
-
-export const stravaTokenStore: OAuth2TokenStore = {
-	get: (userId) => {
-		const row = getTokenStmt.get(userId);
-		return row ? rowToToken(row) : null;
-	},
-	getByProviderUserId: (athleteId) => {
-		const row = getTokenByAthleteStmt.get(athleteId);
-		return row ? rowToToken(row) : null;
-	},
-	upsert: (token) => {
-		upsertTokenStmt.run(
-			token.userId,
-			token.accessToken,
-			token.refreshToken,
-			token.expiresAt,
-			token.providerUserId ?? 0,
-			token.scope,
-		);
-	},
-	updateTokens: (userId, accessToken, refreshToken, expiresAt) => {
-		updateTokenStmt.run(accessToken, refreshToken, expiresAt, userId);
-	},
-	delete: (userId) => {
-		db.prepare("DELETE FROM strava_tokens WHERE user_id = ?").run(userId);
-	},
-};
 
 export const stravaFlow = new OAuth2Flow(stravaProvider, stravaTokenStore);

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { formatHoursMinutes } from "../../../lib/formatters";
 
 interface ActivityLookupDisplay {
 	id: string;
@@ -30,13 +31,6 @@ interface ActivityLookupDisplay {
 	}>;
 }
 
-function formatDuration(seconds: number): string {
-	const h = Math.floor(seconds / 3600);
-	const m = Math.floor((seconds % 3600) / 60);
-	if (h > 0) return `${h}h ${m}m`;
-	return `${m}m`;
-}
-
 export function renderActivityLookup(display: unknown): ReactNode | null {
 	if (typeof display !== "object" || display === null) return null;
 	const d = display as ActivityLookupDisplay;
@@ -53,7 +47,7 @@ export function renderActivityLookup(display: unknown): ReactNode | null {
 					<div>
 						<span className="text-[#8a8f99]">Duration </span>
 						<span className="text-[#b6d2ff]">
-							{formatDuration(s.totalTimerTime)}
+							{formatHoursMinutes(s.totalTimerTime)}
 						</span>
 					</div>
 				)}

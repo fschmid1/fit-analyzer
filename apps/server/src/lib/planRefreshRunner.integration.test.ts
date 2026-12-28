@@ -3,6 +3,7 @@ import { afterAll, describe, expect, it, mock } from "bun:test";
 type CapturedLoopOptions = {
 	model: string;
 	threadId?: string;
+	abortSignal?: AbortSignal;
 	messages: Array<{ role: string; content: unknown }>;
 };
 
@@ -59,7 +60,6 @@ mock.module("./trainerToolLoop.js", () => ({
 			yield {
 				type: "TEXT_MESSAGE_CONTENT",
 				delta: "Week ahead: two rides.",
-				content: "Week ahead: two rides.",
 			};
 			yield {
 				type: "TOOL_RESULT",
@@ -123,6 +123,8 @@ describe("runPlanRefresh", () => {
 		const captured = loopOptions as CapturedLoopOptions | null;
 		expect(captured?.model).toBe("global-model");
 		expect(captured?.threadId).toBeUndefined();
+		// ADR-0008: every run has a deadline, or it blocks the scheduler.
+		expect(captured?.abortSignal).toBeInstanceOf(AbortSignal);
 		expect(captured?.messages).toHaveLength(1);
 		expect(String(captured?.messages[0].content)).toContain("Training state");
 		expect(String(captured?.messages[0].content)).not.toContain(

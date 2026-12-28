@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { AthleteProfileSettings } from "../components/AthleteProfileSettings";
 import { CoachInstructionsSettings } from "../components/CoachInstructionsSettings";
 import { CoachModelSettings } from "../components/CoachModelSettings";
@@ -13,18 +14,29 @@ import { StravaConnect } from "../components/StravaConnect";
 import { WahooConnect } from "../components/WahooConnect";
 import { WaxedChainReminderSettings } from "../components/WaxedChainReminderSettings";
 import { ZoneOverrideSettings } from "../components/ZoneOverrideSettings";
-import { IntegrationsStatusProvider } from "./settings/integrationsStatus";
-import { EmbeddedSettingsProvider } from "./settings/settingsShared";
+import { useSettings } from "../lib/settingsContext";
+import { useMediaQuery } from "../lib/useMediaQuery";
 import { BoardVariant } from "./settings/BoardVariant";
 import { HeadUnitVariant } from "./settings/HeadUnitVariant";
+import {
+	IntegrationsStatusProvider,
+	type SettingsDomainId,
+	useIntegrationsStatus,
+} from "./settings/integrationsStatus";
+import { SettingsBanner, useAutoNotification } from "./settings/settingsShared";
+
+interface SettingsPageProps {
+	/** Called after a sync changed the ride list. */
+	onActivitiesChanged: () => void;
+}
 
 /** Map a settings domain id to its control body. */
 function DomainBody({
 	id,
 	onSynced,
 }: {
-	id: string;
-	onSynced?: () => void;
+	id: SettingsDomainId;
+	onSynced: () => void;
 }) {
 	switch (id) {
 		case "strava":
@@ -57,19 +69,25 @@ function DomainBody({
 			return <WaxedChainReminderSettings />;
 		case "changelog":
 			return <ProfileChangelogCard />;
-		default:
-			return null;
 	}
 }
 
-function SettingsPageInner({
-	onActivitiesChanged,
-}: {
-	onActivitiesChanged?: () => void;
-}) {
-	const renderDomain = (id: string): React.ReactNode => (
-		<DomainBody id={id} onSynced={onActivitiesChanged} />
-	);
+function SettingsPageInner({ onActivitiesChanged }: SettingsPageProps) {
+	const isWide = useMediaQuery("(min-width: 80rem)");
+	const { oauthResult } = useIntegrationsStatus();
+	const [notification, setNotification] = useAutoNotification();
+	const { refresh } = useSettings();
+
+	useEffect(() => setNotification(oauthResult), [oauthResult, setNotification]);
+
+	// Trainer chat and other tabs change settings too (favorite models, the
+	// profile), so start from what is stored now.
+	useEffect(() => {
+		void refresh();
+	}, [refresh]);
+
+	// Wide screens get the rail and one pane, narrow ones expandable rows.
+	const Layout = isWide ? HeadUnitVariant : BoardVariant;
 
 	return (
 		<div className="flex-1 overflow-y-auto p-3 animate-[fadeIn_0.4s_ease-out]">
@@ -78,25 +96,26 @@ function SettingsPageInner({
 				<p className="text-sm text-[#9ca1ab] mb-3">
 					Manage integrations and preferences
 				</p>
-				{/* Mobile: flat status rows; desktop: head-unit rail + pane */}
-				<BoardVariant renderDomain={renderDomain} />
-				<HeadUnitVariant renderDomain={renderDomain} />
+				{notification && (
+					<div className="mb-3">
+						<SettingsBanner notification={notification} />
+					</div>
+				)}
+				<Layout
+					initialDomain={oauthResult?.id ?? "profile"}
+					renderDomain={(id) => (
+						<DomainBody id={id} onSynced={onActivitiesChanged} />
+					)}
+				/>
 			</div>
 		</div>
 	);
 }
 
-export function SettingsPage({
-	onActivitiesChanged,
-}: {
-	user?: unknown;
-	onActivitiesChanged?: () => void;
-}) {
+export function SettingsPage(props: SettingsPageProps) {
 	return (
 		<IntegrationsStatusProvider>
-			<EmbeddedSettingsProvider value>
-				<SettingsPageInner onActivitiesChanged={onActivitiesChanged} />
-			</EmbeddedSettingsProvider>
+			<SettingsPageInner {...props} />
 		</IntegrationsStatusProvider>
 	);
 }
