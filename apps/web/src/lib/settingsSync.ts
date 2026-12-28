@@ -2,15 +2,15 @@
  * Orders settings reads and writes that overlap. Every response is a full
  * snapshot, so an older one must not replace a newer one:
  * - a read that overlapped a write is fetched again;
- * - a write's response is dropped once a later write has been applied.
+ * - writes are sent one at a time, so the last change made is the last stored
+ *   and every response includes the changes before it.
  */
 export function createSettingsSync<T>(
 	fetchAll: () => Promise<T>,
 	apply: (settings: T) => void,
 ) {
 	let epoch = 0;
-	let writesStarted = 0;
-	let lastApplied = 0;
+	let lastWrite: Promise<unknown> = Promise.resolve();
 
 	return {
 		async load(): Promise<void> {
@@ -24,19 +24,20 @@ export function createSettingsSync<T>(
 			}
 		},
 
-		async write(send: () => Promise<T>): Promise<T> {
-			const seq = ++writesStarted;
+		write(send: () => Promise<T>): Promise<T> {
 			epoch++;
-			try {
-				const settings = await send();
-				if (seq > lastApplied) {
-					lastApplied = seq;
+			const write = lastWrite.then(async () => {
+				try {
+					const settings = await send();
 					apply(settings);
+					return settings;
+				} finally {
+					epoch++;
 				}
-				return settings;
-			} finally {
-				epoch++;
-			}
+			});
+			// A failed write is its caller's to report; the next one still runs.
+			lastWrite = write.catch(() => {});
+			return write;
 		},
 	};
 }

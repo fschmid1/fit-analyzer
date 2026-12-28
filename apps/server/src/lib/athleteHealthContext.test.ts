@@ -1,10 +1,10 @@
 import { describe, expect, it } from "bun:test";
 import { createTestDb } from "./testDb.js";
+import { hasHealthForLocalDate } from "./athleteHealthContext.js";
 import {
-	hasHealthForLocalDate,
 	newestRelevantHealthDateForSource,
 	qualifiesHealthSnapshot,
-} from "./athleteHealthContext.js";
+} from "./healthSource.js";
 
 describe("qualifiesHealthSnapshot", () => {
 	it("qualifies a sleep night, resting HR or HRV", () => {

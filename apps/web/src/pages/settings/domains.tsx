@@ -2,8 +2,7 @@ import type { SettingsDomainId } from "./integrationsStatus";
 
 /**
  * One configurable domain of the settings page: a stable id plus display
- * metadata. Layout variants render the same domain list in their own
- * structure — ids are the contract.
+ * metadata.
  */
 export interface SettingsDomain {
 	id: SettingsDomainId;
@@ -11,15 +10,8 @@ export interface SettingsDomain {
 	name: string;
 	/** Single line describing what the domain controls. */
 	blurb: string;
-	/** Group this domain belongs to; variants decide how to render groups. */
+	/** Group this domain belongs to. */
 	group: (typeof SETTINGS_GROUPS)[number];
-}
-
-/** What the settings page hands to either layout variant. */
-export interface SettingsLayoutProps {
-	/** The domain that is open at first. */
-	initialDomain: SettingsDomainId;
-	renderDomain: (id: SettingsDomainId) => React.ReactNode;
 }
 
 export const SETTINGS_GROUPS = [

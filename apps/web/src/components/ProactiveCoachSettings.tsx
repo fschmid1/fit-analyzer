@@ -51,14 +51,17 @@ function ProactiveCoachForm({ saved }: { saved: ProactiveSettings }) {
 	const settings = draft.value;
 	const { notification, run, isRunning } = useSettingsAction();
 
-	const savePatch = (patch: UpdateProactiveSettingsBody) => {
+	const savePatch = (
+		patch: UpdateProactiveSettingsBody,
+		action: "save" | "quietHours" = "save",
+	) => {
 		const next: ProactiveSettings = {
 			...settings,
 			...patch,
 			kinds: { ...settings.kinds, ...patch.kinds },
 		};
 		draft.set(next);
-		void run("save", async () => {
+		void run(action, async () => {
 			try {
 				await save({ proactive: patch });
 			} finally {
@@ -75,6 +78,9 @@ function ProactiveCoachForm({ saved }: { saved: ProactiveSettings }) {
 			return "Test notification sent.";
 		});
 
+	// Quiet hours save on blur, often because another control is being clicked.
+	// Disabling the controls then would swallow that click; overlapping saves
+	// are sent in order anyway.
 	const disabled = isRunning("save");
 
 	return (
@@ -126,7 +132,7 @@ function ProactiveCoachForm({ saved }: { saved: ProactiveSettings }) {
 							}
 							onBlur={() => {
 								if (settings[key] !== saved[key]) {
-									savePatch({ [key]: settings[key] });
+									savePatch({ [key]: settings[key] }, "quietHours");
 								}
 							}}
 							className={inputClass}

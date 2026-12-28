@@ -68,6 +68,14 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 	const [threads, setThreads] = useState<TrainerThread[] | null>(null);
 	/** The open thread as last read from the server; null while loading. */
 	const [history, setHistory] = useState<TrainerChatHistory | null>(null);
+	// A thread that belongs to a ride is not in the coach's list, so it is
+	// listed for as long as it is open.
+	const openThreadInfo =
+		history && history.threadId === activeThreadId ? history.thread : null;
+	const shownThreads =
+		openThreadInfo && !threads?.some((t) => t.id === openThreadInfo.id)
+			? [...(threads ?? []), openThreadInfo]
+			: (threads ?? []);
 	const [loadError, setLoadError] = useState<string | null>(null);
 	const [loadAttempt, setLoadAttempt] = useState(0);
 	const [actionError, setActionError] = useState<string | null>(null);
@@ -264,30 +272,38 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 		[activityId, threads, openThread, markOnboarded, runAction],
 	);
 
+	const patchThread = useCallback(
+		(threadId: string, patch: Partial<TrainerThread>) => {
+			setThreads(
+				(prev) =>
+					prev?.map((t) => (t.id === threadId ? { ...t, ...patch } : t)) ??
+					null,
+			);
+			setHistory((prev) =>
+				prev?.threadId === threadId
+					? { ...prev, thread: { ...prev.thread, ...patch } }
+					: prev,
+			);
+		},
+		[],
+	);
+
 	const handleRenameThread = useCallback(
 		(threadId: string, name: string) =>
 			runAction(async () => {
 				await renameThread(threadId, name);
-				setThreads(
-					(prev) =>
-						prev?.map((t) => (t.id === threadId ? { ...t, name } : t)) ?? null,
-				);
+				patchThread(threadId, { name });
 			}),
-		[runAction],
+		[runAction, patchThread],
 	);
 
 	const handleModelChange = useCallback(
 		(threadId: string, modelId: string) =>
 			runAction(async () => {
 				await updateThreadModel(threadId, modelId);
-				setThreads(
-					(prev) =>
-						prev?.map((t) =>
-							t.id === threadId ? { ...t, coachModel: modelId } : t,
-						) ?? null,
-				);
+				patchThread(threadId, { coachModel: modelId });
 			}),
-		[runAction],
+		[runAction, patchThread],
 	);
 
 	const handleToggleFavorite = useCallback((modelId: string) => {
@@ -466,7 +482,7 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 				initialInput={prefill?.threadId === activeThreadId ? prefill.text : ""}
 				onOpenThreads={() => setThreadsOpen(true)}
 				threadModel={
-					threads.find((t) => t.id === activeThreadId)?.coachModel ?? null
+					shownThreads.find((t) => t.id === activeThreadId)?.coachModel ?? null
 				}
 				defaultModel={defaultModel}
 				availableModels={availableModels}
@@ -480,7 +496,7 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 	return (
 		<div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden md:flex-row">
 			<ThreadSidebar
-				threads={threads ?? []}
+				threads={shownThreads}
 				activeThreadId={activeThreadId}
 				onSelect={handleSelectThread}
 				onCreate={handleCreateThread}

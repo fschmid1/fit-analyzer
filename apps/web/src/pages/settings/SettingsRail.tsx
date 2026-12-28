@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Activity, ChevronRight } from "lucide-react";
 import {
 	COACH_VERBOSITY_LABELS,
@@ -6,11 +5,7 @@ import {
 } from "@fit-analyzer/shared";
 import { parseUtc } from "../../lib/formatters";
 import { useSettings } from "../../lib/settingsContext";
-import {
-	SETTINGS_DOMAINS,
-	SETTINGS_GROUPS,
-	type SettingsLayoutProps,
-} from "./domains";
+import { SETTINGS_DOMAINS, SETTINGS_GROUPS } from "./domains";
 import {
 	type LedState,
 	type SettingsDomainId,
@@ -107,92 +102,88 @@ function useDomainDetails(): Record<SettingsDomainId, string> {
 	};
 }
 
-/** Wide layout — LED status rail on the left, one section at a time on the right. */
-export function HeadUnitVariant({
-	initialDomain,
-	renderDomain,
-}: SettingsLayoutProps) {
-	const [active, setActive] = useState<SettingsDomainId>(initialDomain);
+/** The wide layout's navigation: every domain with its status light. */
+export function SettingsRail({
+	active,
+	onSelect,
+}: {
+	active: SettingsDomainId;
+	onSelect: (id: SettingsDomainId) => void;
+}) {
 	const leds = useDomainLeds();
 	const details = useDomainDetails();
+
+	return (
+		<nav
+			aria-label="Settings sections"
+			className="w-60 shrink-0 sticky top-2 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#1a1b20]/80 overflow-hidden"
+		>
+			<div className="px-4 pt-4 pb-2 flex items-center gap-2">
+				<Activity className="w-3.5 h-3.5 text-[#6aa6ff]" aria-hidden="true" />
+				<span className="text-[10px] uppercase tracking-[0.18em] text-[#8a8f99]">
+					System status
+				</span>
+			</div>
+			{SETTINGS_GROUPS.map((group) => (
+				<div key={group} className="pb-1">
+					<p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#484c55]">
+						{group}
+					</p>
+					{SETTINGS_DOMAINS.filter((d) => d.group === group).map((d) => {
+						const { id } = d;
+						const selected = id === active;
+						return (
+							<button
+								key={id}
+								type="button"
+								onClick={() => onSelect(id)}
+								aria-current={selected ? "page" : undefined}
+								className={`w-full flex items-center gap-3 px-4 py-2 text-left transition-colors cursor-pointer ${
+									selected
+										? "bg-[#6aa6ff]/10 text-[#f3f4f6]"
+										: "text-[#9ca1ab] hover:bg-[#6aa6ff]/5"
+								}`}
+							>
+								<Led state={leds[id]} />
+								<span className="min-w-0 flex-1">
+									<span className="block text-sm font-medium truncate">
+										{RAIL_NAMES[id] ?? d.name}
+									</span>
+									<span className="block text-[10px] font-mono text-[#484c55] truncate">
+										{details[id]}
+									</span>
+								</span>
+								{selected && (
+									<ChevronRight
+										className="w-3.5 h-3.5 text-[#6aa6ff] shrink-0"
+										aria-hidden="true"
+									/>
+								)}
+							</button>
+						);
+					})}
+				</div>
+			))}
+		</nav>
+	);
+}
+
+/** Title and status of the domain the wide layout shows. */
+export function SettingsPaneHeader({ active }: { active: SettingsDomainId }) {
+	const leds = useDomainLeds();
 	const domain = SETTINGS_DOMAINS.find((d) => d.id === active);
 
 	return (
-		<div className="flex flex-row gap-4 items-start">
-			{/* Rail */}
-			<nav
-				aria-label="Settings sections"
-				className="w-60 shrink-0 sticky top-2 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#1a1b20]/80 overflow-hidden"
-			>
-				<div className="px-4 pt-4 pb-2 flex items-center gap-2">
-					<Activity className="w-3.5 h-3.5 text-[#6aa6ff]" aria-hidden="true" />
-					<span className="text-[10px] uppercase tracking-[0.18em] text-[#8a8f99]">
-						System status
-					</span>
-				</div>
-				{SETTINGS_GROUPS.map((group) => (
-					<div key={group} className="pb-1">
-						<p className="px-4 py-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#484c55]">
-							{group}
-						</p>
-						{SETTINGS_DOMAINS.filter((d) => d.group === group).map((d) => {
-							const { id } = d;
-							const selected = id === active;
-							return (
-								<button
-									key={id}
-									type="button"
-									onClick={() => setActive(id)}
-									aria-current={selected ? "page" : undefined}
-									className={`w-full flex items-center gap-3 px-4 py-2 text-left transition-colors cursor-pointer ${
-										selected
-											? "bg-[#6aa6ff]/10 text-[#f3f4f6]"
-											: "text-[#9ca1ab] hover:bg-[#6aa6ff]/5"
-									}`}
-								>
-									<Led state={leds[id]} />
-									<span className="min-w-0 flex-1">
-										<span className="block text-sm font-medium truncate">
-											{RAIL_NAMES[id] ?? d.name}
-										</span>
-										<span className="block text-[10px] font-mono text-[#484c55] truncate">
-											{details[id]}
-										</span>
-									</span>
-									{selected && (
-										<ChevronRight
-											className="w-3.5 h-3.5 text-[#6aa6ff] shrink-0"
-											aria-hidden="true"
-										/>
-									)}
-								</button>
-							);
-						})}
-					</div>
-				))}
-			</nav>
-
-			{/* Pane */}
-			<section
-				className="flex-1 min-w-0 rounded-2xl border border-[rgba(255,255,255,0.10)] bg-[#1a1b20]/80 p-5"
-				aria-label="Selected settings section"
-			>
-				<header className="flex items-center gap-3 mb-4">
-					<span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6aa6ff] border border-[rgba(255,255,255,0.16)] rounded px-1.5 py-0.5">
-						{domain?.group ?? "Settings"}
-					</span>
-					<h3 className="text-lg font-semibold text-[#f3f4f6]">
-						{domain?.name}
-					</h3>
-					{domain?.group === "Integrations" && (
-						<span className="ml-auto text-xs">
-							<LedLabel state={leds[active]} />
-						</span>
-					)}
-				</header>
-
-				{renderDomain(active)}
-			</section>
-		</div>
+		<header className="flex items-center gap-3 mb-4">
+			<span className="font-mono text-[10px] uppercase tracking-[0.2em] text-[#6aa6ff] border border-[rgba(255,255,255,0.16)] rounded px-1.5 py-0.5">
+				{domain?.group ?? "Settings"}
+			</span>
+			<h3 className="text-lg font-semibold text-[#f3f4f6]">{domain?.name}</h3>
+			{domain?.group === "Integrations" && (
+				<span className="ml-auto text-xs">
+					<LedLabel state={leds[active]} />
+				</span>
+			)}
+		</header>
 	);
 }

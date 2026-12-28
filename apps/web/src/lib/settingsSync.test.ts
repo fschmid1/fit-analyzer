@@ -28,18 +28,27 @@ describe("createSettingsSync", () => {
 		expect(applied).toEqual(["saved", "after save"]);
 	});
 
-	it("ignores an older save that answers last", async () => {
-		const applied: string[] = [];
+	it("sends overlapping saves one after the other, also after a failure", async () => {
+		const events: string[] = [];
 		const slow = Promise.withResolvers<string>();
 		const sync = createSettingsSync(
 			async () => "",
-			(value) => applied.push(value),
+			(value) => events.push(`applied ${value}`),
 		);
-		const older = sync.write(() => slow.promise);
-		await sync.write(async () => "newer");
-		slow.resolve("older");
-		await older;
-		expect(applied).toEqual(["newer"]);
+		const older = sync.write(() => {
+			events.push("sent older");
+			return slow.promise;
+		});
+		const newer = sync.write(async () => {
+			events.push("sent newer");
+			return "newer";
+		});
+		await Promise.resolve();
+		expect(events).toEqual(["sent older"]);
+		slow.reject(new Error("rejected"));
+		await expect(older).rejects.toThrow("rejected");
+		await newer;
+		expect(events).toEqual(["sent older", "sent newer", "applied newer"]);
 	});
 
 	it("keeps the current settings when a save fails", async () => {

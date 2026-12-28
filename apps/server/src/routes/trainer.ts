@@ -34,6 +34,7 @@ import {
 	resolveThreadModel,
 	sanitizeMessagesForModel,
 } from "../lib/providerConfig.js";
+import { toModelHistory } from "../lib/threadModelHistory.js";
 import { threadRepo } from "../lib/threadRepo.js";
 import { expireCoachThreads } from "../lib/threadExpiry.js";
 import { createThreadRuns } from "../lib/threadRuns.js";
@@ -137,74 +138,66 @@ trainer.post("/chat", async (c) => {
 		}
 	}
 	const run = thread
-		? threadRuns.begin(streamId, userId, thread.id, userTurn?.id)
+		? threadRuns.begin(streamId, thread.id, userTurn?.id)
 		: null;
 
-	let started = false;
-	try {
+	async function* runCoach(abortSignal: AbortSignal) {
 		const model = await resolveThreadModel(thread, userId);
-		const providerConfig = await getProviderConfig(model);
-		if (!providerConfig.apiKey) {
-			return c.json(
-				{ error: `${providerConfig.apiKeyEnvName} is not configured` },
-				500,
-			);
-		}
-		const apiKey = providerConfig.apiKey;
+		const { apiKey, apiKeyEnvName, baseUrl, provider, includeReasoning } =
+			await getProviderConfig(model);
+		if (!apiKey) throw new Error(`${apiKeyEnvName} is not configured`);
+
+		const systemPrompt = await buildCoachSystemPrompt(userId);
+
+		// The stored thread is the history the model reads. The client's copy is
+		// only a window on it, without the results of tools it watched live.
+		let modelMessages =
+			thread && userTurn
+				? toModelHistory(messageRepo.getAll(thread.id), userTurn.id)
+				: convertMessagesToModelMessages(sanitizeMessagesForModel(messages));
 
 		// Attachment travel rule (ADR-0001 + apps/server/CONTEXT.md): resolve
 		// attachment URL refs to inline base64 so providers receive bytes they
 		// can't fetch (the attachment endpoint is auth-gated). For known
 		// text-only models, strip image parts entirely — the user still sees
 		// them (persisted refs + UI chip), the provider never does.
-		let modelMessages = convertMessagesToModelMessages(
-			sanitizeMessagesForModel(messages),
-		);
 		modelMessages = hydrateAttachmentSources(modelMessages, db, userId);
 		if (isKnownTextOnlyModel(model) === true) {
 			modelMessages = stripImageParts(modelMessages);
 		}
 
-		const systemPrompt = await buildCoachSystemPrompt(userId);
-		const tools = getToolDefinitions();
-		const metadata = providerConfig.includeReasoning
-			? getKimiRequestMetadata(
-					userId,
-					threadId,
-					getStringBodyValue(body.conversationId),
-				)
-			: undefined;
-
-		if (run?.stopped) return c.json({ error: "Run was cancelled" }, 409);
-
-		startTrainerStreamProducer(streamId, userId, thread?.id, (abortSignal) =>
-			withSettledResult(
-				createTrainerToolLoop({
-					baseUrl: providerConfig.baseUrl,
-					apiKey,
-					model,
-					systemPrompt,
-					messages: modelMessages,
-					provider: providerConfig.provider,
-					includeReasoning: providerConfig.includeReasoning,
-					metadata,
-					threadId: thread?.id,
-					userId,
-					tools,
-					abortSignal,
-				}),
-				(result, outcome) => {
-					if (!thread || !run) return;
-					if (threadRuns.settle(run, result.messageId)) {
-						persistCoachReply(thread.id, userTurn, result, outcome);
-					}
-				},
-			),
-		);
-		started = true;
-	} finally {
-		if (run && !started) threadRuns.settle(run, null);
+		yield* createTrainerToolLoop({
+			baseUrl,
+			apiKey,
+			model,
+			systemPrompt,
+			messages: modelMessages,
+			provider,
+			includeReasoning,
+			metadata: includeReasoning
+				? getKimiRequestMetadata(
+						userId,
+						threadId,
+						getStringBodyValue(body.conversationId),
+					)
+				: undefined,
+			threadId: thread?.id,
+			userId,
+			tools: getToolDefinitions(),
+			abortSignal,
+		});
 	}
+
+	// Preparing the prompt is part of the run, so a client can attach to it or
+	// stop it from the first moment.
+	startTrainerStreamProducer(streamId, userId, thread?.id, (abortSignal) =>
+		withSettledResult(runCoach(abortSignal), (result, outcome) => {
+			if (!thread || !run) return;
+			if (threadRuns.settle(run, result.messageId)) {
+				persistCoachReply(thread.id, userTurn, result, outcome);
+			}
+		}),
+	);
 
 	return streamResponse(streamId);
 });
@@ -229,10 +222,6 @@ trainer.delete("/chat/:streamId", (c) => {
 	const { streamId } = c.req.param();
 
 	const userId = getUserId(c);
-
-	// A thread's run can be stopped while it is still being prepared, before it
-	// has a stream.
-	if (threadRuns.stop(userId, streamId)) return c.json({ cancelled: true });
 
 	if (!verifyStreamOwner(streamId, userId)) {
 		return c.json({ error: "Stream not found or already completed" }, 404);
@@ -343,6 +332,7 @@ trainer.get("/history/:threadId", (c) => {
 	const page = messageRepo.getPage(thread.id, cursor, limit);
 	return c.json({
 		threadId,
+		thread,
 		messages: page.messages,
 		updatedAt: thread.updatedAt,
 		nextCursor: page.nextCursor,

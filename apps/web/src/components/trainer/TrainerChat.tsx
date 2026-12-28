@@ -45,6 +45,7 @@ import {
 import { AttachmentLightbox } from "./AttachmentLightbox";
 import {
 	applyToolChunks,
+	endedWithoutReply,
 	findRetryQuestion,
 	getContentSize,
 	isToolChunk,
@@ -125,6 +126,10 @@ export function TrainerChat({
 		initialMessages,
 		onChunk: handleChunk as unknown as (chunk: StreamChunk) => void,
 	});
+
+	const isWaiting = isLoading && status === "submitted";
+	const isStreaming = isLoading && status === "streaming";
+	const hasNoReply = endedWithoutReply({ messages, status, isLoading });
 
 	const inputRef = useRef(initialInput);
 	const [hasInput, setHasInput] = useState(initialInput.trim() !== "");
@@ -562,9 +567,10 @@ export function TrainerChat({
 						{isGeneralChat ? "Cycling Coach" : "AI Trainer"}
 					</span>
 					<span className="truncate text-xs text-[#9ca1ab]">
-						{status === "submitted" && "Sending…"}
-						{status === "streaming" && "Responding…"}
-						{(status === "ready" || status === "error") &&
+						{isWaiting && "Sending…"}
+						{isStreaming && "Responding…"}
+						{!isWaiting &&
+							!isStreaming &&
 							(coachModelName
 								? `${coachModelName} via ${getModelProvider(activeModel) === "ollama-cloud" ? "Ollama Cloud" : "OpenRouter"} · ${totalServerMessages} message${totalServerMessages === 1 ? "" : "s"}`
 								: "Coach")}
@@ -617,9 +623,7 @@ export function TrainerChat({
 						<ChatMessageRow
 							key={msg.id}
 							msg={msg}
-							isCurrentlyStreaming={
-								msg.id === lastMessageId && status === "streaming"
-							}
+							isCurrentlyStreaming={isStreaming && msg.id === lastMessageId}
 							externalToolCalls={toolCalls}
 							onDelete={setConfirmDeleteMessageId}
 							onRetry={handleRetry}
@@ -628,12 +632,18 @@ export function TrainerChat({
 						/>
 					))}
 
-					{status === "submitted" && (
+					{isWaiting && (
 						<div className="flex justify-start">
 							<div className="bg-[#1c1e23]/80 border border-[rgba(255,255,255,0.08)] rounded-lg px-4 py-3">
 								<DotsLoader />
 							</div>
 						</div>
+					)}
+
+					{hasNoReply && (
+						<p className="text-xs text-[#8a8f99]">
+							The coach did not reply. Retry your message to ask again.
+						</p>
 					)}
 
 					{(actionError || error) && (

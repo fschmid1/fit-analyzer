@@ -1,11 +1,7 @@
 import type { HealthData } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
-import {
-	getHealthSource,
-	healthSourceOrder,
-	readHealthSource,
-} from "./healthSource.js";
+import { resolveHealth, snapshotQualifies } from "./healthSource.js";
 import type { HealthHistorySource } from "./healthHistory.js";
 import { formatSleepDuration } from "./healthSummary.js";
 import { HEALTH_CONTEXT_DAYS, healthHistoryDateRange } from "./healthDates.js";
@@ -160,141 +156,26 @@ export type HealthSourceResolved = {
 	context: HealthData | null;
 	sourceLabel: string;
 	formatted: string;
-	/** Newest sleep-night date represented in the context, when any. */
+	/** Newest date with sleep, resting HR or HRV in the source, when any. */
 	newestRelevantDate: string | null;
 };
 
 /**
- * Resolve the athlete's active health source as the dashboard does, in the
- * same order. With `freshDate`, automatic mode prefers a source that already
- * has data for that day over an earlier one that does not.
+ * The athlete's active health source as the dashboard resolves it, formatted
+ * for the coach. With `freshDate`, dates after that day are not considered.
  */
 export async function resolveActiveHealthContext(
 	userId: string,
 	options: { freshDate?: string } = {},
 ): Promise<HealthSourceResolved> {
-	const { freshDate } = options;
-	const setting = getHealthSource(userId);
-	let first: HealthSourceResolved | null = null;
-
-	for (const source of healthSourceOrder(setting)) {
-		const context = await readHealthSource(userId, source);
-		if (!context) continue;
-		const sourceLabel = SOURCE_LABELS[source];
-		const resolved: HealthSourceResolved = {
-			context,
-			sourceLabel,
-			formatted: formatHealthContext(context, sourceLabel),
-			newestRelevantDate: freshDate
-				? newestRelevantHealthDateForSource(userId, source, db, freshDate)
-				: null,
-		};
-		if (
-			setting !== "auto" ||
-			!freshDate ||
-			resolved.newestRelevantDate === freshDate
-		) {
-			return resolved;
-		}
-		first ??= resolved;
-	}
-
-	return (
-		first ?? {
-			context: null,
-			sourceLabel: SOURCE_LABELS.openwearables,
-			formatted: "",
-			newestRelevantDate: null,
-		}
-	);
-}
-
-interface HealthSnapshotLike {
-	sleep?: { durationMinutes?: number | null } | null;
-	rhr?: number | null;
-	hrv?: number | null;
-	dailyRestingHeartRateBpm?: number | null;
-	dailyHrvSdnnMs?: number | null;
-	heartRateReadings?: unknown[];
-	bodyComposition?: unknown;
-	temperature?: number | null;
-	bodyTemperatureC?: number | null;
-	weightKg?: number | null;
-	restingHeartRateBpm?: number | null;
-	avgHrvSdnnMs?: number | null;
-}
-
-/**
- * Whether one persisted daily snapshot qualifies as fresh readiness data for
- * its date. Sleep for the night, resting HR or HRV qualify; body composition,
- * temperature, daytime heart-rate readings and current-only OW body summaries
- * do not.
- */
-export function qualifiesHealthSnapshot(
-	source: "health_auto_export" | "openwearables",
-	raw: unknown,
-): boolean {
-	if (!raw || typeof raw !== "object") return false;
-	const snap = raw as HealthSnapshotLike;
-	const hasSleep =
-		typeof snap.sleep?.durationMinutes === "number" &&
-		snap.sleep.durationMinutes > 0;
-	if (hasSleep) return true;
-	if (source === "health_auto_export") {
-		return (
-			(typeof snap.rhr === "number" && snap.rhr > 0) ||
-			(typeof snap.hrv === "number" && snap.hrv > 0)
-		);
-	}
-	// OpenWearables: only the per-day series qualifies. The body-summary
-	// averages (restingHeartRateBpm / avgHrvSdnnMs) are current-only.
-	return (
-		(typeof snap.dailyRestingHeartRateBpm === "number" &&
-			snap.dailyRestingHeartRateBpm > 0) ||
-		(typeof snap.dailyHrvSdnnMs === "number" && snap.dailyHrvSdnnMs > 0)
-	);
-}
-
-/**
- * The newest date with qualifying sleep/RHR/HRV data for one persisted health
- * source. Used by readiness to ensure the resolved context itself is fresh,
- * not just some other source's snapshot.
- */
-function snapshotQualifies(
-	source: "health_auto_export" | "openwearables",
-	data: string,
-): boolean {
-	try {
-		return qualifiesHealthSnapshot(source, JSON.parse(data));
-	} catch {
-		return false;
-	}
-}
-
-export function newestRelevantHealthDateForSource(
-	userId: string,
-	source: "health_auto_export" | "openwearables",
-	database: Database = db,
-	maxDate?: string,
-): string | null {
-	const anchor = maxDate ?? new Date().toISOString().slice(0, 10);
-	const window = healthHistoryDateRange(
-		HEALTH_CONTEXT_DAYS + 1,
-		new Date(`${anchor}T12:00:00Z`),
-	);
-	const upper = maxDate ?? window.endDate;
-	const rows = database
-		.prepare(
-			`SELECT date, data FROM health_daily_history
-			  WHERE user_id = ? AND source = ?
-			    AND date >= ? AND date <= ?
-			  ORDER BY date DESC`,
-		)
-		.all(userId, source, window.startDate, upper) as Array<{
-		date: string;
-		data: string;
-	}>;
-	return rows.find((row) => snapshotQualifies(source, row.data))?.date ?? null;
+	const resolved = await resolveHealth(userId, options);
+	const sourceLabel = SOURCE_LABELS[resolved?.source ?? "openwearables"];
+	return {
+		context: resolved?.data ?? null,
+		sourceLabel,
+		formatted: resolved ? formatHealthContext(resolved.data, sourceLabel) : "",
+		newestRelevantDate: resolved?.newestDate ?? null,
+	};
 }
 
 /**

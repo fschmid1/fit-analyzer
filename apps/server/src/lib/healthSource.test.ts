@@ -26,16 +26,60 @@ describe("resolveHealth", () => {
 		health_auto_export: () => Promise<HealthData | null>,
 	) =>
 		(
-			await health.resolveHealth("u", setting, {
-				openwearables,
-				health_auto_export,
+			await health.resolveHealth("u", {
+				setting,
+				readers: { openwearables, health_auto_export },
 			})
 		)?.source ?? null;
 
-	it("prefers OpenWearables in auto mode and falls back when it fails", async () => {
+	it("breaks an auto tie for OpenWearables and falls back when it fails", async () => {
 		expect(await source("auto", has, has)).toBe("openwearables");
 		expect(await source("auto", none, has)).toBe("health_auto_export");
 		expect(await source("auto", broken, has)).toBe("health_auto_export");
+	});
+
+	it("takes the source with the newest data in auto mode, for the coach too", async () => {
+		const { db } = await import("../db.js");
+		const { upsertDailySnapshot } = await import("./healthHistory.js");
+		const { resolveActiveHealthContext } = await import(
+			"./athleteHealthContext.js"
+		);
+		const day = (ago: number) =>
+			new Date(Date.now() - ago * 86_400_000).toISOString().slice(0, 10);
+		const store = (
+			source: "openwearables" | "health_auto_export",
+			ago: number,
+			snapshot: object,
+		) =>
+			upsertDailySnapshot("u", source, day(ago), snapshot, (_, next) => next);
+		db.exec(
+			"INSERT INTO user_settings (user_id, health_source) VALUES ('u', 'auto')",
+		);
+
+		store("openwearables", 3, { dailyRestingHeartRateBpm: 50 });
+		// A current-only body summary does not make a source recent.
+		store("openwearables", 0, { weightKg: 70 });
+		store("health_auto_export", 1, { rhr: 48 });
+		expect(await source("auto", has, has)).toBe("health_auto_export");
+		expect(await source("auto", has, broken)).toBe("openwearables");
+		// OpenWearables is not configured here, so the coach reads the export.
+		expect(await resolveActiveHealthContext("u")).toMatchObject({
+			sourceLabel: "Health Auto Export",
+			newestRelevantDate: day(1),
+		});
+
+		store("openwearables", 1, { dailyRestingHeartRateBpm: 50 });
+		expect(await source("auto", has, has)).toBe("openwearables");
+
+		// Readiness for a day ignores what was recorded after it.
+		store("health_auto_export", 0, { rhr: 48 });
+		const readers = { openwearables: has, health_auto_export: has };
+		expect(
+			await health.resolveHealth("u", { readers, freshDate: day(0) }),
+		).toMatchObject({ source: "health_auto_export", newestDate: day(0) });
+		expect(
+			await health.resolveHealth("u", { readers, freshDate: day(1) }),
+		).toMatchObject({ source: "openwearables", newestDate: day(1) });
 	});
 
 	it("prefers Health Auto Export when chosen, with OpenWearables behind it", async () => {

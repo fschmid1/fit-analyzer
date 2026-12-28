@@ -169,6 +169,8 @@ function delay(ms: number, signal?: AbortSignal): Promise<void> {
  * Deliver every chunk of a run exactly once. The run lives on the server and
  * replays its chunks from the first one to whoever attaches, so when the
  * connection drops this attaches again and skips what was already delivered.
+ * That includes the very first request: when its connection fails, the server
+ * may have received it all the same.
  */
 export async function followRun(
 	open: (attach: boolean) => Promise<ReadableStream<Uint8Array>>,
@@ -179,9 +181,42 @@ export async function followRun(
 	let delivered = 0;
 	let terminal = false;
 	let failures = 0;
-	let body = await open(options.attach);
 
-	while (true) {
+	const interrupted =
+		"The coach's reply was interrupted. Retry the message to get a new one.";
+
+	/** Attach with growing delays. Null when the athlete gave up waiting. */
+	async function reattach(errors: { gone: string; unreachable: string }) {
+		while (failures < delaysMs.length) {
+			await delay(delaysMs[failures++], signal);
+			if (signal?.aborted) return null;
+			try {
+				return await open(true);
+			} catch (error) {
+				if (error instanceof StreamResponseError && error.status === 404) {
+					throw new Error(errors.gone);
+				}
+			}
+		}
+		throw new Error(errors.unreachable);
+	}
+
+	let body: ReadableStream<Uint8Array> | null;
+	try {
+		body = await open(options.attach);
+	} catch (error) {
+		if (signal?.aborted || error instanceof StreamResponseError) throw error;
+		body = await reattach({
+			gone: options.attach
+				? interrupted
+				: "The message did not reach the coach. Retry it to send it again.",
+			unreachable:
+				"Could not reach the coach. Check your connection and retry the message.",
+		});
+		failures = 0;
+	}
+
+	while (body) {
 		let position = 0;
 		const deliveredBefore = delivered;
 		let failure: unknown = null;
@@ -206,29 +241,14 @@ export async function followRun(
 		// another page or by its deadline.
 		else if (!failure && failures > 0) break;
 
-		let reopened = false;
-		while (!reopened) {
-			if (failures >= delaysMs.length) {
-				throw new Error(
-					"Lost the connection to the coach. The reply continues on the server; reopen the thread to see it.",
-				);
-			}
-			await delay(delaysMs[failures++], signal);
-			if (signal?.aborted) return;
-			try {
-				body = await open(true);
-				reopened = true;
-			} catch (error) {
-				if (error instanceof StreamResponseError && error.status === 404) {
-					throw new Error(
-						"The coach's reply was interrupted. Retry the message to get a new one.",
-					);
-				}
-			}
-		}
+		body = await reattach({
+			gone: interrupted,
+			unreachable:
+				"Lost the connection to the coach. The reply continues on the server; reopen the thread to see it.",
+		});
 	}
 
-	if (!terminal) {
+	if (!terminal && !signal?.aborted) {
 		// The chat client waits for a terminal event before it is ready again.
 		onChunk({
 			type: "RUN_FINISHED",
@@ -284,10 +304,11 @@ export function createTrainerStreamConnection(
 							: openStream(CHAT_URL, {
 									method: "POST",
 									headers: { "Content-Type": "application/json" },
+									// The server has the rest of the thread.
 									body: JSON.stringify({
 										...data,
 										threadId,
-										messages,
+										messages: messages.slice(-1),
 										streamId,
 									}),
 									signal: abortSignal,

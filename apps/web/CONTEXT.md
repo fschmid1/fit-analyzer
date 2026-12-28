@@ -33,7 +33,7 @@ _Avoid_: notification (that is the ntfy push of a check-in)
 `ride_debrief`, `readiness`, or `missed_workout`.
 
 **Ride reference**:
-The stable identity of a ride across re-imports and source stamping, used by check-in subjects so a replaced Activity row still resolves.
+The stable identity of a ride across re-imports and source stamping, used by check-in subjects so a ride that was deleted and restored still resolves.
 
 **Inbox**:
 The page listing stored Coach check-ins newest first, grouped by training-timezone local day, with kind filters and dismiss.

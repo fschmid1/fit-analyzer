@@ -265,6 +265,43 @@ describe("messageRepo", () => {
 		});
 	});
 
+	it("orders a late reply before the next question whatever the client's clock says", () => {
+		// The ids sort against the conversation, so a tie would show.
+		const { threadId, messages } = seedThread();
+		const behind = "2025-01-01T00:00:00.000Z";
+		messages.appendIfAbsent(threadId, [
+			makeMessage("assistant", "answer", "2025-01-01T00:01:00.000Z", "z-a1"),
+		]);
+		messages.appendIfAbsent(threadId, [
+			makeMessage("user", "second", behind, "y-q2"),
+		]);
+		messages.appendIfAbsent(threadId, [
+			makeMessage("user", "third", behind, "a-q3"),
+		]);
+		messages.insertReply(
+			threadId,
+			makeMessage("assistant", "partial", "2025-01-01T00:01:05.000Z", "x-a2"),
+			"y-q2",
+		);
+		const order = ["z-a1", "y-q2", "x-a2", "a-q3"];
+
+		expect(messages.getAll(threadId).map((m) => m.id)).toEqual(order);
+
+		const paged: string[] = [];
+		let cursor: string | null = null;
+		do {
+			const page = messages.getPage(threadId, cursor, 1);
+			paged.unshift(...page.messages.map((m) => m.id));
+			cursor = page.nextCursor;
+		} while (cursor);
+		expect(paged).toEqual(order);
+
+		expect(messages.truncateAfter(USER_A, threadId, "x-a2")).toBe(1);
+		expect(messages.getAll(threadId).map((m) => m.id)).toEqual(
+			order.slice(0, 3),
+		);
+	});
+
 	describe("truncateAfter", () => {
 		function seedConversation() {
 			const seeded = seedThread();

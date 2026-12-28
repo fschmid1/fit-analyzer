@@ -474,6 +474,8 @@ export interface TrainerThread {
 /** Response body for GET /api/trainer/history/:threadId */
 export interface TrainerChatHistory {
 	threadId: string; // was activityId
+	/** The thread itself: an open thread need not be in the listed ones. */
+	thread: TrainerThread;
 	messages: TrainerMessage[];
 	updatedAt: string;
 	/** Cursor for the next (older) page; null when no more history exists. */

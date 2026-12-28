@@ -53,6 +53,7 @@ import {
 	type WaxedChainReminderSettings,
 	type ZonesResponse,
 	type ZoneOverride,
+	normalizeZoneOverrides,
 } from "@fit-analyzer/shared";
 
 import { randomUUID } from "./randomUUID";
@@ -111,7 +112,8 @@ export async function updateUserSettings(
 ): Promise<UserSettingsResponse> {
 	return request(
 		"/me/settings",
-		jsonInit("PATCH", patch),
+		// Saves are sent one at a time, so a stalled one must not block the rest.
+		{ ...jsonInit("PATCH", patch), signal: AbortSignal.timeout(20_000) },
 		"Failed to save settings",
 	);
 }
@@ -195,8 +197,26 @@ export async function fetchAthleteEstimates(): Promise<AthleteEstimatesResponse>
 	);
 }
 
+/** JSON turns the top zone's open end (`Infinity`) into null; restore it. */
+async function requestZones(
+	path: string,
+	init: RequestInit,
+	fallbackError: string,
+): Promise<ZonesResponse> {
+	const zones = await request<ZonesResponse>(
+		path,
+		{ ...init, cache: "no-store" },
+		fallbackError,
+	);
+	return {
+		...zones,
+		powerZones: normalizeZoneOverrides(zones.powerZones),
+		hrZones: normalizeZoneOverrides(zones.hrZones),
+	};
+}
+
 export async function fetchZones(): Promise<ZonesResponse> {
-	return request("/me/zones", { cache: "no-store" }, "Failed to fetch zones");
+	return requestZones("/me/zones", {}, "Failed to fetch zones");
 }
 
 export async function updateFavoriteModels(
@@ -1046,11 +1066,21 @@ export function trainerAttachmentUrl(id: string): string {
 	return `${API_BASE}/trainer/attachments/${id}`;
 }
 
-/** Extract a filename from a `Content-Disposition: attachment; filename="…"` header. */
+/**
+ * The filename in a `Content-Disposition` header. `filename*` carries the real,
+ * percent-encoded name; `filename` is a plain ASCII fallback.
+ */
 function parseContentDispositionFilename(header: string | null): string | null {
 	if (!header) return null;
-	const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(header);
-	return match?.[1] ? decodeURIComponent(match[1]) : null;
+	const encoded = /filename\*=UTF-8''([^;\s]+)/i.exec(header)?.[1];
+	if (encoded) {
+		try {
+			return decodeURIComponent(encoded);
+		} catch {
+			// Malformed encoding: use the fallback name.
+		}
+	}
+	return /filename="?([^";]+)"?/i.exec(header)?.[1] ?? null;
 }
 
 export async function exportTrainerThread(
@@ -1182,17 +1212,17 @@ export async function clearHaeSettings(): Promise<void> {
 export async function updateZoneOverrides(
 	input: UpdateZoneOverridesBody,
 ): Promise<ZonesResponse> {
-	return request(
+	return requestZones(
 		"/me/zones",
-		{ ...jsonInit("PUT", input), cache: "no-store" },
+		jsonInit("PUT", input),
 		"Failed to update zones",
 	);
 }
 
 export async function resetZoneOverrides(): Promise<ZonesResponse> {
-	return request(
+	return requestZones(
 		"/me/zones/reset",
-		{ method: "POST", cache: "no-store" },
+		{ method: "POST" },
 		"Failed to reset zones",
 	);
 }

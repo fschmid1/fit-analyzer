@@ -11,7 +11,7 @@ const COMPACTION_KEEP_RECENT_MESSAGES_PER_ROLE = 4;
 // The Ollama backend supports 262144 tokens. We target a compacted fork that
 // fits comfortably, reserving generous space for the system prompt, tool
 // definitions, and the user's next message.
-const COMPACTION_MAX_CONTEXT_TOKENS = 200_000;
+export const COMPACTION_MAX_CONTEXT_TOKENS = 200_000;
 const COMPACTION_RESERVE_TOKENS = 62_144;
 const COMPACTION_KEPT_BUDGET_TOKENS =
 	COMPACTION_MAX_CONTEXT_TOKENS - COMPACTION_RESERVE_TOKENS;
@@ -169,7 +169,7 @@ export async function compactMessages(
  * What the model sees of a stored tool result. `display` feeds the Tool card
  * only and can hold thousands of per-second records.
  */
-function toolResultText(toolCall: UIToolCall): string {
+export function toolResultText(toolCall: UIToolCall): string {
 	const { result } = toolCall;
 	if (!result) return "";
 	return result.error ? `Error: ${result.error}` : result.content;

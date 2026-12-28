@@ -158,6 +158,31 @@ export function toUIMessage(m: TrainerMessage): UIMessage {
 	};
 }
 
+/** Whether a message has nothing to show: no text, thinking, image or tool call. */
+export function isEmptyMessage(msg: UIMessage): boolean {
+	return (
+		!getTextContent(msg).trim() &&
+		!getThinkingContent(msg) &&
+		getAttachmentRefs(msg).length === 0 &&
+		getToolCallsFromParts(msg).length === 0
+	);
+}
+
+/**
+ * Whether the last run ended without anything to show for it. The chat client
+ * only turns "ready" with a reply, so its status alone would still say that one
+ * is on its way.
+ */
+export function endedWithoutReply(chat: {
+	messages: UIMessage[];
+	status: string;
+	isLoading: boolean;
+}): boolean {
+	const last = chat.messages.at(-1);
+	if (!last || chat.isLoading || chat.status === "error") return false;
+	return last.role === "user" ? chat.status !== "ready" : isEmptyMessage(last);
+}
+
 /** Extract attachment refs from a UIMessage's image parts (metadata stashed by toUIMessage). */
 export function getAttachmentRefs(msg: UIMessage): TrainerAttachmentRef[] {
 	const refs: TrainerAttachmentRef[] = [];

@@ -188,12 +188,16 @@ export function createMessageRepo(database: Database) {
 		return true;
 	}
 
-	/** Timestamp that keeps `m` last in its thread, whatever the client's clock says. */
+	/**
+	 * Timestamp that sorts a new message last in its thread, whatever the
+	 * client's clock says. It leaves a free millisecond after the previous
+	 * message for that one's late reply (see `insertReply`).
+	 */
 	function createdAtForEnd(threadId: string, createdAt: string): string {
 		const last = getLatestStmt.get(threadId, 1) as MessageRow | null;
 		const lastMs = last ? storedMillis(last.createdAt) : Number.NaN;
 		if (Number.isNaN(lastMs)) return createdAt;
-		return new Date(Math.max(Date.parse(createdAt), lastMs + 1)).toISOString();
+		return new Date(Math.max(Date.parse(createdAt), lastMs + 2)).toISOString();
 	}
 
 	/** Delete messages, then drop the attachments only they referenced. */

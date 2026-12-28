@@ -14,6 +14,7 @@ import {
 	getThinkingContent,
 	getToolCallsFromParts,
 	formatTime,
+	isEmptyMessage,
 } from "./trainerHelpers";
 import type { TrainerAttachmentRef, UIToolCall } from "@fit-analyzer/shared";
 import { trainerAttachmentUrl } from "../../lib/api";
@@ -98,6 +99,8 @@ function ChatMessageRowInner({
 			</div>
 		);
 	}
+
+	if (!isCurrentlyStreaming && isEmptyMessage(msg)) return null;
 
 	return (
 		<div className="flex flex-col items-start gap-1">

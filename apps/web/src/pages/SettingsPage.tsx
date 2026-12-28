@@ -15,14 +15,12 @@ import { WahooConnect } from "../components/WahooConnect";
 import { WaxedChainReminderSettings } from "../components/WaxedChainReminderSettings";
 import { ZoneOverrideSettings } from "../components/ZoneOverrideSettings";
 import { useSettings } from "../lib/settingsContext";
-import { useMediaQuery } from "../lib/useMediaQuery";
-import { BoardVariant } from "./settings/BoardVariant";
-import { HeadUnitVariant } from "./settings/HeadUnitVariant";
 import {
 	IntegrationsStatusProvider,
 	type SettingsDomainId,
 	useIntegrationsStatus,
 } from "./settings/integrationsStatus";
+import { SettingsLayout } from "./settings/SettingsLayout";
 import { SettingsBanner, useAutoNotification } from "./settings/settingsShared";
 
 interface SettingsPageProps {
@@ -73,7 +71,6 @@ function DomainBody({
 }
 
 function SettingsPageInner({ onActivitiesChanged }: SettingsPageProps) {
-	const isWide = useMediaQuery("(min-width: 80rem)");
 	const { oauthResult } = useIntegrationsStatus();
 	const [notification, setNotification] = useAutoNotification();
 	const { refresh } = useSettings();
@@ -85,9 +82,6 @@ function SettingsPageInner({ onActivitiesChanged }: SettingsPageProps) {
 	useEffect(() => {
 		void refresh();
 	}, [refresh]);
-
-	// Wide screens get the rail and one pane, narrow ones expandable rows.
-	const Layout = isWide ? HeadUnitVariant : BoardVariant;
 
 	return (
 		<div className="flex-1 overflow-y-auto p-3 animate-[fadeIn_0.4s_ease-out]">
@@ -101,7 +95,7 @@ function SettingsPageInner({ onActivitiesChanged }: SettingsPageProps) {
 						<SettingsBanner notification={notification} />
 					</div>
 				)}
-				<Layout
+				<SettingsLayout
 					initialDomain={oauthResult?.id ?? "profile"}
 					renderDomain={(id) => (
 						<DomainBody id={id} onSynced={onActivitiesChanged} />

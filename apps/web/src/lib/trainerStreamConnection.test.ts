@@ -197,6 +197,63 @@ describe("chat client over the connection", () => {
 		expect(chat.getIsLoading()).toBe(false);
 	});
 
+	it("sends only the question; the server has the rest", async () => {
+		const { client } = setup(() => connection([start, finished, "[DONE]"]));
+		const respond = globalThis.fetch;
+		let sent: Array<{ id: string }> = [];
+		globalThis.fetch = ((url: string, init?: RequestInit) => {
+			sent = JSON.parse(String(init?.body)).messages;
+			return respond(url, init);
+		}) as typeof fetch;
+		await client([
+			{ ...question, id: "q0" },
+			{ ...question, id: "a0", role: "assistant" },
+			question,
+		]).reload();
+
+		expect(sent.map((m) => m.id)).toEqual(["q"]);
+	});
+
+	it("watches the run when the connection of the question itself fails", async () => {
+		const { client, requests } = setup((method) => {
+			if (method === "POST") throw new TypeError("Load failed");
+			return connection([start, text("Hello"), finished, "[DONE]"]);
+		});
+		const chat = client();
+		await chat.sendMessage("Why?");
+
+		expect(requests.map(([method]) => method)).toEqual(["POST", "GET"]);
+		expect(chat.getError()).toBeUndefined();
+		expect(chat.getMessages()[1]).toMatchObject({ id: "m" });
+	});
+
+	it("does not attach after an HTTP error or a stop by the athlete", async () => {
+		const { client, requests } = setup(() => connection([]));
+		globalThis.fetch = (async (_url: string, init?: RequestInit) => {
+			requests.push([init?.method ?? "GET", ""]);
+			return Response.json({ error: "Id in use" }, { status: 409 });
+		}) as typeof fetch;
+		const refused = client();
+		await refused.sendMessage("Why?");
+		expect(refused.getError()?.message).toBe("Id in use");
+
+		globalThis.fetch = ((_url: string, init?: RequestInit) => {
+			requests.push([init?.method ?? "GET", ""]);
+			return new Promise((_resolve, reject) =>
+				init?.signal?.addEventListener("abort", () =>
+					reject(new DOMException("Aborted", "AbortError")),
+				),
+			);
+		}) as typeof fetch;
+		const stopped = client();
+		const sending = stopped.sendMessage("Why?");
+		await Bun.sleep(5);
+		stopped.stop();
+		await sending;
+
+		expect(requests.map(([method]) => method)).toEqual(["POST", "POST"]);
+	});
+
 	it("attaches to a running reply and leaves the question in place", async () => {
 		const {
 			connection: adapter,

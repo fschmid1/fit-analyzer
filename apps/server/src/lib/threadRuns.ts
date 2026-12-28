@@ -1,12 +1,9 @@
 /** A chat run whose reply has not been stored yet. */
 export interface ThreadRun {
 	streamId: string;
-	userId: string;
 	threadId: string;
 	/** The athlete's message this run answers. */
 	questionId: string | undefined;
-	/** The run was told to end; it must not start if it has not already. */
-	stopped: boolean;
 	/** Its reply no longer has a place in the thread and must not be stored. */
 	discarded: boolean;
 	/** Messages deleted while the run was unsettled, its own reply included. */
@@ -26,7 +23,6 @@ export function createThreadRuns(cancelStream: (streamId: string) => void) {
 
 	function discard(run: ThreadRun): void {
 		run.discarded = true;
-		run.stopped = true;
 		cancelStream(run.streamId);
 	}
 
@@ -34,7 +30,6 @@ export function createThreadRuns(cancelStream: (streamId: string) => void) {
 		/** Register a run before it starts. Supersedes a run answering the same message. */
 		begin(
 			streamId: string,
-			userId: string,
 			threadId: string,
 			questionId: string | undefined,
 		): ThreadRun {
@@ -49,26 +44,13 @@ export function createThreadRuns(cancelStream: (streamId: string) => void) {
 			}
 			const run: ThreadRun = {
 				streamId,
-				userId,
 				threadId,
 				questionId,
-				stopped: false,
 				discarded: false,
 				deletedMessageIds: new Set(),
 			};
 			runs.add(run);
 			return run;
-		},
-
-		/** The athlete stopped the run; what it produced so far is still kept. */
-		stop(userId: string, streamId: string): boolean {
-			for (const run of runs) {
-				if (run.streamId !== streamId || run.userId !== userId) continue;
-				run.stopped = true;
-				cancelStream(streamId);
-				return true;
-			}
-			return false;
 		},
 
 		/** Cancel every run of the thread and drop its reply. */

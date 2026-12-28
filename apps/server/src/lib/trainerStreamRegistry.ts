@@ -159,10 +159,19 @@ export function hasActiveTrainerStream(streamId: string): boolean {
 	return Boolean(entry && (!entry.done || entry.chunks.length > 0));
 }
 
-/** The stream of the coach run still producing for `threadId`, if any. */
+/**
+ * The stream of the coach run still going for `threadId`, if any. A run that was
+ * told to end may take a moment to wind down, but there is nothing to watch.
+ */
 export function findActiveTrainerStreamId(threadId: string): string | null {
 	for (const [streamId, entry] of registry) {
-		if (entry.threadId === threadId && !entry.done) return streamId;
+		if (
+			entry.threadId === threadId &&
+			!entry.done &&
+			!entry.abortController?.signal.aborted
+		) {
+			return streamId;
+		}
 	}
 	return null;
 }

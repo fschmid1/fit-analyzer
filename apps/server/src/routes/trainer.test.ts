@@ -15,6 +15,7 @@ const encoder = new TextEncoder();
 
 /** One provider reply under the test's control. */
 interface ProviderCall {
+	messages: Array<Record<string, unknown>>;
 	say(text: string): void;
 	finish(): void;
 }
@@ -41,6 +42,7 @@ function stubProvider() {
 					controller.error(new DOMException("Aborted", "AbortError")),
 				);
 				providerCalls.push({
+					messages: JSON.parse(String(init?.body)).messages,
 					say: (text) => send({ choices: [{ delta: { content: text } }] }),
 					finish: () => {
 						send({ choices: [{ delta: {}, finish_reason: "stop" }] });
@@ -287,6 +289,77 @@ describe("coach runs", () => {
 		expect(await ids(thread.id)).toEqual([q]);
 	});
 
+	it("gives the model the stored thread, with the results of its tools", async () => {
+		const thread = await createThread();
+		const [q1, a1, q2] = [uid("q"), uid("a"), uid("q")];
+		await append("user-a", thread.id, [q1]);
+		const call1 = { id: uid("t"), name: "get_activity", arguments: {} };
+		await call("user-a", "POST", `/history/${thread.id}/messages`, {
+			messages: [
+				{
+					id: a1,
+					role: "assistant",
+					content: "Easy ride.",
+					toolCalls: [
+						{
+							...call1,
+							status: "done",
+							result: { ...call1, content: "180 W", display: null },
+						},
+					],
+				},
+			],
+		});
+
+		// The client sends the new question alone.
+		await ask(thread.id, q2, uid("s"));
+		await until(() => providerCalls.length === 1);
+		providerCalls[0].finish();
+
+		const sent = providerCalls[0].messages.filter((m) => m.role !== "system");
+		expect(sent.map((m) => [m.role, m.content])).toEqual([
+			["user", q1],
+			["assistant", ""],
+			["tool", "180 W"],
+			["assistant", "Easy ride."],
+			["user", q2],
+		]);
+		expect(sent[2].tool_call_id).toBe(call1.id);
+	});
+
+	it("can be watched and stopped while its prompt is being prepared", async () => {
+		const thread = await createThread();
+		const [q, s] = [uid("q"), uid("s")];
+		const asked = ask(thread.id, q, s);
+		// Only the request body has been read by now.
+		await until(async () => (await history(thread.id)).activeStreamId === s);
+		const watched = await call("user-a", "GET", `/chat/${s}`);
+		const foreign = await call("user-b", "DELETE", `/chat/${s}`);
+		const stopped = await call("user-a", "DELETE", `/chat/${s}`);
+
+		expect(watched.status).toBe(200);
+		expect(foreign.status).toBe(404);
+		expect(await stopped.json()).toEqual({ cancelled: true });
+		expect((await history(thread.id)).activeStreamId).toBeNull();
+		await (await asked).text();
+		expect(await watched.text()).not.toContain("TEXT_MESSAGE_CONTENT");
+		expect(await ids(thread.id)).toEqual([q]);
+	});
+
+	it("returns the thread itself with its history", async () => {
+		const res = await call("user-a", "POST", "/threads/some-ride", {
+			name: "Ride",
+		});
+		const { thread } = (await res.json()) as { thread: TrainerThread };
+
+		expect((await history(thread.id)).thread).toMatchObject({
+			id: thread.id,
+			name: "Ride",
+			activityId: "some-ride",
+			coachModel: null,
+		});
+	});
+
 	it("keeps the question when the run cannot start", async () => {
 		const thread = await createThread();
 		db.prepare("UPDATE trainer_chats SET coach_model = NULL WHERE id = ?").run(
@@ -301,7 +374,10 @@ describe("coach runs", () => {
 		});
 		const q = uid("q");
 		try {
-			expect((await ask(thread.id, q, uid("s"))).status).toBe(500);
+			const response = await ask(thread.id, q, uid("s"));
+			expect(await response.text()).toContain(
+				"OPENROUTER_KEY is not configured",
+			);
 		} finally {
 			Object.defineProperty(env, "OPENROUTER_KEY", {
 				value: key,

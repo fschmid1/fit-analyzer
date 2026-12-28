@@ -1,6 +1,7 @@
 import type { TrainerMessage } from "@fit-analyzer/shared";
 import { describe, expect, it } from "bun:test";
 import {
+	endedWithoutReply,
 	findRetryQuestion,
 	getContentSize,
 	getToolCallsFromParts,
@@ -45,6 +46,32 @@ describe("findRetryQuestion", () => {
 	it("finds nothing for a reply without a loaded question", () => {
 		expect(findRetryQuestion(messages, "a0")).toBeNull();
 		expect(findRetryQuestion(messages, "missing")).toBeNull();
+	});
+});
+
+describe("endedWithoutReply", () => {
+	const q = toUIMessage(message("q", "user"));
+	const a = toUIMessage(message("a", "assistant"));
+	const empty = toUIMessage(message("e", "assistant", { content: " " }));
+	const ended = (
+		messages: Array<typeof q>,
+		status: string,
+		isLoading = false,
+	) => endedWithoutReply({ messages, status, isLoading });
+
+	it("tells a silent end from a run that is still going", () => {
+		expect(ended([q], "submitted")).toBe(true);
+		expect(ended([q], "streaming")).toBe(true);
+		expect(ended([q, empty], "ready")).toBe(true);
+		expect(ended([q], "submitted", true)).toBe(false);
+		expect(ended([q, empty], "streaming", true)).toBe(false);
+	});
+
+	it("stays quiet when there is a reply, an error or nothing asked", () => {
+		expect(ended([q, a], "ready")).toBe(false);
+		expect(ended([q], "error")).toBe(false);
+		expect(ended([q], "ready")).toBe(false);
+		expect(ended([], "ready")).toBe(false);
 	});
 });
 
