@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import type { TrainerChatHistory, TrainerThread } from "@fit-analyzer/shared";
 import {
 	AVAILABLE_MODELS,
@@ -12,6 +12,7 @@ import {
 	deleteThread,
 	exportTrainerThread,
 	fetchAvailableModels,
+	fetchCheckin,
 	fetchThreads,
 	fetchTrainerHistory,
 	fetchUserSettings,
@@ -22,13 +23,13 @@ import {
 	updateFavoriteModels,
 	updateThreadModel,
 } from "../lib/api";
+import { buildCheckinPrefillPrompt } from "../lib/checkinPrefill";
 import { ThreadSidebar } from "./trainer/ThreadSidebar";
 import { TrainerChat } from "./trainer/TrainerChat";
 import { CoachOnboarding } from "./trainer/CoachOnboarding";
 
 interface TrainerViewProps {
 	activityId: string;
-	onBack: () => void;
 }
 
 function nextThreadName(threads: TrainerThread[]): string {
@@ -76,6 +77,18 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 		threadId: string;
 		text: string;
 	} | null>(null);
+	/** A check-in to discuss: put into the composer of its thread, never sent. */
+	const [prefill, setPrefill] = useState<{
+		threadId: string;
+		text: string;
+	} | null>(null);
+	// "Discuss with coach" links to ?fromCheckin=<id>; opening a thread
+	// replaces that URL, so the id is kept here until it has been used.
+	const [searchParams] = useSearchParams();
+	const fromCheckinRef = useRef(searchParams.get("fromCheckin"));
+	/** Whether the one-time setup is done; null until settings are read. */
+	const [onboarded, setOnboarded] = useState<boolean | null>(null);
+	const settingsRef = useRef<Promise<boolean> | null>(null);
 	const [defaultModel, setDefaultModel] = useState<string | null>(null);
 	const [availableModels, setAvailableModels] = useState<ModelEntry[]>([
 		...AVAILABLE_MODELS,
@@ -113,24 +126,68 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 		}
 	}, []);
 
+	/** Reads the settings once; resolves to whether setup is done. */
+	const loadSettings = useCallback(() => {
+		settingsRef.current ??= fetchUserSettings()
+			.then((data) => {
+				const id = data.coachModel?.coachModel;
+				if (id) setDefaultModel(id);
+				if (Array.isArray(data.favoriteModels)) {
+					setFavorites(data.favoriteModels);
+				}
+				return data.coachOnboarded === true;
+			})
+			// Without settings, a fresh chat beats showing the setup again.
+			.catch(() => true)
+			.then((done) => {
+				setOnboarded(done);
+				return done;
+			});
+		return settingsRef.current;
+	}, []);
+
+	// The server records this when a thread is created.
+	const markOnboarded = useCallback(() => {
+		setOnboarded(true);
+		settingsRef.current = Promise.resolve(true);
+	}, []);
+
 	// Load the thread list. Opening Coach without a thread id starts a fresh
-	// chat instead of reopening the newest old thread.
+	// chat instead of reopening the newest old thread. The setup screen is only
+	// for athletes who never completed it; threads are throwaway and expire.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt re-runs the load after an error
 	useEffect(() => {
 		let cancelled = false;
 		const load = async () => {
-			const list = await fetchThreads(activityId);
+			const [list, setupDone] = await Promise.all([
+				fetchThreads(activityId),
+				loadSettings(),
+			]);
 			if (cancelled) return;
 			setThreads(list);
-			if (activeThreadId || list.length === 0) return;
-			const empty = list.findLast((thread) => thread.messageCount === 0);
-			if (empty) {
-				openThread(empty.id);
-				return;
-			}
-			const thread = await createThread(activityId, nextThreadName(list));
+			if (activeThreadId) return;
+			const checkinId = fromCheckinRef.current;
+			if (list.length === 0 && !setupDone && !checkinId) return;
+
+			// An unreadable check-in just leaves the composer empty.
+			const checkin = checkinId
+				? await fetchCheckin(checkinId).catch(() => null)
+				: null;
 			if (cancelled) return;
-			setThreads([...list, thread]);
+			let thread = list.findLast((t) => t.messageCount === 0);
+			if (!thread) {
+				thread = await createThread(activityId, nextThreadName(list));
+				if (cancelled) return;
+				markOnboarded();
+				setThreads([...list, thread]);
+			}
+			fromCheckinRef.current = null;
+			if (checkin) {
+				setPrefill({
+					threadId: thread.id,
+					text: buildCheckinPrefillPrompt(checkin),
+				});
+			}
 			openThread(thread.id);
 		};
 		load().catch((err: unknown) => {
@@ -146,21 +203,14 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 		return () => {
 			cancelled = true;
 		};
-	}, [activityId, activeThreadId, openThread, loadAttempt]);
-
-	useEffect(() => {
-		fetchUserSettings()
-			.then((data) => {
-				const id = data.coachModel?.coachModel;
-				if (id) setDefaultModel(id);
-				if (Array.isArray(data.favoriteModels)) {
-					setFavorites(data.favoriteModels);
-				}
-			})
-			.catch(() => {
-				/* ignore */
-			});
-	}, []);
+	}, [
+		activityId,
+		activeThreadId,
+		openThread,
+		loadSettings,
+		markOnboarded,
+		loadAttempt,
+	]);
 
 	useEffect(() => {
 		fetchAvailableModels()
@@ -177,6 +227,8 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 		setHistory(null);
 		setLoadError(null);
 		if (!activeThreadId) return;
+		// Used up once another thread is opened.
+		setPrefill((p) => (p?.threadId === activeThreadId ? p : null));
 		const abortController = new AbortController();
 		fetchTrainerHistory(activeThreadId, abortController.signal, { limit: 20 })
 			.then((loaded) => {
@@ -205,10 +257,11 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 					activityId,
 					nextThreadName(threads ?? []),
 				);
+				markOnboarded();
 				setThreads((prev) => [...(prev ?? []), thread]);
 				openThread(thread.id);
 			}),
-		[activityId, threads, openThread, runAction],
+		[activityId, threads, openThread, markOnboarded, runAction],
 	);
 
 	const handleRenameThread = useCallback(
@@ -344,11 +397,12 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 					GENERAL_THREAD_NAME,
 					coachModel ?? undefined,
 				);
+				markOnboarded();
 				setThreads((prev) => [...(prev ?? []), thread]);
 				setPendingPrompt({ threadId: thread.id, text: prompt });
 				openThread(thread.id);
 			}),
-		[activityId, openThread, runAction],
+		[activityId, openThread, markOnboarded, runAction],
 	);
 
 	const handleAutoSent = useCallback(() => setPendingPrompt(null), []);
@@ -374,7 +428,12 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 			);
 		}
 
-		if (activeThreadId === null && threads?.length === 0) {
+		if (
+			activeThreadId === null &&
+			threads?.length === 0 &&
+			onboarded === false &&
+			!fromCheckinRef.current
+		) {
 			return (
 				<CoachOnboarding
 					onComplete={handleOnboardingComplete}
@@ -404,6 +463,7 @@ export function TrainerView({ activityId }: TrainerViewProps) {
 					pendingPrompt?.threadId === activeThreadId ? pendingPrompt.text : null
 				}
 				onAutoSent={handleAutoSent}
+				initialInput={prefill?.threadId === activeThreadId ? prefill.text : ""}
 				onOpenThreads={() => setThreadsOpen(true)}
 				threadModel={
 					threads.find((t) => t.id === activeThreadId)?.coachModel ?? null

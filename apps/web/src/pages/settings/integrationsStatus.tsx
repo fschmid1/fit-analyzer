@@ -37,6 +37,7 @@ export type SettingsDomainId =
 	| "coachVerbosity"
 	| "coachInstructions"
 	| "planRefresh"
+	| "proactive"
 	| "changelog";
 
 export type LedState = "ok" | "attention" | "off" | "unknown";
@@ -183,6 +184,7 @@ export function useDomainLeds(): Record<SettingsDomainId, LedState> {
 		coachVerbosity: "ok",
 		coachInstructions: "ok",
 		planRefresh: led(data?.planRefresh.enabled),
+		proactive: led(data?.proactive.enabled),
 		waxed: led(data?.waxedChainReminder.enabled),
 		changelog: "ok",
 	};

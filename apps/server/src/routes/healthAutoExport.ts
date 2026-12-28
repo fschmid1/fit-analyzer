@@ -10,6 +10,9 @@ import { db } from "../db.js";
 import { clearSourceHistory } from "../lib/healthHistory.js";
 import { getHealthSource } from "../lib/healthSource.js";
 import { getUserId } from "../lib/getUserId.js";
+import { enqueueReadiness } from "../lib/proactiveTriggers.js";
+import { coachTriggerQueue } from "../lib/coachTriggerQueue.js";
+import { todayInTrainingTimezone } from "../lib/trainingToday.js";
 
 const healthAutoExport = new Hono();
 
@@ -72,6 +75,12 @@ healthAutoExport.post("/", async (c) => {
 			`[hae] Ingested ${result.received} metrics for user ${userId}, dates: ${result.dates.join(", ")}`,
 		);
 		clearHaeCache(userId);
+		const today = todayInTrainingTimezone(userId);
+		if (result.dates.includes(today)) {
+			if (enqueueReadiness(userId)) {
+				void coachTriggerQueue.pump();
+			}
+		}
 		return c.json(result, 200);
 	} catch (err) {
 		console.error(`[hae] Ingestion failed for user ${userId}:`, err);

@@ -7,7 +7,7 @@ React/Vite client for FIT analysis. Owns FIT file parsing in the browser, charti
 ### Coach
 
 **Coach**:
-The model whose replies the web renders as markdown in trainer chat and activity analysis. The athlete picks which model plays the coach in Settings.
+The model whose replies the web renders as markdown in trainer chat, activity analysis and Inbox check-ins. The athlete picks which model plays the coach in Settings.
 _Avoid_: trainer, assistant, bot, AI
 
 **Tool card**:
@@ -21,6 +21,25 @@ _Avoid_: length, brevity, tone, detail level
 **Coach instructions**:
 The athlete's own free-form standing instructions, appended to every coach system prompt and subordinate to the built-in rules. Empty by default and capped at 2000 characters.
 _Avoid_: system prompt, custom prompt (the athlete adds to the prompt, never replaces it)
+
+**Coach trigger**:
+One durable reason for the coach to consider writing a check-in (a ride finished, health arrived, a planned day passed); shown to the athlete only through the resulting check-in.
+
+**Coach check-in**:
+One short message the coach writes from a trigger, shown in the Inbox and inline on the Activity or Plan page. Carries read/dismissed state, Tool cards, a primary subject link and a "Discuss with coach" action.
+_Avoid_: notification (that is the ntfy push of a check-in)
+
+**Check-in kind**:
+`ride_debrief`, `readiness`, or `missed_workout`.
+
+**Ride reference**:
+The stable identity of a ride across re-imports and source stamping, used by check-in subjects so a replaced Activity row still resolves.
+
+**Inbox**:
+The page listing stored Coach check-ins newest first, grouped by training-timezone local day, with kind filters and dismiss.
+
+**Push policy**:
+Quiet hours and the daily push cap that decide whether a check-in also leaves the app through ntfy.
 
 ### Athlete and activity
 

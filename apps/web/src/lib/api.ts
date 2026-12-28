@@ -5,7 +5,10 @@ import {
 	type AnalysisStatus,
 	type AppendTrainerMessagesBody,
 	type AthleteProfile,
+	type CoachCheckin,
+	type CoachCheckinsResponse,
 	type CoachModelSettings,
+	type CheckinKind,
 	type CoachVerbosity,
 	type ConnectIntervalsIcuBody,
 	type CrossTrainingSession,
@@ -23,6 +26,8 @@ import {
 	type PlanRefreshLogEntry,
 	type PlanRefreshLogResponse,
 	type PlanRefreshSettings,
+	type ProactiveSettings,
+	type UpdateProactiveSettingsBody,
 	type ProfileChangeEntry,
 	type TrainingNote,
 	type TrainingNotesResponse,
@@ -96,6 +101,7 @@ export type UserSettingsPatch = UpdateAthleteProfileBody & {
 	owUserId?: string;
 	healthSource?: HealthSource;
 	planRefreshEnabled?: boolean;
+	proactive?: UpdateProactiveSettingsBody;
 	stravaAutoDescription?: StravaDescriptionMode;
 };
 
@@ -121,9 +127,11 @@ export interface UserSettingsResponse {
 	coachModel: CoachModelSettings;
 	coachVerbosity: CoachVerbosity;
 	coachInstructions: string;
+	coachOnboarded: boolean;
 	favoriteModels: string[];
 	openwearables: OpenwearablesSettings;
 	planRefresh: PlanRefreshSettings;
+	proactive: ProactiveSettings;
 	healthAutoExport: HealthAutoExportSettings;
 	athleteProfile: AthleteProfile;
 	stravaAutoDescription: StravaDescriptionMode;
@@ -845,9 +853,12 @@ export async function syncIntervalsIcuNow(): Promise<{
 
 // ─── Training plan ────────────────────────────────────────────────────────────
 
-export async function fetchTrainingPlan(): Promise<TrainingPlanResponse> {
+export async function fetchTrainingPlan(
+	date?: string | null,
+): Promise<TrainingPlanResponse> {
+	const query = date ? `?date=${encodeURIComponent(date)}` : "";
 	return request(
-		"/plan",
+		`/plan${query}`,
 		{ cache: "no-store" },
 		"Failed to load training plan",
 	);
@@ -1055,6 +1066,87 @@ export async function exportTrainerThread(
 		`thread-${threadId}.md`;
 	const markdown = await res.text();
 	return { filename, markdown };
+}
+
+// ─── Proactive coach check-ins ─────────────────────────────────────────────
+
+export interface CheckinQuery {
+	limit?: number;
+	before?: string | null;
+	kind?: CheckinKind | null;
+	rideKey?: string | null;
+	activityId?: string | null;
+	date?: string | null;
+}
+
+export async function fetchCheckins(
+	query: CheckinQuery = {},
+): Promise<CoachCheckinsResponse> {
+	const params = new URLSearchParams();
+	if (query.limit != null) params.set("limit", String(query.limit));
+	if (query.before) params.set("before", query.before);
+	if (query.kind) params.set("kind", query.kind);
+	if (query.rideKey) params.set("rideKey", query.rideKey);
+	if (query.activityId) params.set("activityId", query.activityId);
+	if (query.date) params.set("date", query.date);
+	const qs = params.toString();
+	return request(
+		`/coach/checkins${qs ? `?${qs}` : ""}`,
+		{ cache: "no-store" },
+		"Failed to fetch check-ins",
+	);
+}
+
+export async function fetchCheckin(id: string): Promise<CoachCheckin> {
+	return request(
+		`/coach/checkins/${encodeURIComponent(id)}`,
+		{ cache: "no-store" },
+		"Failed to fetch check-in",
+	);
+}
+
+export async function fetchUnreadCheckinCount(): Promise<number> {
+	const data = await request<{ unreadCount: number }>(
+		"/coach/checkins/unread-count",
+		{ cache: "no-store" },
+		"Failed to fetch unread check-ins",
+	);
+	return data.unreadCount;
+}
+
+export async function markCheckinRead(id: string): Promise<CoachCheckin> {
+	const data = await request<{ checkin: CoachCheckin }>(
+		`/coach/checkins/${encodeURIComponent(id)}/read`,
+		{ method: "POST" },
+		"Failed to mark check-in read",
+	);
+	return data.checkin;
+}
+
+export async function dismissCheckin(id: string): Promise<CoachCheckin> {
+	const data = await request<{ checkin: CoachCheckin }>(
+		`/coach/checkins/${encodeURIComponent(id)}/dismiss`,
+		{ method: "POST" },
+		"Failed to dismiss check-in",
+	);
+	return data.checkin;
+}
+
+export async function markAllCheckinsRead(): Promise<number> {
+	const data = await request<{ ok: true; updated: number }>(
+		"/coach/checkins/read-all",
+		{ method: "POST" },
+		"Failed to mark all check-ins read",
+	);
+	return data.updated;
+}
+
+export async function sendProactiveTestNotification(): Promise<void> {
+	await request(
+		"/me/settings/proactive/send-test",
+		{ method: "POST" },
+		"Failed to send test notification",
+	);
 }
 
 // ─── Health Auto Export ────────────────────────────────────────────────────

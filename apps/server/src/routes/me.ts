@@ -1,5 +1,6 @@
 import { Hono } from "hono";
 import type {
+	UpdateProactiveSettingsBody,
 	UpdateWaxedChainReminderSettingsBody,
 	UpdateAthleteProfileBody,
 	UpdateZoneOverridesBody,
@@ -16,6 +17,7 @@ import {
 import {
 	getCoachInstructionsSettings,
 	getCoachModelSettings,
+	getCoachOnboardedSettings,
 	getCoachVerbositySettings,
 	updateCoachInstructionsSettings,
 	updateCoachModelSettings,
@@ -38,6 +40,11 @@ import {
 	getPlanRefreshSettings,
 	updatePlanRefreshEnabled,
 } from "../lib/planRefreshSettings.js";
+import {
+	getProactiveSettings,
+	updateProactiveSettings,
+	validateProactiveSettingsPatch,
+} from "../lib/proactiveSettings.js";
 import { getNtfyTopic, updateNtfyTopic } from "../lib/notificationSettings.js";
 import {
 	getStravaAutoDescription,
@@ -186,9 +193,11 @@ async function readSettings(userId: string) {
 		coachModel: await getCoachModelSettings(userId),
 		coachVerbosity: getCoachVerbositySettings(userId),
 		coachInstructions: getCoachInstructionsSettings(userId),
+		coachOnboarded: getCoachOnboardedSettings(userId),
 		favoriteModels: getFavoriteModels(userId),
 		openwearables: { owUserId: getOwUserId(userId) },
 		planRefresh: getPlanRefreshSettings(userId),
+		proactive: getProactiveSettings(userId),
 		healthAutoExport: {
 			apiKey: haeConfigured ? "••••••••" : null,
 			configured: haeConfigured,
@@ -222,6 +231,7 @@ me.patch("/settings", async (c) => {
 				ntfyTopic?: string;
 				planRefreshEnabled?: boolean;
 				stravaAutoDescription?: string;
+				proactive?: unknown;
 			}
 	>();
 
@@ -247,6 +257,15 @@ me.patch("/settings", async (c) => {
 			},
 			400,
 		);
+	}
+
+	let proactivePatch: UpdateProactiveSettingsBody | undefined;
+	if (body.proactive !== undefined) {
+		const validation = validateProactiveSettingsPatch(body.proactive);
+		if (!validation.ok) {
+			return c.json({ error: validation.error }, 400);
+		}
+		proactivePatch = validation.patch;
 	}
 
 	if (typeof body.coachModel === "string" && body.coachModel.trim()) {
@@ -402,6 +421,10 @@ me.patch("/settings", async (c) => {
 		}
 	}
 
+	if (proactivePatch !== undefined) {
+		updateProactiveSettings(userId, proactivePatch);
+	}
+
 	return c.json(await readSettings(userId));
 });
 
@@ -419,6 +442,42 @@ me.post("/settings/waxed-chain/send-test", async (c) => {
 
 	try {
 		await sendTestWaxedChainReminder(userId);
+		return c.json({ ok: true });
+	} catch (error) {
+		return c.json(
+			{
+				error:
+					error instanceof Error
+						? error.message
+						: "Failed to send test notification",
+			},
+			400,
+		);
+	}
+});
+
+// POST /me/settings/proactive/send-test — send a test ntfy message directly.
+// Bypasses quiet hours and the daily cap and creates no check-in.
+me.post("/settings/proactive/send-test", async (c) => {
+	let userId: string;
+	try {
+		userId = getUserId(c);
+	} catch {
+		return c.json({ error: "Not authenticated" }, 401);
+	}
+	const topic = getNtfyTopic(userId);
+	if (!topic.trim()) {
+		return c.json(
+			{ error: "Configure an ntfy topic before sending a test notification" },
+			400,
+		);
+	}
+	try {
+		await sendNtfy(topic, {
+			title: "Proactive coach test",
+			body: "Proactive coach notifications are working.",
+			tags: "bicycle,bar_chart",
+		});
 		return c.json({ ok: true });
 	} catch (error) {
 		return c.json(

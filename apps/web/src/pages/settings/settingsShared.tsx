@@ -162,35 +162,3 @@ export function SaveButton({
 		</AnimatedButton>
 	);
 }
-
-export function Switch({
-	checked,
-	onChange,
-	labelledBy,
-	disabled,
-}: {
-	checked: boolean;
-	onChange: (checked: boolean) => void;
-	labelledBy: string;
-	disabled?: boolean;
-}) {
-	return (
-		<button
-			type="button"
-			role="switch"
-			aria-checked={checked}
-			aria-labelledby={labelledBy}
-			disabled={disabled}
-			onClick={() => onChange(!checked)}
-			className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${
-				checked ? "bg-emerald-500/70" : "bg-[#272a31]"
-			}`}
-		>
-			<span
-				className={`inline-block h-4 w-4 rounded-full bg-white transition-transform duration-200 ${
-					checked ? "translate-x-6" : "translate-x-1"
-				}`}
-			/>
-		</button>
-	);
-}

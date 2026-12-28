@@ -15,6 +15,7 @@ import { inferLocationFromActivities } from "./athleteStats.js";
 import { wallClockMs } from "./wallClock.js";
 import { queueActivityAnalysis } from "./activityAnalysis.js";
 import { enqueueStravaDescription } from "./stravaDescriptionWiring.js";
+import { computeRideReference } from "./rideReference.js";
 
 // ─── Public types ─────────────────────────────────────────────────────────────
 
@@ -117,6 +118,7 @@ interface StoredRide {
 	strava_activity_id: string | null;
 	wahoo_activity_id: string | null;
 	intervals_icu_activity_id: string | null;
+	ride_ref: string | null;
 }
 
 interface Statements {
@@ -210,7 +212,8 @@ function getStatements(db: Database): Statements {
 	const findBySource = (source: ProviderSource) =>
 		db.prepare<StoredRide, [string, string]>(
 			`SELECT id, summary, records, laps,
-			        strava_activity_id, wahoo_activity_id, intervals_icu_activity_id
+			        strava_activity_id, wahoo_activity_id, intervals_icu_activity_id,
+			        ride_ref
 			   FROM activities
 			  WHERE user_id = ? AND ${PROVIDER_ID_COLUMNS[source]} = ?`,
 		);
@@ -225,8 +228,8 @@ function getStatements(db: Database): Statements {
 		insert: db.prepare(
 			`INSERT INTO activities
           (id, date, summary, records, laps, intervals, user_id,
-           strava_activity_id, wahoo_activity_id, intervals_icu_activity_id)
-         VALUES (?, ?, ?, ?, ?, '[]', ?, ?, ?, ?)`,
+           strava_activity_id, wahoo_activity_id, intervals_icu_activity_id, ride_ref)
+         VALUES (?, ?, ?, ?, ?, '[]', ?, ?, ?, ?, ?)`,
 		),
 		sameRideCandidates: db.prepare(
 			`SELECT id, summary, records FROM activities
@@ -336,6 +339,16 @@ export async function importActivity(
 		source === provider
 			? sourceActivityId
 			: (existing?.[PROVIDER_ID_COLUMNS[provider]] ?? null);
+	// Preserve the original stable ride reference across re-imports; a FIT
+	// upload later stamped with an intervals.icu id keeps its fit: reference.
+	const rideRef =
+		existing?.ride_ref ??
+		computeRideReference({
+			source,
+			sourceId: sourceActivityId,
+			records,
+			summary,
+		});
 
 	const tx = db.transaction(() => {
 		if (existing) stmts.deleteById.run(existing.id);
@@ -349,6 +362,7 @@ export async function importActivity(
 			providerId("strava"),
 			providerId("wahoo"),
 			providerId("intervals-icu"),
+			rideRef,
 		);
 	});
 	tx();

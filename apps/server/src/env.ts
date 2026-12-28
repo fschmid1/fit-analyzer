@@ -21,6 +21,7 @@ export const env = createEnv({
 		GOOGLE_REDIRECT_URI: z.string().optional(),
 		NTFY_HOST: z.string().optional(),
 		NTFY_TOKEN: z.string().optional(),
+		APP_BASE_URL: z.string().optional(),
 		OW_API_KEY: z.string().optional(),
 		OW_BASE_URL: z.string().optional(),
 	},

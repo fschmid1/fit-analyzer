@@ -170,6 +170,15 @@ export function createCrossTrainingSessionRepo(database: Database) {
      LIMIT ?`,
 	);
 
+	const listInRangeStmt = database.prepare<
+		SessionRow,
+		[string, string, string]
+	>(
+		`SELECT ${SELECT_COLUMNS} FROM cross_training_sessions
+     WHERE user_id = ? AND date >= ? AND date <= ?
+     ORDER BY date DESC, start_time DESC, created_at DESC`,
+	);
+
 	const loadByDateStmt = database.prepare<
 		{ date: string; training_load: number | null },
 		[string, string, string]
@@ -227,6 +236,15 @@ export function createCrossTrainingSessionRepo(database: Database) {
 			limit = 50,
 		): CrossTrainingSession[] {
 			return recentStmt.all(userId, sinceDate, limit).map(rowToSession);
+		},
+
+		/** Sessions in an inclusive local-date window, newest first. */
+		listInRange(
+			userId: string,
+			startDate: string,
+			endDate: string,
+		): CrossTrainingSession[] {
+			return listInRangeStmt.all(userId, startDate, endDate).map(rowToSession);
 		},
 
 		/** Per-day training load rows for a date window, for load modelling. */

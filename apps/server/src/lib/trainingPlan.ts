@@ -22,7 +22,7 @@ import {
 } from "./intervalsIcuPlanSync.js";
 import { getPlanSyncMarks } from "./planSyncMarks.js";
 import { getConnectedPlanTargets, primaryPlanTarget } from "./planTargets.js";
-import { planTargetLabel } from "@fit-analyzer/shared";
+import { planTargetLabel, renderWorkoutSteps } from "@fit-analyzer/shared";
 import { planEventWindow } from "./planSyncCore.js";
 import { getTrainingTimezone } from "./trainingTimezone.js";
 import { wallClockMinute, wallClockToInstant } from "./wallClock.js";
@@ -167,6 +167,34 @@ export function formatPlanForPrompt(plan: TrainingPlanResponse): string {
 				}${w.edited ? " [athlete-edited — leave as is]" : ""}`,
 		)
 		.join("\n");
+}
+
+/**
+ * Detailed prompt rendering for proactive runs: includes description and
+ * structured steps rendered with the shared workout-step formatter.
+ */
+export function formatPlanWorkoutForPrompt(workout: PlanWorkout): string {
+	const lines = [
+		`- ${workout.date} ${workout.startTime} (${workout.durationMinutes} min, ${workout.sport}): ${workout.focus}${workout.edited ? " [athlete-edited — leave as is]" : ""}`,
+	];
+	if (workout.description?.trim()) {
+		lines.push(`  Description: ${workout.description.trim()}`);
+	}
+	if (workout.steps.length > 0) {
+		const rendered = renderWorkoutSteps(workout.steps)
+			.split("\n")
+			.map((line) => `  ${line}`)
+			.join("\n");
+		lines.push(`  Steps:\n${rendered}`);
+	}
+	return lines.join("\n");
+}
+
+export function formatPlanWorkoutsForPrompt(
+	workouts: readonly PlanWorkout[],
+): string {
+	if (workouts.length === 0) return "(no planned workouts in this window)";
+	return workouts.map((w) => formatPlanWorkoutForPrompt(w)).join("\n");
 }
 
 /**

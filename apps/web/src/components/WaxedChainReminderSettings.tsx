@@ -9,10 +9,10 @@ import { useDraft } from "../lib/useDraft";
 import {
 	SaveButton,
 	SettingsSection,
-	Switch,
 	useSettingsAction,
 } from "../pages/settings/settingsShared";
 import { AnimatedButton } from "./AnimatedButton";
+import { SettingsToggle } from "./SettingsToggle";
 
 function formatLastNotifiedAt(value: string | null): string {
 	if (!value) return "No reminder sent yet";
@@ -73,19 +73,12 @@ function WaxedChainReminderForm({
 
 	return (
 		<SettingsSection notification={notification}>
-			<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3">
-				<div id="waxed-chain-reminders-label">
-					<p className="text-sm font-medium text-[#f3f4f6]">Enable reminders</p>
-					<p className="text-xs text-[#9ca1ab] mt-0.5">
-						Track distance from newly imported or uploaded activities.
-					</p>
-				</div>
-				<Switch
-					checked={enabled.value}
-					onChange={enabled.set}
-					labelledBy="waxed-chain-reminders-label"
-				/>
-			</div>
+			<SettingsToggle
+				label="Enable reminders"
+				description="Track distance from newly imported or uploaded activities."
+				checked={enabled.value}
+				onChange={enabled.set}
+			/>
 
 			<div className="grid gap-3 sm:grid-cols-2">
 				<label className="flex flex-col gap-1.5">
@@ -114,7 +107,7 @@ function WaxedChainReminderForm({
 						className="px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
 					/>
 					<span className="text-xs text-[#9ca1ab]">
-						Shared with weekly plan refresh.
+						Shared with weekly plan refresh and proactive coach check-ins.
 					</span>
 				</label>
 			</div>

@@ -1,14 +1,13 @@
-import { BellRing } from "lucide-react";
 import type { PlanRefreshSettings } from "@fit-analyzer/shared";
 import { useSettings } from "../lib/settingsContext";
 import { useDraft } from "../lib/useDraft";
 import { useIntegration } from "../pages/settings/integrationsStatus";
 import {
-	SaveButton,
 	SettingsSection,
-	Switch,
 	useSettingsAction,
 } from "../pages/settings/settingsShared";
+import { NtfyTopicField } from "./NtfyTopicField";
+import { SettingsToggle } from "./SettingsToggle";
 
 /** Human-readable label for a Refresh watermark status. */
 function statusLabel(settings: PlanRefreshSettings): string {
@@ -43,7 +42,6 @@ export function PlanRefreshSettingsCard() {
 	const settings = data?.planRefresh;
 	const enabledDraft = useDraft(settings?.enabled ?? false);
 	const enabled = enabledDraft.value;
-	const ntfyTopic = useDraft(data?.waxedChainReminder.ntfyTopic ?? "");
 	const targetConnected = usePlanTargetConnected();
 	const { notification, run, isRunning } = useSettingsAction();
 
@@ -62,59 +60,29 @@ export function PlanRefreshSettingsCard() {
 		});
 	};
 
-	const handleTopicSave = () =>
-		run("topic", async () => {
-			await save({ ntfyTopic: ntfyTopic.value });
-			ntfyTopic.settle(ntfyTopic.value);
-			return "Notification topic updated.";
-		});
-
 	return (
 		<SettingsSection
 			loading={loading}
 			error={error?.message}
 			notification={notification}
 		>
-			<div className="flex items-center justify-between gap-4 rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3">
-				<div id="plan-refresh-label">
-					<p className="text-sm font-medium text-[#f3f4f6]">
-						Enable weekly refresh
-					</p>
-					<p className="text-xs text-[#9ca1ab] mt-0.5">
-						{targetConnected === false
-							? "Connect intervals.icu or a Training calendar first."
-							: "Runs automatically each Sunday evening in your training timezone."}
-					</p>
-				</div>
-				<Switch
-					checked={enabled}
-					onChange={handleToggle}
-					labelledBy="plan-refresh-label"
-					disabled={
-						isRunning("toggle") || (!enabled && targetConnected !== true)
-					}
-				/>
-			</div>
+			<SettingsToggle
+				label="Enable weekly refresh"
+				description={
+					targetConnected === false
+						? "Connect intervals.icu or a Training calendar first."
+						: "Runs automatically each Sunday evening in your training timezone."
+				}
+				checked={enabled}
+				onChange={handleToggle}
+				disabled={isRunning("toggle") || (!enabled && targetConnected !== true)}
+			/>
 
-			<label className="flex flex-col gap-1.5">
-				<span className="text-xs font-medium text-[#d5d8de] flex items-center gap-1.5">
-					<BellRing className="w-3.5 h-3.5 text-amber-300" />
-					ntfy topic
-				</span>
-				<div className="flex items-center gap-2">
-					<input
-						type="text"
-						value={ntfyTopic.value}
-						onChange={(event) => ntfyTopic.set(event.target.value)}
-						placeholder="training-plan"
-						className="flex-1 px-3 py-2 text-sm bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]"
-					/>
-					<SaveButton onClick={handleTopicSave} saving={isRunning("topic")} />
-				</div>
-				<span className="text-xs text-[#9ca1ab]">
-					Shared with waxed-chain reminders — one topic per user.
-				</span>
-			</label>
+			<NtfyTopicField
+				run={run}
+				saving={isRunning("topic")}
+				helperText="Shared with waxed-chain reminders and proactive coach check-ins — one topic per user."
+			/>
 
 			{settings && (
 				<div className="rounded-xl border border-[rgba(255,255,255,0.09)] bg-[#101114]/70 px-4 py-3 text-xs text-[#9ca1ab] flex flex-col gap-1">

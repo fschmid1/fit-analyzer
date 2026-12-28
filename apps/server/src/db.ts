@@ -1,3 +1,4 @@
+import { GENERAL_ACTIVITY_ID } from "@fit-analyzer/shared";
 import { Database } from "bun:sqlite";
 import { tmpdir } from "node:os";
 import { env } from "./env.js";
@@ -7,6 +8,8 @@ import {
 	migrateLegacyNtfyTopic,
 } from "./lib/legacyDataMigrations.js";
 import { STRAVA_DESCRIPTION_SCHEMA } from "./lib/stravaDescriptionSchema.js";
+import { PROACTIVE_SCHEMA } from "./lib/proactiveSchema.js";
+import { rideReferenceFromSourceColumns } from "./lib/rideReference.js";
 
 /**
  * Tests must never open (and migrate) a real database. Bun loads `.env` in
@@ -423,6 +426,23 @@ addColumn(
 	"strava_auto_description TEXT NOT NULL DEFAULT 'off'",
 );
 
+// Migration: remember that the athlete has completed the one-time Coach setup.
+// Coach threads are throwaway and expire after 24h, so their absence must not
+// bring the setup screen back. Backfill athletes who still have a Coach thread.
+addColumn("user_settings", "coach_onboarded INTEGER NOT NULL DEFAULT 0");
+try {
+	db.prepare(
+		`UPDATE user_settings
+		    SET coach_onboarded = 1
+		  WHERE coach_onboarded = 0
+		    AND user_id IN (
+		      SELECT DISTINCT user_id FROM trainer_chats WHERE activity_id = ?
+		    )`,
+	).run(GENERAL_ACTIVITY_ID);
+} catch {
+	/* trainer_chats may not exist on very old databases */
+}
+
 // Migration: add analysis column to activities
 // (nullable TEXT, stores markdown ride report)
 addColumn("activities", "analysis TEXT");
@@ -611,6 +631,90 @@ db.exec(`
 `);
 db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_plan_refresh_log_user_week ON plan_refresh_log(user_id, week_key DESC)",
+);
+
+// Proactive coach: durable trigger queue + stored check-ins.
+db.exec(PROACTIVE_SCHEMA);
+
+// Proactive coach settings columns on user_settings.
+addColumn("user_settings", "proactive_enabled INTEGER NOT NULL DEFAULT 0");
+addColumn(
+	"user_settings",
+	`proactive_kinds TEXT NOT NULL DEFAULT '{"rideDebrief":true,"readiness":true,"missedWorkout":true}'`,
+);
+addColumn("user_settings", "proactive_push INTEGER NOT NULL DEFAULT 1");
+addColumn(
+	"user_settings",
+	"proactive_quiet_start TEXT NOT NULL DEFAULT '22:00'",
+);
+addColumn("user_settings", "proactive_quiet_end TEXT NOT NULL DEFAULT '07:00'");
+addColumn(
+	"user_settings",
+	"proactive_max_pushes_per_day INTEGER NOT NULL DEFAULT 2",
+);
+addColumn("user_settings", "proactive_missed_check_date TEXT");
+addColumn("user_settings", "proactive_processed_date TEXT");
+addColumn(
+	"user_settings",
+	"proactive_processed_count INTEGER NOT NULL DEFAULT 0",
+);
+
+// Stable ride reference (ADR-0010 / proactive coach): identity across
+// re-imports and source-id stamping, persisted on the row and preserved on
+// updates. Backfill legacy rows from their source columns or first record.
+addColumn("activities", "ride_ref TEXT");
+try {
+	const legacyRows = db
+		.prepare(
+			`SELECT id, summary, records, strava_activity_id, wahoo_activity_id,
+			        intervals_icu_activity_id
+			   FROM activities WHERE ride_ref IS NULL`,
+		)
+		.all() as Array<{
+		id: string;
+		summary: string;
+		records: string;
+		strava_activity_id: string | null;
+		wahoo_activity_id: string | null;
+		intervals_icu_activity_id: string | null;
+	}>;
+	if (legacyRows.length > 0) {
+		const updateRideRef = db.prepare(
+			"UPDATE activities SET ride_ref = ? WHERE id = ?",
+		);
+		db.transaction(() => {
+			for (const row of legacyRows) {
+				try {
+					const records = JSON.parse(row.records) as Array<{
+						timestamp: string;
+					}>;
+					const summary = JSON.parse(row.summary) as {
+						date: string;
+						totalTimerTime: number;
+					};
+					updateRideRef.run(
+						rideReferenceFromSourceColumns({
+							columns: {
+								stravaActivityId: row.strava_activity_id,
+								wahooActivityId: row.wahoo_activity_id,
+								intervalsIcuActivityId: row.intervals_icu_activity_id,
+							},
+							records,
+							summary,
+						}),
+						row.id,
+					);
+				} catch {
+					/* skip malformed legacy row */
+				}
+			}
+		})();
+	}
+} catch {
+	/* activities may not exist on a very old database */
+}
+db.exec(
+	"CREATE INDEX IF NOT EXISTS idx_activities_user_ride_ref ON activities(user_id, ride_ref)",
 );
 
 export { db };

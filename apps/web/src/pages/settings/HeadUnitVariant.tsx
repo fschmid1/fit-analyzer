@@ -99,6 +99,9 @@ function useDomainDetails(): Record<SettingsDomainId, string> {
 		planRefresh: data?.planRefresh.enabled
 			? (data.planRefresh.refreshedWeek ?? "Enabled")
 			: "Disabled",
+		proactive: data?.proactive.enabled
+			? `Max ${data.proactive.maxPushesPerDay}/day`
+			: "Disabled",
 		waxed: waxed?.enabled ? `Every ${waxed.thresholdKm} km` : "Disabled",
 		changelog: "Last 10 edits",
 	};

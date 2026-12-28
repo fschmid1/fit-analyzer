@@ -1,7 +1,7 @@
 import type { StreamChunk } from "@tanstack/ai";
 import type { ToolStreamChunk } from "@fit-analyzer/shared";
 import { db } from "../db.js";
-import { COACH_RUN_TIMEOUT_MS } from "./coachRunDeadline.js";
+import { RUN_TIMEOUT_MS } from "./coachRunDeadline.js";
 
 const updateContextTokensStmt = db.prepare(
 	"UPDATE trainer_chats SET context_tokens = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
@@ -71,7 +71,7 @@ export function startTrainerStreamProducer(
 	userId: string,
 	threadId: string | undefined,
 	createStream: ProducerFactory,
-	timeoutMs = COACH_RUN_TIMEOUT_MS,
+	timeoutMs = RUN_TIMEOUT_MS,
 ) {
 	const entry = getOrCreateEntry(streamId);
 	if (entry.chunks.length > 0 || entry.done) {

@@ -93,7 +93,7 @@ export interface StravaDescriptionPublisherDeps {
 	sleep(ms: number): Promise<void>;
 	/**
 	 * Persist a Strava activity id discovered by matching, so later publishes
-	 * and the activity list see the link without asking Strava again.
+	 * see the link without asking Strava again.
 	 */
 	linkActivity(
 		userId: string,
@@ -304,7 +304,7 @@ export function createStravaDescriptionPublisher(
 	 * to yet cannot own a sync row, so it reports `linked: false` and the caller
 	 * still enqueues: the publish resolves the Strava side first. Such a ride is
 	 * also not recovered by the startup sweep — losing that publish costs the
-	 * athlete one click on the activity list.
+	 * athlete a manual publish from the activity page.
 	 */
 	function markPendingForActivity(
 		userId: string,
@@ -386,8 +386,7 @@ export function createStravaDescriptionPublisher(
 	 * A ride that was not imported from Strava still exists there when the
 	 * athlete uploaded it from a head unit or MyWhoosh. We look the athlete's
 	 * activity list up around the ride's start and match on the start instant,
-	 * then remember the link so the activity list can show the button and the
-	 * next publish skips the lookup.
+	 * then remember the link so the next publish skips the lookup.
 	 *
 	 * Returns a result instead of an id when the lookup itself failed, so the
 	 * caller can report a reconnect prompt rather than "not on Strava".

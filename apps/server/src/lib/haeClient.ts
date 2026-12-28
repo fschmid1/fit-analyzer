@@ -645,10 +645,19 @@ function computeHaeHealthContext(
 	// Apple's `resting_heart_rate` metric is recomputed throughout the day and
 	// drifts upward; the average HR during the sleep window is a stable,
 	// morning-grounded RHR that matches what apps like Bevel report.
-	const rhr = summarizeMetric(
-		newestFirst(computeSleepAverageHrByDate(rows)),
-		"rhr",
-	);
+	// The nightly sleep average is preferred; days without one use the export's
+	// own resting heart rate.
+	const rhrByDate = computeSleepAverageHrByDate(rows);
+	for (const row of rows) {
+		if (
+			!((rhrByDate.get(row.date) ?? 0) > 0) &&
+			typeof row.rhr === "number" &&
+			row.rhr > 0
+		) {
+			rhrByDate.set(row.date, row.rhr);
+		}
+	}
+	const rhr = summarizeMetric(newestFirst(rhrByDate), "rhr");
 
 	const temperature = rows.find((r) => (r.temperature ?? 0) > 0)?.temperature;
 

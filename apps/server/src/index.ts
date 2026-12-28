@@ -3,6 +3,7 @@ import { serveStatic } from "hono/bun";
 import { logger } from "hono/logger";
 import { env } from "./env.js";
 import { activities } from "./routes/activities.js";
+import { coach } from "./routes/coach.js";
 import { attachments } from "./routes/attachments.js";
 import { health } from "./routes/health.js";
 import { healthAutoExport } from "./routes/healthAutoExport.js";
@@ -29,6 +30,13 @@ import {
 	expireCoachThreads,
 	startThreadExpiryScheduler,
 } from "./lib/threadExpiry.js";
+import { coachTriggerRepo } from "./lib/coachTriggerRepo.js";
+import { coachTriggerQueue } from "./lib/coachTriggerQueue.js";
+import { recoverSendingPushes } from "./lib/proactivePush.js";
+import {
+	runProactiveTick,
+	startProactiveScheduler,
+} from "./lib/proactiveScheduler.js";
 
 initTools();
 
@@ -58,6 +66,25 @@ void runPlanRefreshTick().catch((err) => {
 // the hourly plan refresh. Rides reach the app the same way Strava's do.
 startIntervalsIcuPoller();
 
+// Proactive coach: put interrupted triggers back in line, recover any push
+// left mid-send before the first flush, then register the 15-minute tick and
+// run one catch-up pass.
+const requeuedTriggers = coachTriggerRepo.requeueInterrupted();
+if (requeuedTriggers > 0) {
+	console.log(
+		`[proactive] Requeued ${requeuedTriggers} interrupted trigger(s)`,
+	);
+}
+const recoveredPushes = recoverSendingPushes();
+if (recoveredPushes > 0) {
+	console.log(`[proactive] Recovered ${recoveredPushes} interrupted push(es)`);
+}
+void coachTriggerQueue.pump();
+startProactiveScheduler();
+void runProactiveTick().catch((err) => {
+	console.error("[proactive] Startup catch-up failed:", err);
+});
+
 const app = new Hono();
 
 // Request logging
@@ -65,6 +92,7 @@ app.use("*", logger());
 
 // API routes
 app.route("/api/activities", activities);
+app.route("/api/coach", coach);
 app.route("/api/trainer/attachments", attachments);
 app.route("/api/health", health);
 app.route("/api/health-auto-export", healthAutoExport);

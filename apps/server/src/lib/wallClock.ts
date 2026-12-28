@@ -77,3 +77,29 @@ export function isValidTimezone(tz: string): boolean {
 		return false;
 	}
 }
+
+/** Local date "YYYY-MM-DD" in a timezone, with UTC fallback. */
+export function localDateInTimezone(
+	now: Date,
+	timezone: string | null,
+): string {
+	const tz = timezone?.trim() || "UTC";
+	try {
+		return wallClockMinute(now, tz).slice(0, 10);
+	} catch {
+		return wallClockMinute(now, "UTC").slice(0, 10);
+	}
+}
+
+/** Local wall-clock "HH:MM" in a timezone, with UTC fallback. */
+export function localTimeInTimezone(
+	now: Date,
+	timezone: string | null,
+): string {
+	const tz = timezone?.trim() || "UTC";
+	try {
+		return wallClockMinute(now, tz).slice(11, 16);
+	} catch {
+		return wallClockMinute(now, "UTC").slice(11, 16);
+	}
+}

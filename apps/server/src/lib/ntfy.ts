@@ -12,6 +12,8 @@ export interface NtfyMessage {
 	body: string;
 	/** Comma-separated ntfy tag names, e.g. "bicycle,maintenance". */
 	tags?: string;
+	/** Optional deep link opened when the notification is tapped. */
+	clickUrl?: string;
 }
 
 /** Send one notification. Throws when NTFY_HOST is missing or ntfy rejects it. */
@@ -28,6 +30,7 @@ export async function sendNtfy(
 		Title: message.title,
 	});
 	if (message.tags) headers.set("Tags", message.tags);
+	if (message.clickUrl) headers.set("Click", message.clickUrl);
 	if (env.NTFY_TOKEN) {
 		// ntfy accepts access tokens via Basic auth with an empty username.
 		headers.set(
@@ -38,7 +41,12 @@ export async function sendNtfy(
 
 	const response = await fetch(
 		`${env.NTFY_HOST.replace(/\/+$/, "")}/${encodeURIComponent(topic)}`,
-		{ method: "POST", headers, body: message.body },
+		{
+			method: "POST",
+			headers,
+			body: message.body,
+			signal: AbortSignal.timeout(10_000),
+		},
 	);
 
 	if (!response.ok) {

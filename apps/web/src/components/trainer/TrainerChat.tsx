@@ -66,6 +66,8 @@ interface TrainerChatProps {
 	/** Sent as the athlete's first message as soon as the chat is up. */
 	autoSendPrompt: string | null;
 	onAutoSent: () => void;
+	/** Text waiting in the composer when the chat opens; never sent by itself. */
+	initialInput: string;
 	onOpenThreads: () => void;
 	threadModel: string | null;
 	defaultModel: string | null;
@@ -85,6 +87,7 @@ export function TrainerChat({
 	history,
 	autoSendPrompt,
 	onAutoSent,
+	initialInput,
 	onOpenThreads,
 	threadModel,
 	defaultModel,
@@ -123,8 +126,8 @@ export function TrainerChat({
 		onChunk: handleChunk as unknown as (chunk: StreamChunk) => void,
 	});
 
-	const inputRef = useRef("");
-	const [hasInput, setHasInput] = useState(false);
+	const inputRef = useRef(initialInput);
+	const [hasInput, setHasInput] = useState(initialInput.trim() !== "");
 	const imageInputRef = useRef<HTMLInputElement>(null);
 	const bottomRef = useRef<HTMLDivElement>(null);
 	const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -686,6 +689,7 @@ export function TrainerChat({
 						onRetry={retryPending}
 					/>
 					<textarea
+						defaultValue={initialInput}
 						ref={textareaRef}
 						onChange={(e) => {
 							inputRef.current = e.target.value;

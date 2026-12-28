@@ -1,8 +1,4 @@
-import type {
-	ActivityStats,
-	HealthData,
-	ToolDefinition,
-} from "@fit-analyzer/shared";
+import type { ActivityStats, ToolDefinition } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
 import { getAthleteProfile } from "../athleteProfile.js";
 import {
@@ -10,117 +6,10 @@ import {
 	computeAllTimeEstimates,
 } from "../athleteStats.js";
 import { getOwBodySummary, getOwUserId } from "../owClient.js";
-import { resolveHealth } from "../healthSource.js";
-import { formatSleepDuration } from "../healthSummary.js";
 import { readCrossTrainingPrompt } from "../crossTrainingContext.js";
+import { resolveActiveHealthContext } from "../athleteHealthContext.js";
 
 const TRAINER_HEALTH_LOOKBACK_DAYS = 90;
-
-const SOURCE_LABELS = {
-	health_auto_export: "Health Auto Export",
-	openwearables: "OpenWearables",
-} as const;
-
-function formatHealthContext(ctx: HealthData, sourceLabel: string): string {
-	const parts: string[] = [];
-	parts.push(
-		`*Health data retrieved from ${sourceLabel} — this is live, up-to-date data.*`,
-	);
-
-	if (ctx.rhr?.current != null) {
-		let rhrLine = `- Resting Heart Rate: ${ctx.rhr.current} bpm`;
-		if (ctx.rhr.trend7d != null) {
-			rhrLine += ` (7-day avg: ${ctx.rhr.trend7d} bpm)`;
-			if (ctx.rhr.status === "elevated") {
-				rhrLine +=
-					" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
-			}
-		}
-		parts.push(rhrLine);
-	}
-
-	if (ctx.morningHeartRate?.current != null) {
-		let mhrLine = `- Morning Heart Rate: ${ctx.morningHeartRate.current} bpm`;
-		if (ctx.morningHeartRate.trend7d != null) {
-			mhrLine += ` (7-day avg: ${ctx.morningHeartRate.trend7d} bpm)`;
-			if (ctx.morningHeartRate.status === "elevated") {
-				mhrLine +=
-					" ⚠ Elevated — may indicate fatigue, illness, or incomplete recovery.";
-			}
-		}
-		parts.push(mhrLine);
-	}
-
-	if (ctx.hrv?.current != null) {
-		let hrvLine = `- HRV: ${ctx.hrv.current} ms`;
-		if (ctx.hrv.trend7d != null) {
-			hrvLine += ` (7-day avg: ${ctx.hrv.trend7d} ms)`;
-			if (ctx.hrv.status === "lower") {
-				hrvLine +=
-					" ⚠ Declining — may indicate accumulated stress or overtraining.";
-			}
-		}
-		parts.push(hrvLine);
-	}
-
-	if (ctx.respiratoryRate?.current != null) {
-		let rrLine = `- Respiratory Rate: ${ctx.respiratoryRate.current} rpm`;
-		if (ctx.respiratoryRate.trend7d != null) {
-			rrLine += ` (7-day avg: ${ctx.respiratoryRate.trend7d} rpm)`;
-		}
-		parts.push(rrLine);
-	}
-
-	if (ctx.spo2?.current != null) {
-		let spo2Line = `- SpO2: ${ctx.spo2.current}%`;
-		if (ctx.spo2.trend7d != null) {
-			spo2Line += ` (7-day avg: ${ctx.spo2.trend7d}%)`;
-		}
-		parts.push(spo2Line);
-	}
-
-	if (ctx.temperature?.current != null) {
-		parts.push(
-			`- Body Temperature: ${ctx.temperature.current}°C (${ctx.temperature.status})`,
-		);
-	}
-
-	if (ctx.sleep) {
-		if (ctx.sleep.avgDurationMinutes7d != null) {
-			parts.push(
-				`- Average Sleep (7 days): ${formatSleepDuration(ctx.sleep.avgDurationMinutes7d)}`,
-			);
-		}
-		if (ctx.sleep.avgEfficiencyPercent7d != null) {
-			parts.push(
-				`- Average Sleep Efficiency (7 days): ${ctx.sleep.avgEfficiencyPercent7d}%`,
-			);
-		}
-		if (ctx.sleep.avgStages7d) {
-			const s = ctx.sleep.avgStages7d;
-			parts.push(
-				`- Avg Sleep Stages (7d): Awake ${s.awakeMinutes}m, Light ${s.lightMinutes}m, Deep ${s.deepMinutes}m, REM ${s.remMinutes}m`,
-			);
-		}
-		if (ctx.sleep.recentNights.length > 0) {
-			const last = ctx.sleep.recentNights[0];
-			if (last.durationMinutes > 0) {
-				let lastNight = `- Last Night's Sleep (${last.date}): ${formatSleepDuration(last.durationMinutes)}`;
-				if (last.quality) {
-					lastNight += `, Quality: ${last.quality}`;
-				}
-				if (last.stages) {
-					lastNight += `, Stages: Awake ${last.stages.awakeMinutes}m, Light ${last.stages.lightMinutes}m, Deep ${last.stages.deepMinutes}m, REM ${last.stages.remMinutes}m`;
-				}
-				parts.push(lastNight);
-			}
-		}
-	}
-
-	if (parts.length <= 1) return "";
-
-	return parts.join("\n");
-}
 
 function formatBodyComposition(
 	body: Awaited<ReturnType<typeof getOwBodySummary>>,
@@ -243,8 +132,8 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 	const userId = context.userId;
 
 	try {
-		const resolved = await resolveHealth(userId);
-		const healthCtx = resolved?.data ?? null;
+		const resolved = await resolveActiveHealthContext(userId);
+		const healthCtx = resolved.context;
 
 		const { startDate, endDate } = getLookbackDateRange();
 		const activityStats = computeActivityStats(userId, startDate, endDate);
@@ -266,18 +155,12 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 			sections.push(profileText);
 		}
 
-		if (resolved) {
-			const healthText = formatHealthContext(
-				resolved.data,
-				SOURCE_LABELS[resolved.source],
+		if (resolved.formatted) {
+			sections.push("## Athlete Health Data");
+			sections.push(
+				"Use this data to contextualize training advice (fatigue, recovery, sleep). Fetched live from the athlete's wearables.",
 			);
-			if (healthText) {
-				sections.push("## Athlete Health Data");
-				sections.push(
-					"Use this data to contextualize training advice (fatigue, recovery, sleep). Fetched live from the athlete's wearables.",
-				);
-				sections.push(healthText);
-			}
+			sections.push(resolved.formatted);
 		}
 
 		// Body composition is OW-only today

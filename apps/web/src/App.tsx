@@ -19,6 +19,7 @@ import { Header } from "./components/Header";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { MobileTabBar, Sidebar } from "./components/Navbar";
 import { PageLoader } from "./components/PageLoader";
+import { useUnreadCheckins } from "./hooks/useUnreadCheckins";
 import type { UserInfo } from "./lib/api";
 import {
 	deleteActivity,
@@ -53,6 +54,7 @@ const TrainingPlanPage = lazyPage(
 	() => import("./pages/TrainingPlanPage"),
 	"TrainingPlanPage",
 );
+const InboxPage = lazyPage(() => import("./pages/InboxPage"), "InboxPage");
 const EventsPage = lazyPage(() => import("./pages/EventsPage"), "EventsPage");
 const SettingsPage = lazyPage(
 	() => import("./pages/SettingsPage"),
@@ -62,6 +64,7 @@ const SettingsPage = lazyPage(
 function App() {
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
+	const { unreadCount } = useUnreadCheckins();
 
 	const [activities, setActivities] = useState<ActivityListItem[]>([]);
 	const [sessions, setSessions] = useState<CrossTrainingSession[]>([]);
@@ -124,10 +127,18 @@ function App() {
 
 	return (
 		<div className="h-dvh flex bg-[#101114] overflow-hidden">
-			<Sidebar onUploadNew={handleUploadNew} user={user} />
+			<Sidebar
+				onUploadNew={handleUploadNew}
+				user={user}
+				unreadCount={unreadCount}
+			/>
 
 			<div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-				<Header onUploadNew={handleUploadNew} user={user} />
+				<Header
+					onUploadNew={handleUploadNew}
+					user={user}
+					unreadCount={unreadCount}
+				/>
 
 				<main className="flex min-h-0 flex-1 flex-col overflow-hidden">
 					<ErrorBoundary resetKey={pathname}>
@@ -153,15 +164,11 @@ function App() {
 								<Route path="/activity/:id" element={<ActivityPage />} />
 								<Route
 									path="/trainer/:threadId?"
-									element={
-										<TrainerView
-											activityId="general"
-											onBack={() => navigate(-1)}
-										/>
-									}
+									element={<TrainerView activityId="general" />}
 								/>
 								<Route path="/stats" element={<StatsPage />} />
 								<Route path="/plan" element={<TrainingPlanPage />} />
+								<Route path="/inbox" element={<InboxPage />} />
 								<Route path="/events" element={<EventsPage />} />
 								<Route
 									path="/settings"
@@ -175,7 +182,7 @@ function App() {
 				</main>
 				<InstallPrompt />
 				<BuildFooter />
-				<MobileTabBar />
+				<MobileTabBar unreadCount={unreadCount} />
 			</div>
 		</div>
 	);

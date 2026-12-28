@@ -42,19 +42,29 @@ const READERS: Record<HealthHistorySource, HealthReader> = {
 	health_auto_export: getHaeHealthContext,
 };
 
-/** The first source with data. One that throws counts as having none. */
+/** One source's data. A source that throws counts as having none. */
+export async function readHealthSource(
+	userId: string,
+	source: HealthHistorySource,
+	readers: Record<HealthHistorySource, HealthReader> = READERS,
+): Promise<HealthData | null> {
+	try {
+		return await readers[source](userId);
+	} catch (err) {
+		console.warn(`[health] Failed to read ${source}:`, err);
+		return null;
+	}
+}
+
+/** The first source with data. */
 export async function resolveHealth(
 	userId: string,
 	setting: string = getHealthSource(userId),
 	readers: Record<HealthHistorySource, HealthReader> = READERS,
 ): Promise<ResolvedHealth | null> {
 	for (const source of healthSourceOrder(setting)) {
-		try {
-			const data = await readers[source](userId);
-			if (data) return { source, data };
-		} catch (err) {
-			console.warn(`[health] Failed to read ${source}:`, err);
-		}
+		const data = await readHealthSource(userId, source, readers);
+		if (data) return { source, data };
 	}
 	return null;
 }

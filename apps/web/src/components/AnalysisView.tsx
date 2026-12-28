@@ -23,11 +23,13 @@ import {
 } from "../lib/chartHighlightStore";
 import { createLatestSaver } from "../lib/latestSaver";
 import { buildRideIntervals, type RideIntervals } from "../lib/stats";
+import { useInlineCheckin } from "../hooks/useInlineCheckin";
 import { useMediaQuery } from "../lib/useMediaQuery";
 import { ActivityAnalysis } from "./ActivityAnalysis";
 import { AutoDetectIntervals } from "./AutoDetectIntervals";
 import { CopyBox } from "./CopyBox";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { InlineCheckinStrip } from "./InlineCheckinStrip";
 import { IntervalList } from "./IntervalList";
 import { PageLoader } from "./PageLoader";
 import { RouteMap } from "./RouteMap";
@@ -121,6 +123,8 @@ export function AnalysisView({ activity }: AnalysisViewProps) {
 	const [sendingToTrainer, setSendingToTrainer] = useState(false);
 	const [sendError, setSendError] = useState<string | null>(null);
 
+	const debrief = useInlineCheckin({ activityId, kind: "ride_debrief" });
+
 	const [allHighlights, setAllHighlights] =
 		useState<ChartHighlight[]>(getChartHighlights);
 	useEffect(() => subscribeChartHighlights(setAllHighlights), []);
@@ -198,6 +202,12 @@ export function AnalysisView({ activity }: AnalysisViewProps) {
 					{records.length.toLocaleString()} data points recorded
 				</p>
 			</div>
+
+			{debrief && (
+				<div className="px-6 mb-4">
+					<InlineCheckinStrip checkin={debrief} />
+				</div>
+			)}
 
 			<RouteMap records={records} selectionRange={selectionRange} />
 

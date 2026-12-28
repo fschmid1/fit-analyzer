@@ -1,5 +1,5 @@
 import type { ModelMessage, StreamChunk, ToolCall } from "@tanstack/ai";
-import type { ToolStreamChunk } from "@fit-analyzer/shared";
+import type { ToolDefinition, ToolStreamChunk } from "@fit-analyzer/shared";
 import { isSilentToolName } from "@fit-analyzer/shared";
 import { executeTool, getToolDefinitions } from "./tools/registry.js";
 import type { ToolHandlerContext } from "./tools/registry.js";
@@ -17,6 +17,13 @@ export interface TrainerToolLoopOptions extends ProviderStreamOptions {
 	provider: "openrouter" | "ollama-cloud";
 	threadId?: string;
 	userId: string;
+	tools?: ToolDefinition[];
+	/**
+	 * Execution-time tool whitelist. Defaults to the names in `tools` (or all
+	 * registry tools when `tools` is omitted). A model-supplied name outside
+	 * this set is rejected before executeTool is called.
+	 */
+	allowedToolNames?: string[];
 	maxToolRounds?: number;
 }
 
@@ -112,7 +119,11 @@ export async function* createTrainerToolLoop(
 			? options.maxToolRounds
 			: DEFAULT_MAX_TOOL_ROUNDS;
 	const { abortSignal } = options;
-	const tools = options.tools ?? getToolDefinitions();
+	const allTools = options.tools ?? getToolDefinitions();
+	const allowedToolNames = new Set(
+		options.allowedToolNames ?? allTools.map((t) => t.name),
+	);
+	const tools = allTools.filter((t) => allowedToolNames.has(t.name));
 	const messages: ModelMessage[] = [...options.messages];
 	const streamDeltas =
 		options.provider === "ollama-cloud"
@@ -200,12 +211,21 @@ export async function* createTrainerToolLoop(
 				userId: options.userId,
 				threadId: options.threadId,
 			};
-			const toolResult = await untilAborted(
-				executeTool(call.name, call.arguments, toolContext),
-				abortSignal,
-			);
+			const allowed = allowedToolNames.has(call.name);
+			const toolResult = allowed
+				? await untilAborted(
+						executeTool(call.name, call.arguments, toolContext),
+						abortSignal,
+					)
+				: {
+						id: "",
+						name: call.name,
+						content: "",
+						display: null,
+						error: `Tool not allowed: ${call.name}`,
+					};
 
-			if (!isSilentToolName(call.name)) {
+			if (!allowed || !isSilentToolName(call.name)) {
 				yield {
 					type: "TOOL_RESULT",
 					toolCallId: call.id,

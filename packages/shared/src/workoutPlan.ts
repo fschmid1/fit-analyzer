@@ -7,8 +7,9 @@
  * renders the model its own way — IntervalsIcu `workout_doc`, a readable text
  * block for the Google calendar — so no adapter owns the domain shape.
  *
- * Percentages only: the athlete's thresholds live with the athlete (and with
- * IntervalsIcu), so this app never resolves watts.
+ * The model stores percentages only: the athlete's thresholds live with the
+ * athlete (and with IntervalsIcu). UIs may resolve watts for display with the
+ * athlete's FTP via {@link formatWorkoutTargetWatts}.
  */
 
 /** The part of an athlete's fitness a target is a percentage of. */
@@ -198,6 +199,22 @@ export function formatWorkoutTarget(
 				: "pace";
 	if (!target.range) return `${target.pct}% ${metric}`;
 	return `${target.range.low}–${target.range.high}% ${metric}`;
+}
+
+/**
+ * Resolve a power target to absolute watts at the given FTP, e.g. "150 W" or
+ * "200–213 W". Returns null for non-power targets or when FTP is unknown.
+ */
+export function formatWorkoutTargetWatts(
+	target: WorkoutTarget | null,
+	ftp: number | null | undefined,
+): string | null {
+	if (!target || target.metric !== "power" || ftp == null || ftp <= 0) {
+		return null;
+	}
+	const watts = (pct: number) => Math.round((pct / 100) * ftp);
+	if (!target.range) return `${watts(target.pct)} W`;
+	return `${watts(target.range.low)}–${watts(target.range.high)} W`;
 }
 
 function formatStep(step: WorkoutStep): string {
