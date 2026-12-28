@@ -1,3 +1,5 @@
+import "leaflet/dist/leaflet.css";
+import "maplibre-gl/dist/maplibre-gl.css";
 import { maplibreGL } from "@maplibre/maplibre-gl-leaflet";
 import type { MapOptions } from "leaflet";
 import { setWorkerUrl } from "maplibre-gl";

@@ -1,7 +1,6 @@
-import { useEffect, useRef, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
-import type { UIMessage } from "@tanstack/ai-react";
-import type { TrainerThread, UIToolCall } from "@fit-analyzer/shared";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
+import type { TrainerChatHistory, TrainerThread } from "@fit-analyzer/shared";
 import {
 	AVAILABLE_MODELS,
 	GENERAL_THREAD_NAME,
@@ -19,22 +18,15 @@ import {
 	forkThread,
 	getCompactionStatus,
 	renameThread,
+	ThreadNotFoundError,
 	updateFavoriteModels,
 	updateThreadModel,
 } from "../lib/api";
-import {
-	clearActiveTrainerStream,
-	clearTrainerDraft,
-	loadTrainerDraft,
-	saveActiveTrainerStream,
-} from "../lib/trainerStreamState";
 import { ThreadSidebar } from "./trainer/ThreadSidebar";
 import { TrainerChat } from "./trainer/TrainerChat";
 import { CoachOnboarding } from "./trainer/CoachOnboarding";
-import { toUIMessage, reconstructToolCalls } from "./trainer/trainerHelpers";
 
 interface TrainerViewProps {
-	initialMessage?: string;
 	activityId: string;
 	onBack: () => void;
 }
@@ -48,103 +40,113 @@ function nextThreadName(threads: TrainerThread[]): string {
 	return `Thread ${highest + 1}`;
 }
 
-export function TrainerView({
-	initialMessage = "",
-	activityId,
-	onBack,
-}: TrainerViewProps) {
-	const navigate = useNavigate();
-	const params = useParams<{ threadId?: string }>();
-	const urlThreadId = params.threadId ?? null;
+function errorMessage(err: unknown): string {
+	return err instanceof Error ? err.message : "Something went wrong";
+}
 
-	const [threads, setThreads] = useState<TrainerThread[]>([]);
-	const [activeThreadId, setActiveThreadId] = useState<string | null>(
-		urlThreadId,
+function LoadingChat() {
+	return (
+		<div className="flex-1 flex items-center justify-center">
+			<span className="flex gap-1.5">
+				<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:0ms]" />
+				<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:150ms]" />
+				<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:300ms]" />
+			</span>
+		</div>
 	);
-	const [initialMessages, setInitialMessages] = useState<UIMessage[] | null>(
-		null,
-	);
-	const [initialToolCalls, setInitialToolCalls] = useState<UIToolCall[]>([]);
-	const [chatKey, setChatKey] = useState(0);
-	const [threadsLoading, setThreadsLoading] = useState(true);
+}
+
+export function TrainerView({ activityId }: TrainerViewProps) {
+	const navigate = useNavigate();
+	// The URL alone decides which thread is open.
+	const activeThreadId = useParams<{ threadId?: string }>().threadId ?? null;
+	const activeThreadIdRef = useRef(activeThreadId);
+	activeThreadIdRef.current = activeThreadId;
+
+	/** Null until the list has been loaded once. */
+	const [threads, setThreads] = useState<TrainerThread[] | null>(null);
+	/** The open thread as last read from the server; null while loading. */
+	const [history, setHistory] = useState<TrainerChatHistory | null>(null);
+	const [loadError, setLoadError] = useState<string | null>(null);
+	const [loadAttempt, setLoadAttempt] = useState(0);
+	const [actionError, setActionError] = useState<string | null>(null);
 	const [threadsOpen, setThreadsOpen] = useState(false);
-	const [currentInitialInput, setCurrentInitialInput] =
-		useState(initialMessage);
+	/** The onboarding answers, until the chat of their thread has sent them. */
+	const [pendingPrompt, setPendingPrompt] = useState<{
+		threadId: string;
+		text: string;
+	} | null>(null);
 	const [defaultModel, setDefaultModel] = useState<string | null>(null);
 	const [availableModels, setAvailableModels] = useState<ModelEntry[]>([
 		...AVAILABLE_MODELS,
 	]);
 	const [favorites, setFavorites] = useState<string[]>([]);
-	const [autoSend, setAutoSend] = useState(false);
 	const [compactingThreadId, setCompactingThreadId] = useState<string | null>(
 		null,
 	);
-	const compactionAbortRef = useRef<AbortController | null>(null);
-	const threadsLoaded = useRef(false);
-	const threadCache = useRef<
-		Record<
-			string,
-			{
-				messages: UIMessage[];
-				nextCursor: string | null;
-				hasMore: boolean;
-				total: number;
-				toolCalls?: UIToolCall[];
-				stale?: boolean;
-			}
-		>
-	>({});
 
-	// Load threads for this activity and keep the active thread in sync with
-	// the URL. Opening Coach without a thread id starts a fresh chat instead of
-	// reopening the newest old thread.
-	const loadThreads = useCallback(async () => {
-		if (!threadsLoaded.current) setThreadsLoading(true);
+	// Requests outlive the page; their results must not navigate back to it.
+	const mountedRef = useRef(true);
+	useEffect(() => {
+		mountedRef.current = true;
+		return () => {
+			mountedRef.current = false;
+		};
+	}, []);
+
+	const openThread = useCallback(
+		(threadId: string | null) => {
+			if (!mountedRef.current) return;
+			navigate(threadId ? `/trainer/${threadId}` : "/trainer", {
+				replace: true,
+			});
+		},
+		[navigate],
+	);
+
+	const runAction = useCallback(async (action: () => Promise<void>) => {
+		setActionError(null);
 		try {
+			await action();
+		} catch (err) {
+			setActionError(errorMessage(err));
+		}
+	}, []);
+
+	// Load the thread list. Opening Coach without a thread id starts a fresh
+	// chat instead of reopening the newest old thread.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt re-runs the load after an error
+	useEffect(() => {
+		let cancelled = false;
+		const load = async () => {
 			const list = await fetchThreads(activityId);
-			threadsLoaded.current = true;
+			if (cancelled) return;
 			setThreads(list);
-			if (urlThreadId) {
-				setActiveThreadId(urlThreadId);
-				return;
-			}
-			if (list.length === 0) {
-				setActiveThreadId(null);
-				return;
-			}
-			const emptyThread = [...list]
-				.reverse()
-				.find((thread) => thread.messageCount === 0);
-			if (emptyThread) {
-				setActiveThreadId(emptyThread.id);
-				navigate(`/trainer/${emptyThread.id}`, { replace: true });
+			if (activeThreadId || list.length === 0) return;
+			const empty = list.findLast((thread) => thread.messageCount === 0);
+			if (empty) {
+				openThread(empty.id);
 				return;
 			}
 			const thread = await createThread(activityId, nextThreadName(list));
-			threadCache.current[thread.id] = {
-				messages: [],
-				nextCursor: null,
-				hasMore: false,
-				total: 0,
-				toolCalls: [],
-				stale: false,
-			};
-			setThreads((prev) => [...prev, thread]);
-			setInitialMessages([]);
-			setInitialToolCalls([]);
-			setActiveThreadId(thread.id);
-			setChatKey((k) => k + 1);
-			navigate(`/trainer/${thread.id}`, { replace: true });
-		} catch {
-			setThreads([]);
-		} finally {
-			setThreadsLoading(false);
-		}
-	}, [activityId, urlThreadId, navigate]);
-
-	useEffect(() => {
-		loadThreads();
-	}, [loadThreads]);
+			if (cancelled) return;
+			setThreads([...list, thread]);
+			openThread(thread.id);
+		};
+		load().catch((err: unknown) => {
+			if (cancelled) return;
+			if (activeThreadId) {
+				// The open thread is still usable without the list.
+				setThreads((prev) => prev ?? []);
+				setActionError(errorMessage(err));
+			} else {
+				setLoadError(errorMessage(err));
+			}
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [activityId, activeThreadId, openThread, loadAttempt]);
 
 	useEffect(() => {
 		fetchUserSettings()
@@ -168,122 +170,71 @@ export function TrainerView({
 			});
 	}, []);
 
-	// When active thread changes, load its messages (background refresh if cached)
+	// The server owns the history, so it is read again every time a thread is
+	// opened, and the chat is not mounted until it is there.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: loadAttempt re-runs the load after an error
 	useEffect(() => {
-		if (!activeThreadId) {
-			setInitialMessages(null);
-			return;
-		}
-		const cached = threadCache.current[activeThreadId];
-		// If we already have a fresh cache for this thread, skip the refetch —
-		// the optimistic `setInitialMessages` in `handleSelectThread` is enough.
-		if (cached?.messages && !cached.stale) {
-			return;
-		}
+		setHistory(null);
+		setLoadError(null);
+		if (!activeThreadId) return;
 		const abortController = new AbortController();
-		fetchTrainerHistory(activeThreadId, abortController.signal, {
-			limit: 20,
-		})
-			.then((h) => {
-				if (abortController.signal.aborted) return;
-				// The server knows whether a coach run is still going for this
-				// thread; trust it over what this browser remembers from last time.
-				if (h.activeStreamId) {
-					saveActiveTrainerStream(activeThreadId, h.activeStreamId);
-				} else {
-					clearActiveTrainerStream(activeThreadId);
-				}
-				const draft = loadTrainerDraft(activeThreadId);
-				const messages = draft ?? h.messages.map(toUIMessage);
-				const toolCalls = reconstructToolCalls(h.messages);
-				threadCache.current[activeThreadId] = {
-					messages,
-					nextCursor: h.nextCursor,
-					hasMore: h.hasMore,
-					total: h.total,
-					toolCalls,
-				};
-				setInitialMessages(messages);
-				setInitialToolCalls(toolCalls);
+		fetchTrainerHistory(activeThreadId, abortController.signal, { limit: 20 })
+			.then((loaded) => {
+				if (!abortController.signal.aborted) setHistory(loaded);
 			})
-			.catch(() => {
+			.catch((err: unknown) => {
 				if (abortController.signal.aborted) return;
-				setInitialMessages([]);
+				// Coach threads expire, so an old link starts a fresh chat.
+				if (err instanceof ThreadNotFoundError) openThread(null);
+				else setLoadError(errorMessage(err));
 			});
 		return () => abortController.abort();
-	}, [activeThreadId]);
+	}, [activeThreadId, openThread, loadAttempt]);
 
 	const handleSelectThread = useCallback(
 		(id: string) => {
-			if (id === activeThreadId) return;
-			// Switching away from a thread may leave an orphaned active stream
-			// in storage. Clear it so the new thread does not accidentally resume
-			// a stream bound to the previous thread.
-			if (activeThreadId) {
-				clearActiveTrainerStream(activeThreadId);
-				clearTrainerDraft(activeThreadId);
-			}
-			const cached = threadCache.current[id];
-			if (cached?.messages) {
-				setInitialMessages(cached.messages);
-				setInitialToolCalls(cached.toolCalls ?? []);
-			} else {
-				setInitialMessages(null);
-				setInitialToolCalls([]);
-			}
-			setActiveThreadId(id);
-			setCurrentInitialInput("");
-			navigate(`/trainer/${id}`, { replace: true });
+			if (id !== activeThreadIdRef.current) openThread(id);
 		},
-		[activeThreadId, navigate],
+		[openThread],
 	);
 
-	const activeThread = threads.find((t) => t.id === activeThreadId);
-
-	const handleCreateThread = useCallback(async () => {
-		if (activeThreadId) {
-			clearActiveTrainerStream(activeThreadId);
-			clearTrainerDraft(activeThreadId);
-		}
-		const thread = await createThread(activityId, nextThreadName(threads));
-		threadCache.current[thread.id] = {
-			messages: [],
-			nextCursor: null,
-			hasMore: false,
-			total: 0,
-			toolCalls: [],
-			stale: false,
-		};
-		setThreads((prev) => [...prev, thread]);
-		setInitialMessages([]);
-		setInitialToolCalls([]);
-		setActiveThreadId(thread.id);
-		setCurrentInitialInput("");
-		setAutoSend(false);
-		setChatKey((k) => k + 1);
-		navigate(`/trainer/${thread.id}`, { replace: true });
-	}, [activeThreadId, activityId, threads, navigate]);
+	const handleCreateThread = useCallback(
+		() =>
+			runAction(async () => {
+				const thread = await createThread(
+					activityId,
+					nextThreadName(threads ?? []),
+				);
+				setThreads((prev) => [...(prev ?? []), thread]);
+				openThread(thread.id);
+			}),
+		[activityId, threads, openThread, runAction],
+	);
 
 	const handleRenameThread = useCallback(
-		async (threadId: string, name: string) => {
-			await renameThread(threadId, name);
-			setThreads((prev) =>
-				prev.map((t) => (t.id === threadId ? { ...t, name } : t)),
-			);
-		},
-		[],
+		(threadId: string, name: string) =>
+			runAction(async () => {
+				await renameThread(threadId, name);
+				setThreads(
+					(prev) =>
+						prev?.map((t) => (t.id === threadId ? { ...t, name } : t)) ?? null,
+				);
+			}),
+		[runAction],
 	);
 
 	const handleModelChange = useCallback(
-		async (threadId: string, modelId: string) => {
-			await updateThreadModel(threadId, modelId);
-			setThreads((prev) =>
-				prev.map((t) =>
-					t.id === threadId ? { ...t, coachModel: modelId } : t,
-				),
-			);
-		},
-		[],
+		(threadId: string, modelId: string) =>
+			runAction(async () => {
+				await updateThreadModel(threadId, modelId);
+				setThreads(
+					(prev) =>
+						prev?.map((t) =>
+							t.id === threadId ? { ...t, coachModel: modelId } : t,
+						) ?? null,
+				);
+			}),
+		[runAction],
 	);
 
 	const handleToggleFavorite = useCallback((modelId: string) => {
@@ -299,31 +250,26 @@ export function TrainerView({
 	}, []);
 
 	const handleDeleteThread = useCallback(
-		async (threadId: string) => {
-			await deleteThread(threadId);
-			setThreads((prev) => {
-				const next = prev.filter((t) => t.id !== threadId);
-				if (activeThreadId === threadId) {
-					const fallbackId = next.length > 0 ? next[next.length - 1].id : null;
-					setActiveThreadId(fallbackId);
-					navigate(fallbackId ? `/trainer/${fallbackId}` : "/trainer", {
-						replace: true,
-					});
+		(threadId: string) =>
+			runAction(async () => {
+				await deleteThread(threadId);
+				const remaining = (threads ?? []).filter((t) => t.id !== threadId);
+				setThreads((prev) => prev?.filter((t) => t.id !== threadId) ?? null);
+				if (activeThreadIdRef.current === threadId) {
+					openThread(remaining.at(-1)?.id ?? null);
 				}
-				return next;
-			});
-		},
-		[activeThreadId, navigate],
+			}),
+		[threads, openThread, runAction],
 	);
 
 	const handleForkThread = useCallback(
-		async (threadId: string) => {
-			const newThread = await forkThread(threadId);
-			setThreads((prev) => [...prev, newThread]);
-			setActiveThreadId(newThread.id);
-			navigate(`/trainer/${newThread.id}`, { replace: true });
-		},
-		[navigate],
+		(threadId: string) =>
+			runAction(async () => {
+				const thread = await forkThread(threadId);
+				setThreads((prev) => [...(prev ?? []), thread]);
+				openThread(thread.id);
+			}),
+		[openThread, runAction],
 	);
 
 	const pollCompactionStatus = useCallback(
@@ -347,60 +293,33 @@ export function TrainerView({
 	);
 
 	const handleCompactThread = useCallback(
-		async (threadId: string) => {
-			if (compactingThreadId) return;
-			setCompactingThreadId(threadId);
-			compactionAbortRef.current?.abort();
-			const abortController = new AbortController();
-			compactionAbortRef.current = abortController;
-			try {
-				// Start polling the server-side status immediately so the UI reflects
-				// the long-running LLM work even before the POST returns.
-				const statusPromise = pollCompactionStatus(
-					threadId,
-					abortController.signal,
-				);
-				const result = await compactTrainerHistory(
-					threadId,
-					abortController.signal,
-				);
-				await statusPromise;
-				if (result.compacted && result.thread) {
-					setThreads((prev) => {
-						const source = prev.find((t) => t.id === threadId);
-						const next = [...prev, result.thread];
-						if (source) {
-							void loadThreads();
-						}
-						return next;
-					});
-					clearActiveTrainerStream(threadId);
-					clearTrainerDraft(threadId);
-					const messages = result.messages.map(toUIMessage);
-					const toolCalls = reconstructToolCalls(result.messages);
-					threadCache.current[result.thread.id] = {
-						messages,
-						nextCursor: null,
-						hasMore: false,
-						total: result.thread.messageCount ?? messages.length,
-						toolCalls,
-						stale: false,
-					};
-					setInitialMessages(messages);
-					setInitialToolCalls(toolCalls);
-					setActiveThreadId(result.thread.id);
-					setChatKey((k) => k + 1);
-					navigate(`/trainer/${result.thread.id}`, { replace: true });
+		(threadId: string) =>
+			runAction(async () => {
+				if (compactingThreadId) return;
+				setCompactingThreadId(threadId);
+				const openedThreadId = activeThreadIdRef.current;
+				const abortController = new AbortController();
+				try {
+					// Start polling the server-side status immediately so the UI
+					// reflects the long-running LLM work even before the POST returns.
+					const statusPromise = pollCompactionStatus(
+						threadId,
+						abortController.signal,
+					);
+					const { compacted, thread } = await compactTrainerHistory(threadId);
+					await statusPromise;
+					if (!compacted) return;
+					setThreads((prev) => [...(prev ?? []), thread]);
+					// Leave the athlete alone who has moved on in the meantime.
+					if (activeThreadIdRef.current === openedThreadId) {
+						openThread(thread.id);
+					}
+				} finally {
+					abortController.abort();
+					setCompactingThreadId(null);
 				}
-			} catch (err) {
-				if (err instanceof Error && err.name === "AbortError") return;
-				console.error("Failed to compact thread:", err);
-			} finally {
-				setCompactingThreadId(null);
-				compactionAbortRef.current = null;
-			}
-		},
-		[compactingThreadId, loadThreads, pollCompactionStatus, navigate],
+			}),
+		[compactingThreadId, pollCompactionStatus, openThread, runAction],
 	);
 
 	const handleExportThread = useCallback(async (threadId: string) => {
@@ -417,37 +336,48 @@ export function TrainerView({
 		URL.revokeObjectURL(url);
 	}, []);
 
+	const handleOnboardingComplete = useCallback(
+		(prompt: string, coachModel: string | null) =>
+			runAction(async () => {
+				const thread = await createThread(
+					activityId,
+					GENERAL_THREAD_NAME,
+					coachModel ?? undefined,
+				);
+				setThreads((prev) => [...(prev ?? []), thread]);
+				setPendingPrompt({ threadId: thread.id, text: prompt });
+				openThread(thread.id);
+			}),
+		[activityId, openThread, runAction],
+	);
+
+	const handleAutoSent = useCallback(() => setPendingPrompt(null), []);
+
 	// ── render ──────────────────────────────────────────────────────────────────
 
 	const chatArea = (() => {
-		if (threadsLoading) {
+		if (loadError) {
 			return (
-				<div className="flex-1 flex items-center justify-center">
-					<span className="flex gap-1.5">
-						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:0ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:150ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:300ms]" />
-					</span>
+				<div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center">
+					<p className="text-sm text-rose-400">{loadError}</p>
+					<button
+						type="button"
+						onClick={() => {
+							setLoadError(null);
+							setLoadAttempt((n) => n + 1);
+						}}
+						className="px-3 py-1.5 text-xs text-[#b6d2ff] bg-[#6aa6ff]/10 hover:bg-[#6aa6ff]/20 border border-[#6aa6ff]/20 rounded-lg transition-colors cursor-pointer"
+					>
+						Try again
+					</button>
 				</div>
 			);
 		}
 
-		if (activeThreadId === null) {
+		if (activeThreadId === null && threads?.length === 0) {
 			return (
 				<CoachOnboarding
-					onComplete={async (prompt, coachModel) => {
-						const thread = await createThread(
-							activityId,
-							GENERAL_THREAD_NAME,
-							coachModel ?? undefined,
-						);
-						setThreads((prev) => [...prev, thread]);
-						setActiveThreadId(thread.id);
-						setCurrentInitialInput(prompt);
-						setAutoSend(true);
-						setChatKey((k) => k + 1);
-						navigate(`/trainer/${thread.id}`, { replace: true });
-					}}
+					onComplete={handleOnboardingComplete}
 					availableModels={availableModels}
 					defaultModel={defaultModel}
 					favorites={favorites}
@@ -456,35 +386,28 @@ export function TrainerView({
 			);
 		}
 
-		if (initialMessages === null) {
-			return (
-				<div className="flex-1 flex items-center justify-center">
-					<span className="flex gap-1.5">
-						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:0ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:150ms]" />
-						<span className="w-2 h-2 rounded-full bg-[#6aa6ff] animate-bounce [animation-delay:300ms]" />
-					</span>
-				</div>
-			);
+		if (
+			activeThreadId === null ||
+			threads === null ||
+			history?.threadId !== activeThreadId
+		) {
+			return <LoadingChat />;
 		}
 
 		return (
 			<TrainerChat
-				key={`${activeThreadId}-${chatKey}`}
+				key={activeThreadId}
 				threadId={activeThreadId}
 				activityId={activityId}
-				initialMessages={initialMessages}
-				initialToolCalls={initialToolCalls}
-				initialNextCursor={
-					threadCache.current[activeThreadId]?.nextCursor ?? null
+				history={history}
+				autoSendPrompt={
+					pendingPrompt?.threadId === activeThreadId ? pendingPrompt.text : null
 				}
-				initialHasMore={threadCache.current[activeThreadId]?.hasMore ?? false}
-				initialTotal={threadCache.current[activeThreadId]?.total ?? 0}
-				initialInput={currentInitialInput}
-				autoSend={autoSend}
-				onBack={onBack}
+				onAutoSent={handleAutoSent}
 				onOpenThreads={() => setThreadsOpen(true)}
-				threadModel={activeThread?.coachModel ?? null}
+				threadModel={
+					threads.find((t) => t.id === activeThreadId)?.coachModel ?? null
+				}
 				defaultModel={defaultModel}
 				availableModels={availableModels}
 				onModelChange={(modelId) => handleModelChange(activeThreadId, modelId)}
@@ -497,7 +420,7 @@ export function TrainerView({
 	return (
 		<div className="flex-1 min-h-0 min-w-0 flex flex-col overflow-hidden md:flex-row">
 			<ThreadSidebar
-				threads={threads}
+				threads={threads ?? []}
 				activeThreadId={activeThreadId}
 				onSelect={handleSelectThread}
 				onCreate={handleCreateThread}
@@ -518,7 +441,26 @@ export function TrainerView({
 					className="fixed inset-0 z-50 bg-black/50 md:hidden"
 				/>
 			)}
-			{chatArea}
+			<div className="flex-1 min-h-0 min-w-0 flex flex-col">
+				{actionError && (
+					<div
+						role="alert"
+						className="flex items-center justify-between gap-3 px-3 py-2 text-xs text-rose-400 bg-rose-500/10 border-b border-rose-500/20 shrink-0 sm:px-6"
+					>
+						<span className="min-w-0 [overflow-wrap:anywhere]">
+							{actionError}
+						</span>
+						<button
+							type="button"
+							onClick={() => setActionError(null)}
+							className="shrink-0 px-2 py-1 rounded-lg hover:bg-rose-500/20 transition-colors cursor-pointer"
+						>
+							Dismiss
+						</button>
+					</div>
+				)}
+				{chatArea}
+			</div>
 		</div>
 	);
 }

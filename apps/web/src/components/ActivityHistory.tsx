@@ -1,5 +1,4 @@
 import { useState, useRef, useCallback } from "react";
-import { createPortal } from "react-dom";
 import { useDrag } from "@use-gesture/react";
 import {
 	Activity,
@@ -18,7 +17,9 @@ import type {
 	ActivityListItem,
 	CrossTrainingSession,
 } from "@fit-analyzer/shared";
+import { formatHoursMinutes } from "../lib/formatters";
 import { AnimatedButton } from "./AnimatedButton";
+import { ConfirmDialog } from "./ConfirmDialog";
 import { StravaDescriptionButton } from "./StravaDescriptionButton";
 
 interface ActivityHistoryProps {
@@ -27,17 +28,8 @@ interface ActivityHistoryProps {
 	sessions: CrossTrainingSession[];
 	loading: boolean;
 	onSelect: (id: string) => void;
-	onDelete: (id: string) => void;
+	onDelete: (id: string) => Promise<void>;
 	onUploadNew: () => void;
-}
-
-function formatDuration(totalSeconds: number): string {
-	const hours = Math.floor(totalSeconds / 3600);
-	const minutes = Math.floor((totalSeconds % 3600) / 60);
-	if (hours > 0) {
-		return `${hours}h ${minutes}m`;
-	}
-	return `${minutes}m`;
 }
 
 function formatDate(dateStr: string): string {
@@ -127,7 +119,7 @@ function SessionRow({ session }: { session: CrossTrainingSession }) {
 				<div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
 					<span className="flex items-center gap-1 text-[#9ca1ab]">
 						<Clock className="w-3 h-3" />
-						{formatDuration(session.durationSeconds)}
+						{formatHoursMinutes(session.durationSeconds)}
 					</span>
 					{session.distanceKm != null && (
 						<span className="flex items-center gap-1 text-[#22c55e]">
@@ -274,7 +266,7 @@ function SwipeableRow({
 						<div className="flex items-center gap-4 mt-1.5">
 							<span className="flex items-center gap-1 text-xs text-[#9ca1ab]">
 								<Clock className="w-3 h-3" />
-								{formatDuration(activity.summary.totalTimerTime)}
+								{formatHoursMinutes(activity.summary.totalTimerTime)}
 							</span>
 
 							{activity.summary.totalDistanceKm !== null && (
@@ -460,33 +452,13 @@ export function ActivityHistory({
 				</section>
 			)}
 
-			{confirmDeleteId &&
-				createPortal(
-					<div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/60">
-						<div className="w-72 rounded-lg bg-[#1c1e23] border border-[rgba(255,255,255,0.12)] shadow-xl shadow-black/40 p-4">
-							<p className="text-sm text-[#b6d2ff] mb-4">
-								Are you sure you want to delete this activity?
-							</p>
-							<div className="flex justify-end gap-2">
-								<button
-									type="button"
-									onClick={() => setConfirmDeleteId(null)}
-									className="px-3 py-1.5 text-xs text-[#9ca1ab] hover:text-[#b6d2ff] rounded-lg hover:bg-[#272a31] transition-colors cursor-pointer"
-								>
-									Cancel
-								</button>
-								<button
-									type="button"
-									onClick={() => confirmDelete(confirmDeleteId)}
-									className="px-3 py-1.5 text-xs text-rose-400 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 rounded-lg transition-colors cursor-pointer"
-								>
-									Delete
-								</button>
-							</div>
-						</div>
-					</div>,
-					document.body,
-				)}
+			{confirmDeleteId && (
+				<ConfirmDialog
+					message="Are you sure you want to delete this activity?"
+					onConfirm={() => confirmDelete(confirmDeleteId)}
+					onCancel={() => setConfirmDeleteId(null)}
+				/>
+			)}
 		</div>
 	);
 }

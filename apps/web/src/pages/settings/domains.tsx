@@ -12,8 +12,21 @@ export interface SettingsDomain {
 	/** Single line describing what the domain controls. */
 	blurb: string;
 	/** Group this domain belongs to; variants decide how to render groups. */
-	group: "Integrations" | "Coach" | "Maintenance";
+	group: (typeof SETTINGS_GROUPS)[number];
 }
+
+/** What the settings page hands to either layout variant. */
+export interface SettingsLayoutProps {
+	/** The domain that is open at first. */
+	initialDomain: SettingsDomainId;
+	renderDomain: (id: SettingsDomainId) => React.ReactNode;
+}
+
+export const SETTINGS_GROUPS = [
+	"Integrations",
+	"Coach",
+	"Maintenance",
+] as const;
 
 export const SETTINGS_DOMAINS: SettingsDomain[] = [
 	{

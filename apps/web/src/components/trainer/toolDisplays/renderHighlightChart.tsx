@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom";
 import type { ReactNode } from "react";
+import { formatElapsedTime } from "../../../lib/formatters";
 
 interface HighlightChartDisplay {
 	activityId: string;
@@ -10,13 +11,7 @@ interface HighlightChartDisplay {
 }
 
 function formatElapsed(seconds: number): string {
-	const total = Math.max(0, Math.round(seconds));
-	const h = Math.floor(total / 3600);
-	const m = Math.floor((total % 3600) / 60);
-	const s = total % 60;
-	if (h > 0)
-		return `${h}:${m.toString().padStart(2, "0")}:${s.toString().padStart(2, "0")}`;
-	return `${m}:${s.toString().padStart(2, "0")}`;
+	return formatElapsedTime(Math.max(0, Math.round(seconds)));
 }
 
 function HighlightChartInner({ display }: { display: HighlightChartDisplay }) {

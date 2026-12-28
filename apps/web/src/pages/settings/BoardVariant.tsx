@@ -1,14 +1,12 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import type { SettingsDomainId } from "./integrationsStatus";
+import type { LedState, SettingsDomainId } from "./integrationsStatus";
+import { useDomainLeds } from "./integrationsStatus";
 import {
-	ledFrom,
-	useIntegrationsStatus,
-	type LedState,
-} from "./integrationsStatus";
-import { SETTINGS_DOMAINS } from "./domains";
-import { SettingsBanner } from "./settingsShared";
-import { useSettings } from "../../lib/settingsContext";
+	SETTINGS_DOMAINS,
+	SETTINGS_GROUPS,
+	type SettingsLayoutProps,
+} from "./domains";
 
 function StatusChip({ state }: { state: LedState }) {
 	const cls =
@@ -47,22 +45,18 @@ function StatusChip({ state }: { state: LedState }) {
 }
 
 /**
- * Mobile layout — no cards: every domain is one full-width status row —
+ * Narrow layout — no cards: every domain is one full-width status row —
  * name, blurb, status chip — that expands in place for its controls.
- * Optimized for "is everything on?" at a glance. Hidden at xl where the
- * Head Unit rail takes over.
+ * Optimized for "is everything on?" at a glance.
  */
 export function BoardVariant({
+	initialDomain,
 	renderDomain,
-}: {
-	renderDomain: (id: SettingsDomainId, dense?: boolean) => React.ReactNode;
-}) {
+}: SettingsLayoutProps) {
 	const [expanded, setExpanded] = useState<Set<SettingsDomainId>>(
-		() => new Set(["profile"]),
+		() => new Set([initialDomain]),
 	);
-	const { strava, wahoo, intervalsIcu, calendar, hae, flash } =
-		useIntegrationsStatus();
-	const { data } = useSettings();
+	const leds = useDomainLeds();
 
 	const toggle = (id: SettingsDomainId) => {
 		setExpanded((prev) => {
@@ -73,39 +67,9 @@ export function BoardVariant({
 		});
 	};
 
-	const chipFor = (id: SettingsDomainId): LedState => {
-		switch (id) {
-			case "strava":
-				return ledFrom(strava?.connected ?? null);
-			case "wahoo":
-				return ledFrom(wahoo?.connected ?? null);
-			case "intervalsIcu":
-				return ledFrom(
-					intervalsIcu
-						? intervalsIcu.connected && intervalsIcu.keyValid !== false
-						: null,
-					intervalsIcu?.keyValid === false,
-				);
-			case "calendar":
-				return ledFrom(calendar?.connected ?? null);
-			case "hae":
-				return ledFrom(hae?.configured ?? null);
-			case "openwearables":
-				return ledFrom(data?.openwearables.owUserId != null);
-			case "waxed":
-				return ledFrom(data?.waxedChainReminder.enabled ?? null);
-			case "planRefresh":
-				return ledFrom(data?.planRefresh.enabled ?? null);
-			default:
-				return "unknown";
-		}
-	};
-
-	const groups = ["Integrations", "Coach", "Maintenance"] as const;
-
 	return (
-		<div className="flex flex-col gap-8 max-w-3xl xl:hidden">
-			{groups.map((group) => (
+		<div className="flex flex-col gap-8 max-w-3xl">
+			{SETTINGS_GROUPS.map((group) => (
 				<section key={group} aria-label={group}>
 					<div className="flex items-center gap-3 mb-1">
 						<h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-[#8a8f99]">
@@ -136,7 +100,7 @@ export function BoardVariant({
 											</span>
 										</span>
 										{group === "Integrations" ? (
-											<StatusChip state={chipFor(d.id)} />
+											<StatusChip state={leds[d.id]} />
 										) : null}
 										<ChevronDown
 											aria-hidden="true"
@@ -144,14 +108,7 @@ export function BoardVariant({
 										/>
 									</button>
 									{isOpen && (
-										<div className="pb-4 pr-2">
-											{flash && flash.id === d.id && (
-												<div className="mb-3">
-													<SettingsBanner notification={flash} />
-												</div>
-											)}
-											{renderDomain(d.id, true)}
-										</div>
+										<div className="pb-4 pr-2">{renderDomain(d.id)}</div>
 									)}
 								</li>
 							);

@@ -1,13 +1,14 @@
 import type { LatLngTuple } from "leaflet";
 import { useMemo } from "react";
-import { MapContainer, Polyline } from "react-leaflet";
+import { MapContainer } from "react-leaflet";
 import { BasemapLayer, basemapMapOptions } from "./BasemapLayer";
 import {
 	DirectionIndicators,
 	FitBounds,
 	FlowingRouteOverlay,
-	gradientColor,
+	GradientRoute,
 } from "./routeMapShared";
+import { haversineMeters } from "../lib/geo";
 
 interface Point {
 	lat: number;
@@ -45,7 +46,6 @@ function computeStats(
 		};
 	}
 
-	const R = 6371000;
 	const result: Point[] = [];
 	let totalDist = 0;
 	let minE = Number.POSITIVE_INFINITY;
@@ -63,23 +63,7 @@ function computeStats(
 		if (i > 0) {
 			const prevEle = pts[i - 1].ele;
 			if (curEle != null && prevEle != null) {
-				const a = pts[i - 1];
-				const b = pts[i];
-				const dLat = ((b.lat - a.lat) * Math.PI) / 180;
-				const dLng = ((b.lng - a.lng) * Math.PI) / 180;
-				const sinDLat = Math.sin(dLat / 2);
-				const sinDLng = Math.sin(dLng / 2);
-				const aLatRad = (a.lat * Math.PI) / 180;
-				const bLatRad = (b.lat * Math.PI) / 180;
-				const horiz =
-					R *
-					2 *
-					Math.asin(
-						Math.sqrt(
-							sinDLat * sinDLat +
-								Math.cos(aLatRad) * Math.cos(bLatRad) * sinDLng * sinDLng,
-						),
-					);
+				const horiz = haversineMeters(pts[i - 1], pts[i]);
 				totalDist += horiz;
 				if (horiz > 0) {
 					gradient = ((curEle - prevEle) / horiz) * 100;
@@ -138,25 +122,7 @@ export function EventRouteMap({ coordinates }: EventRouteMapProps) {
 			>
 				<BasemapLayer />
 				<FitBounds coords={coords} />
-				{stats.points.slice(0, -1).map((a, i) => {
-					const b = stats.points[i + 1];
-					const avgGrad = (a.gradient + b.gradient) / 2;
-					return (
-						<Polyline
-							// biome-ignore lint/suspicious/noArrayIndexKey: immutable segments
-							key={`g-${i}`}
-							positions={[
-								[a.lat, a.lng],
-								[b.lat, b.lng],
-							]}
-							pathOptions={{
-								color: gradientColor(avgGrad),
-								weight: 3,
-								opacity: 0.85,
-							}}
-						/>
-					);
-				})}
+				<GradientRoute points={stats.points} weight={3} opacity={0.85} />
 				<FlowingRouteOverlay coords={coords} />
 				<DirectionIndicators coords={coords} />
 			</MapContainer>

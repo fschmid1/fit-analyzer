@@ -4,12 +4,10 @@ import {
 	useContext,
 	useEffect,
 	useMemo,
-	useRef,
 	useState,
 } from "react";
 import type {
 	GoogleCalendarStatus,
-	HealthSource,
 	IntervalsIcuStatus,
 } from "@fit-analyzer/shared";
 import {
@@ -18,21 +16,12 @@ import {
 	fetchIntervalsIcuStatus,
 	fetchStravaStatus,
 	fetchWahooStatus,
+	type HaeStatus,
 	type StravaStatus,
 	type WahooStatus,
 } from "../../lib/api";
-
-export interface HaeStatusInfo {
-	configured: boolean;
-	lastSyncAt?: string | null;
-	healthSource?: HealthSource;
-}
-
-export interface FlashMessage {
-	id: SettingsDomainId;
-	type: "success" | "error";
-	message: string;
-}
+import { useSettings } from "../../lib/settingsContext";
+import { type OAuthResult, readOAuthResult } from "./oauthResult";
 
 export type SettingsDomainId =
 	| "strava"
@@ -52,163 +41,86 @@ export type SettingsDomainId =
 
 export type LedState = "ok" | "attention" | "off" | "unknown";
 
+interface IntegrationStatuses {
+	strava: StravaStatus;
+	wahoo: WahooStatus;
+	intervalsIcu: IntervalsIcuStatus;
+	calendar: GoogleCalendarStatus;
+	hae: HaeStatus;
+}
+
+export type IntegrationId = keyof IntegrationStatuses;
+
+const LOADERS: {
+	[K in IntegrationId]: () => Promise<IntegrationStatuses[K]>;
+} = {
+	strava: fetchStravaStatus,
+	wahoo: fetchWahooStatus,
+	intervalsIcu: fetchIntervalsIcuStatus,
+	calendar: fetchGoogleCalendarStatus,
+	hae: fetchHaeStatus,
+};
+
+type StatusMap = { [K in IntegrationId]?: IntegrationStatuses[K] };
+
 interface IntegrationsStatusValue {
-	ready: boolean;
-	strava: StravaStatus | null;
-	wahoo: WahooStatus | null;
-	intervalsIcu: IntervalsIcuStatus | null;
-	calendar: GoogleCalendarStatus | null;
-	hae: HaeStatusInfo | null;
-	flash: FlashMessage | null;
-	updateStrava: (next: StravaStatus) => void;
-	updateWahoo: (next: WahooStatus) => void;
-	updateIntervalsIcu: (next: IntervalsIcuStatus) => void;
-	updateCalendar: (next: GoogleCalendarStatus) => void;
-	updateHae: (next: HaeStatusInfo) => void;
-	setFlash: (message: FlashMessage | null) => void;
+	statuses: StatusMap;
+	/** Integrations whose first status request failed, with the reason. */
+	errors: Partial<Record<IntegrationId, string>>;
+	setStatus: <K extends IntegrationId>(
+		id: K,
+		next: IntegrationStatuses[K],
+	) => void;
+	/** What the OAuth provider reported, when the page was opened by its redirect. */
+	oauthResult: OAuthResult | null;
 }
 
 const IntegrationsStatusContext = createContext<IntegrationsStatusValue | null>(
 	null,
 );
 
-const DISMISS_MS = 5000;
-
 /**
- * Central fetch of every integration status so page chrome (nav rails, LED
- * dots, status chips) and setting bodies read the same source without
- * refetching per card.
+ * The one source of integration status: the status lights and the cards both
+ * read it, and a card publishes every change here.
  */
 export function IntegrationsStatusProvider({
 	children,
 }: {
 	children: React.ReactNode;
 }) {
-	const [ready, setReady] = useState(false);
-	const [strava, setStrava] = useState<StravaStatus | null>(null);
-	const [wahoo, setWahoo] = useState<WahooStatus | null>(null);
-	const [intervalsIcu, setIntervalsIcu] = useState<IntervalsIcuStatus | null>(
-		null,
+	const [statuses, setStatuses] = useState<StatusMap>({});
+	const [errors, setErrors] = useState<IntegrationsStatusValue["errors"]>({});
+	const [oauthResult] = useState(() => readOAuthResult(window.location.search));
+
+	const setStatus = useCallback<IntegrationsStatusValue["setStatus"]>(
+		(id, next) => setStatuses((prev) => ({ ...prev, [id]: next })),
+		[],
 	);
-	const [calendar, setCalendar] = useState<GoogleCalendarStatus | null>(null);
-	const [hae, setHae] = useState<HaeStatusInfo | null>(null);
-	const [flash, setFlash] = useState<FlashMessage | null>(null);
 
-	const stravaRef = useRef(setStrava);
-	const wahooRef = useRef(setWahoo);
-	const intervalsIcuRef = useRef(setIntervalsIcu);
-	const haeRef = useRef(setHae);
-	const calendarRef = useRef(setCalendar);
-
-	const updateStrava = useCallback((next: StravaStatus) => {
-		stravaRef.current(next);
-	}, []);
-	const updateWahoo = useCallback((next: WahooStatus) => {
-		wahooRef.current(next);
-	}, []);
-	const updateIntervalsIcu = useCallback((next: IntervalsIcuStatus) => {
-		intervalsIcuRef.current(next);
-	}, []);
-	const updateCalendar = useCallback((next: GoogleCalendarStatus) => {
-		calendarRef.current(next);
-	}, []);
-	const updateHae = useCallback((next: HaeStatusInfo) => {
-		haeRef.current(next);
-	}, []);
-	const setFlashMessage = useCallback((next: FlashMessage | null) => {
-		setFlash(next);
-	}, []);
-
-	// Initial load: fetch every integration status once, surface redirect
-	// results (?strava=connected etc.) as flash messages and clean the URL.
 	useEffect(() => {
-		const params = new URLSearchParams(window.location.search);
+		const load = <K extends IntegrationId>(id: K) =>
+			LOADERS[id]()
+				.then((next) => setStatus(id, next))
+				.catch((err) =>
+					setErrors((prev) => ({
+						...prev,
+						[id]: err instanceof Error ? err.message : "Failed to load status",
+					})),
+				);
+		for (const id of Object.keys(LOADERS) as IntegrationId[]) void load(id);
+	}, [setStatus]);
 
-		const consume = (key: string, id: SettingsDomainId, label: string) => {
-			const value = params.get(key);
-			if (value !== "connected" && value !== "error") return null;
-			const url = new URL(window.location.href);
-			url.searchParams.delete(key);
-			window.history.replaceState({}, "", url.toString());
-			return {
-				id,
-				type: value === "connected" ? ("success" as const) : ("error" as const),
-				message:
-					value === "connected"
-						? `${label} connected.`
-						: `${label} authorization failed. Please try again.`,
-			};
-		};
-
-		const flashes = [
-			consume("strava", "strava", "Strava"),
-			consume("wahoo", "wahoo", "Wahoo"),
-			consume("google", "calendar", "Google Calendar"),
-		].filter((f): f is FlashMessage => f !== null);
-
-		if (flashes.length > 0) {
-			setFlash(flashes[flashes.length - 1]);
-		}
-
-		Promise.allSettled([
-			fetchStravaStatus().then(updateStrava),
-			fetchWahooStatus().then(updateWahoo),
-			fetchIntervalsIcuStatus().then(updateIntervalsIcu),
-			fetchGoogleCalendarStatus().then(updateCalendar),
-			fetchHaeStatus().then((s) =>
-				updateHae({
-					configured: s.configured,
-					lastSyncAt: s.lastSyncAt ?? null,
-					healthSource: s.healthSource,
-				}),
-			),
-		]).finally(() => setReady(true));
-	}, [
-		updateStrava,
-		updateWahoo,
-		updateIntervalsIcu,
-		updateCalendar,
-		updateHae,
-	]);
-
-	// Auto-dismiss flash messages.
+	// Drop the redirect parameter so a reload does not announce it again.
 	useEffect(() => {
-		if (!flash) return;
-		const id = window.setTimeout(() => setFlash(null), DISMISS_MS);
-		return () => window.clearTimeout(id);
-	}, [flash]);
+		if (!oauthResult) return;
+		const url = new URL(window.location.href);
+		url.searchParams.delete(oauthResult.param);
+		window.history.replaceState(window.history.state, "", url);
+	}, [oauthResult]);
 
 	const value = useMemo(
-		() => ({
-			ready,
-			strava,
-			wahoo,
-			intervalsIcu,
-			calendar,
-			hae,
-			flash,
-			updateStrava,
-			updateWahoo,
-			updateIntervalsIcu,
-			updateCalendar,
-			updateHae,
-			setFlash: setFlashMessage,
-		}),
-		[
-			ready,
-			strava,
-			wahoo,
-			intervalsIcu,
-			calendar,
-			hae,
-			flash,
-			updateStrava,
-			updateWahoo,
-			updateIntervalsIcu,
-			updateCalendar,
-			updateHae,
-			setFlashMessage,
-		],
+		() => ({ statuses, errors, setStatus, oauthResult }),
+		[statuses, errors, setStatus, oauthResult],
 	);
 
 	return (
@@ -228,12 +140,50 @@ export function useIntegrationsStatus(): IntegrationsStatusValue {
 	return ctx;
 }
 
-/** Derive a simple LED state from whether a thing is configured/on. */
-export function ledFrom(
-	data: boolean | null | undefined,
-	attention?: boolean,
-): LedState {
-	if (attention) return "attention";
-	if (data === null || data === undefined) return "unknown";
-	return data ? "ok" : "off";
+/** One integration's status for its card. */
+export function useIntegration<K extends IntegrationId>(id: K) {
+	const { statuses, errors, setStatus } = useIntegrationsStatus();
+	const status: IntegrationStatuses[K] | undefined = statuses[id];
+	const error = status ? undefined : errors[id];
+	return {
+		status,
+		error,
+		loading: !status && !error,
+		setStatus: useCallback(
+			(next: IntegrationStatuses[K]) => setStatus(id, next),
+			[id, setStatus],
+		),
+	};
+}
+
+function led(on: boolean | null | undefined): LedState {
+	if (on == null) return "unknown";
+	return on ? "ok" : "off";
+}
+
+/** The status light of every settings domain. */
+export function useDomainLeds(): Record<SettingsDomainId, LedState> {
+	const { strava, wahoo, intervalsIcu, calendar, hae } =
+		useIntegrationsStatus().statuses;
+	const { data } = useSettings();
+	const profile = data?.athleteProfile;
+	return {
+		strava: led(strava?.connected),
+		wahoo: led(wahoo?.connected),
+		intervalsIcu:
+			intervalsIcu?.keyValid === false
+				? "attention"
+				: led(intervalsIcu?.connected),
+		calendar: led(calendar?.connected),
+		openwearables: led(data && data.openwearables.owUserId != null),
+		hae: led(hae?.configured),
+		profile: led(profile && profile.ftp != null && profile.maxHr != null),
+		zones: "ok",
+		coachModel: led(data && data.coachModel.coachModel != null),
+		coachVerbosity: "ok",
+		coachInstructions: "ok",
+		planRefresh: led(data?.planRefresh.enabled),
+		waxed: led(data?.waxedChainReminder.enabled),
+		changelog: "ok",
+	};
 }

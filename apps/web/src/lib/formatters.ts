@@ -11,6 +11,30 @@ export function formatElapsedTime(totalSeconds: number): string {
 	return `${minutes}:${String(seconds).padStart(2, "0")}`;
 }
 
+/** Format seconds as "2h 5m" or "45m", dropping the seconds. */
+export function formatHoursMinutes(totalSeconds: number): string {
+	const hours = Math.floor(totalSeconds / 3600);
+	const minutes = Math.floor((totalSeconds % 3600) / 60);
+	return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+}
+
+/** Parse a server timestamp; SQLite's "YYYY-MM-DD HH:MM:SS" has no zone but is UTC. */
+export function parseUtc(value: string): Date {
+	const hasZone = /(Z|[+-]\d\d:?\d\d)$/.test(value);
+	return new Date(hasZone ? value : `${value.replace(" ", "T")}Z`);
+}
+
+export function utcToLocaleString(value: string): string {
+	return parseUtc(value).toLocaleString();
+}
+
+/** The calendar day in the viewer's own timezone, as YYYY-MM-DD. */
+export function localIsoDate(date = new Date()): string {
+	const month = String(date.getMonth() + 1).padStart(2, "0");
+	const day = String(date.getDate()).padStart(2, "0");
+	return `${date.getFullYear()}-${month}-${day}`;
+}
+
 export function formatCopyBoxText(
 	summary: ActivitySummary,
 	intervals: Interval[],

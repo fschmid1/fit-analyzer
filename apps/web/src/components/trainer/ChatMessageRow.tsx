@@ -21,20 +21,29 @@ import { mdComponents } from "./markdownComponents";
 
 interface ChatMessageRowProps {
 	msg: UIMessage;
-	msgIndex: number;
-	isLastMsg: boolean;
 	isCurrentlyStreaming: boolean;
 	externalToolCalls?: UIToolCall[];
 	onDelete: (messageId: string) => void;
-	onRetry: (msgIndex: number) => void;
+	onRetry: (messageId: string) => void;
 	/** When false, the thread's model can't see images — show a chip. */
 	attachmentsBlindToModel?: boolean;
 	onOpenAttachment?: (refs: TrainerAttachmentRef[], index: number) => void;
 }
 
+const remarkPlugins = [remarkGfm];
+
+// Parsing dominates the cost of a row, so it is redone only when the text
+// itself changes.
+const Markdown = memo(function Markdown({ text }: { text: string }) {
+	return (
+		<ReactMarkdown remarkPlugins={remarkPlugins} components={mdComponents}>
+			{text}
+		</ReactMarkdown>
+	);
+});
+
 function ChatMessageRowInner({
 	msg,
-	msgIndex,
 	isCurrentlyStreaming,
 	externalToolCalls,
 	onDelete,
@@ -79,7 +88,7 @@ function ChatMessageRowInner({
 						msg={msg}
 						isCurrentlyStreaming={isCurrentlyStreaming}
 						onDelete={() => onDelete(msg.id)}
-						onRetry={() => onRetry(msgIndex)}
+						onRetry={() => onRetry(msg.id)}
 						canRetry={true}
 					/>
 					<span className="text-[10px] text-[#484c55]">
@@ -107,9 +116,7 @@ function ChatMessageRowInner({
 					</div>
 				)}
 				{text ? (
-					<ReactMarkdown remarkPlugins={[remarkGfm]} components={mdComponents}>
-						{text}
-					</ReactMarkdown>
+					<Markdown text={text} />
 				) : isCurrentlyStreaming && !thinkingContent ? (
 					<DotsLoader />
 				) : null}
@@ -122,7 +129,7 @@ function ChatMessageRowInner({
 					msg={msg}
 					isCurrentlyStreaming={isCurrentlyStreaming}
 					onDelete={() => onDelete(msg.id)}
-					onRetry={() => onRetry(msgIndex)}
+					onRetry={() => onRetry(msg.id)}
 					canRetry={true}
 				/>
 				{!isCurrentlyStreaming && text && (
