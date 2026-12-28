@@ -1,4 +1,4 @@
-import { createMessageRepo } from "./messageRepo.js";
+import { createMessageRepo, MessageIdConflictError } from "./messageRepo.js";
 import { createThreadRepo } from "./threadRepo.js";
 import { createTestDb } from "./testDb.js";
 import type { TrainerMessage, UIToolCall } from "@fit-analyzer/shared";
@@ -201,45 +201,115 @@ describe("messageRepo", () => {
 		});
 	});
 
-	describe("replaceAll", () => {
-		it("replaces all messages and bumps the thread updated_at", () => {
-			const { db, threadId, messages, threads } = seedThread();
-
-			messages.insertMany(threadId, [
-				makeMessage("user", "old", "2025-01-01T00:00:00.000Z"),
+	describe("append order", () => {
+		it("puts an appended message last even when the client's clock is behind", () => {
+			const { threadId, messages } = seedThread();
+			messages.appendIfAbsent(threadId, [
+				makeMessage("assistant", "answer", "2025-01-01T00:01:00.000Z", "a"),
+			]);
+			messages.appendIfAbsent(threadId, [
+				makeMessage("user", "next", "2025-01-01T00:00:30.000Z", "b"),
 			]);
 
-			// Force an old updated_at so we can detect the bump.
-			db.prepare(
-				`UPDATE trainer_chats SET updated_at = '2020-01-01 00:00:00' WHERE id = ?`,
-			).run(threadId);
-
-			const newMessages = [
-				makeMessage("user", "new1", "2025-02-01T00:00:00.000Z"),
-				makeMessage("assistant", "new2", "2025-02-01T00:00:01.000Z"),
-			];
-			messages.replaceAll(threadId, newMessages);
-
-			const all = messages.getAll(threadId);
-			expect(all).toHaveLength(2);
-			expect(all[0].content).toBe("new1");
-			expect(all[1].content).toBe("new2");
-
-			const thread = threads.getById(USER_A, threadId);
-			expect(thread?.updatedAt).not.toBe("2020-01-01 00:00:00");
+			expect(messages.getAll(threadId).map((m) => m.id)).toEqual(["a", "b"]);
 		});
 
-		it("clears all messages when replacing with an empty array", () => {
+		it("keeps the given order for messages with the same timestamp", () => {
 			const { threadId, messages } = seedThread();
-
-			messages.insertMany(threadId, [
-				makeMessage("user", "old", "2025-01-01T00:00:00.000Z"),
-				makeMessage("assistant", "old2", "2025-01-01T00:00:01.000Z"),
+			const at = "2025-01-01T00:00:00.000Z";
+			messages.appendIfAbsent(threadId, [
+				makeMessage("user", "question", at, "z"),
+				makeMessage("assistant", "analysis", at, "a"),
 			]);
 
-			messages.replaceAll(threadId, []);
-			expect(messages.getAll(threadId)).toEqual([]);
+			expect(messages.getAll(threadId).map((m) => m.id)).toEqual(["z", "a"]);
+		});
+
+		it("rejects an id that belongs to another thread and leaves that thread alone", () => {
+			const { threadId, messages, threads } = seedThread();
+			const foreign = threads.create("user-b", ACTIVITY_1, "B", null);
+			messages.appendIfAbsent(foreign.id, [
+				makeMessage("user", "theirs", "2025-01-01T00:00:00.000Z", "taken"),
+			]);
+
+			expect(() =>
+				messages.appendIfAbsent(threadId, [
+					makeMessage("user", "first", "2025-01-01T00:00:00.000Z", "free"),
+					makeMessage("user", "mine", "2025-01-01T00:00:00.000Z", "taken"),
+				]),
+			).toThrow(MessageIdConflictError);
 			expect(messages.count(threadId)).toBe(0);
+			expect(messages.getAll(foreign.id)[0]?.content).toBe("theirs");
+		});
+	});
+
+	describe("insertReply", () => {
+		it("stores a late reply under its question, not after the next one", () => {
+			const { threadId, messages } = seedThread();
+			messages.appendIfAbsent(threadId, [
+				makeMessage("user", "first", "2025-01-01T00:00:00.000Z", "q1"),
+				makeMessage("user", "second", "2025-01-01T00:00:10.000Z", "q2"),
+			]);
+
+			messages.insertReply(
+				threadId,
+				makeMessage("assistant", "partial", "2025-01-01T00:00:20.000Z", "a1"),
+				"q1",
+			);
+
+			expect(messages.getAll(threadId).map((m) => m.id)).toEqual([
+				"q1",
+				"a1",
+				"q2",
+			]);
+		});
+	});
+
+	describe("truncateAfter", () => {
+		function seedConversation() {
+			const seeded = seedThread();
+			seeded.messages.insertMany(seeded.threadId, [
+				makeMessage("user", "q1", "2025-01-01T00:00:00.000Z", "q1"),
+				makeMessage("assistant", "a1", "2025-01-01T00:00:01.000Z", "a1"),
+				makeMessage("user", "q2", "2025-01-01T00:00:02.000Z", "q2"),
+				makeMessage("assistant", "a2", "2025-01-01T00:00:03.000Z", "a2"),
+			]);
+			return seeded;
+		}
+
+		it("deletes everything after the message and keeps the message", () => {
+			const { threadId, messages } = seedConversation();
+
+			expect(messages.truncateAfter(USER_A, threadId, "a1")).toBe(2);
+			expect(messages.getAll(threadId).map((m) => m.id)).toEqual(["q1", "a1"]);
+		});
+
+		it("does nothing for another user, an unknown message or a message of another thread", () => {
+			const { threadId, messages, threads } = seedConversation();
+			const other = threads.create(USER_A, ACTIVITY_1, "Other", null);
+			messages.insertMany(other.id, [
+				makeMessage("user", "x", "2020-01-01T00:00:00.000Z", "x"),
+			]);
+
+			expect(messages.truncateAfter("user-b", threadId, "q1")).toBe(0);
+			expect(messages.truncateAfter(USER_A, threadId, "missing")).toBe(0);
+			expect(messages.truncateAfter(USER_A, threadId, "x")).toBe(0);
+			expect(messages.count(threadId)).toBe(4);
+		});
+	});
+
+	describe("deleteMessage", () => {
+		it("deletes one message, only for the owner of the thread", () => {
+			const { threadId, messages } = seedThread();
+			messages.insertMany(threadId, [
+				makeMessage("user", "q", "2025-01-01T00:00:00.000Z", "q"),
+				makeMessage("assistant", "a", "2025-01-01T00:00:01.000Z", "a"),
+			]);
+
+			expect(messages.deleteMessage("user-b", threadId, "a")).toBe(false);
+			expect(messages.count(threadId)).toBe(2);
+			expect(messages.deleteMessage(USER_A, threadId, "a")).toBe(true);
+			expect(messages.getAll(threadId).map((m) => m.id)).toEqual(["q"]);
 		});
 	});
 
@@ -259,20 +329,6 @@ describe("messageRepo", () => {
 		it("returns 0 for a thread with no messages", () => {
 			const { threadId, messages } = seedThread();
 			expect(messages.count(threadId)).toBe(0);
-		});
-	});
-
-	describe("deleteAll", () => {
-		it("deletes all messages for a thread", () => {
-			const { threadId, messages } = seedThread();
-
-			messages.insertMany(threadId, [
-				makeMessage("user", "a", "2025-01-01T00:00:00.000Z"),
-				makeMessage("assistant", "b", "2025-01-01T00:00:01.000Z"),
-			]);
-
-			messages.deleteAll(threadId);
-			expect(messages.getAll(threadId)).toEqual([]);
 		});
 	});
 });

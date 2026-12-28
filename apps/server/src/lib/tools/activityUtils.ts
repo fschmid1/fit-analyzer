@@ -1,16 +1,18 @@
 import { db } from "../../db.js";
-import {
-	buildPowerBySecond,
-	mapStoredRecords,
-	peakPowerFromSeconds,
-	type ActivitySummary,
-	type Interval,
-	type LapMarker,
-	type StoredRecord,
+import type {
+	ActivitySummary,
+	Interval,
+	LapMarker,
+	StoredRecord,
 } from "@fit-analyzer/shared";
+import {
+	applyRideMetrics,
+	computeRideMetrics,
+	type PeakPowers,
+} from "../rideMetrics.js";
 
-const getByIdStmt = db.prepare(
-	`SELECT id, date, summary, records, laps, intervals, interval_minutes, custom_ranges, strava_activity_id as stravaActivityId
+const getByIdStmt = db.prepare<ActivityRow, [string, string]>(
+	`SELECT id, date, summary, records, laps, intervals
      FROM activities
      WHERE id = ? AND user_id = ?`,
 );
@@ -24,60 +26,39 @@ export function parseUtcMidnight(dateStr: string): Date | null {
 	return Number.isNaN(target.getTime()) ? null : target;
 }
 
-export interface ActivityRow {
+const latestOnDateStmt = db.prepare<{ id: string }, [string, string]>(
+	`SELECT id FROM activities
+     WHERE user_id = ? AND date = ?
+     ORDER BY created_at DESC
+     LIMIT 1`,
+);
+
+/** The id of the athlete's last stored ride on a date, if any. */
+export function findActivityIdByDate(
+	userId: string,
+	date: string,
+): string | null {
+	return latestOnDateStmt.get(userId, date)?.id ?? null;
+}
+
+interface ActivityRow {
 	id: string;
 	date: string;
 	summary: string;
 	records: string;
 	laps: string;
 	intervals: string;
-	interval_minutes: string;
-	custom_ranges: string;
-	stravaActivityId: string | null;
 }
 
-export interface PeakPowers {
-	peak5s: number | null;
-	peak30s: number | null;
-	peak1min: number | null;
-	peak5min: number | null;
-	peak10min: number | null;
-	peak20min: number | null;
-	peak60min: number | null;
-}
-
-export function computePeakPowers(records: StoredRecord[]): PeakPowers {
-	const powerBySecond = buildPowerBySecond(mapStoredRecords(records));
-	return {
-		peak5s: peakPowerFromSeconds(powerBySecond, 5),
-		peak30s: peakPowerFromSeconds(powerBySecond, 30),
-		peak1min: peakPowerFromSeconds(powerBySecond, 60),
-		peak5min: peakPowerFromSeconds(powerBySecond, 300),
-		peak10min: peakPowerFromSeconds(powerBySecond, 600),
-		peak20min: peakPowerFromSeconds(powerBySecond, 1200),
-		peak60min: peakPowerFromSeconds(powerBySecond, 3600),
-	};
-}
-
-/**
- * Recompute peak power fields (1min, 5min, 20min) from records and
- * overwrite the corresponding fields on the summary. Stored summary
- * values may be stale (computed with a previous algorithm), so any
- * code serving activities to the UI or trainer should call this.
- */
-export function recomputeSummaryPeakPowers(
-	summary: ActivitySummary,
-	records: StoredRecord[],
-): ActivitySummary {
-	if (records.length === 0) return summary;
-	const peaks = computePeakPowers(records);
-	return {
-		...summary,
-		peak1minPower: peaks.peak1min,
-		peak5minPower: peaks.peak5min,
-		peak20minPower: peaks.peak20min,
-	};
-}
+const NO_PEAK_POWERS: PeakPowers = {
+	peak5s: null,
+	peak30s: null,
+	peak1min: null,
+	peak5min: null,
+	peak10min: null,
+	peak20min: null,
+	peak60min: null,
+};
 
 export interface ParsedActivity {
 	id: string;
@@ -89,22 +70,21 @@ export interface ParsedActivity {
 	peakPowers: PeakPowers;
 }
 
-export function rowToActivity(row: ActivityRow): ParsedActivity | null {
+function rowToActivity(row: ActivityRow): ParsedActivity | null {
 	try {
 		const summary = JSON.parse(row.summary) as ActivitySummary;
 		const records = JSON.parse(row.records) as StoredRecord[];
 		const laps = JSON.parse(row.laps) as LapMarker[];
 		const intervals = JSON.parse(row.intervals || "[]") as Interval[];
-		const peakPowers = computePeakPowers(records);
-		const updatedSummary = recomputeSummaryPeakPowers(summary, records);
+		const metrics = computeRideMetrics(records);
 		return {
 			id: row.id,
 			date: row.date,
-			summary: updatedSummary,
+			summary: applyRideMetrics(summary, metrics),
 			records,
 			laps,
 			intervals,
-			peakPowers,
+			peakPowers: metrics.peakPowers ?? NO_PEAK_POWERS,
 		};
 	} catch {
 		return null;
@@ -115,9 +95,8 @@ export function getActivityById(
 	activityId: string,
 	userId: string,
 ): ParsedActivity | null {
-	const row = getByIdStmt.get(activityId, userId) as ActivityRow | undefined;
-	if (!row) return null;
-	return rowToActivity(row);
+	const row = getByIdStmt.get(activityId, userId);
+	return row ? rowToActivity(row) : null;
 }
 
 export function resolveActivityId(

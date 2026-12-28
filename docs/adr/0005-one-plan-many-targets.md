@@ -73,6 +73,9 @@ one imported from Strava or a FIT upload.
   upload, the intervals.icu id is stamped onto the existing row instead of
   creating a duplicate. Match is same wall-clock start (±2 min, in the training
   timezone) and a similar duration.
+- **Deleted rides stay deleted**: deleting a ride records a tombstone for every
+  provider id it carried, and every import path (poll, webhook, history import,
+  manual sync) skips it. Uploading the FIT file brings the ride back.
 - Failures are per-activity and do not abort the pass. A revoked key
   (`401`/`403`) stops the poller instead of hammering the API; a persistently
   failing key produces **one** notification after N consecutive failures.

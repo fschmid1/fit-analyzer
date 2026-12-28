@@ -103,12 +103,36 @@ describe("messageTokenLength", () => {
 			JSON.stringify(toolCall.arguments).length / APPROX_CHARS_PER_TOKEN,
 		);
 		const expectedResult = Math.ceil(
-			JSON.stringify(toolCall.result).length / APPROX_CHARS_PER_TOKEN,
+			"tool-result-content".length / APPROX_CHARS_PER_TOKEN,
 		);
 		const contentTokens = Math.ceil(1 / APPROX_CHARS_PER_TOKEN);
 		expect(messageTokenLength(msg)).toBe(
 			contentTokens + expectedName + expectedArgs + expectedResult,
 		);
+	});
+
+	it("ignores the display payload the model never sees", () => {
+		const plain = makeToolCall("activity_lookup", {});
+		const withDisplay: UIToolCall = {
+			...plain,
+			result: {
+				id: "r",
+				name: plain.name,
+				content: "tool-result-content",
+				display: { records: "x".repeat(500_000) },
+			},
+		};
+		const message = (toolCall: UIToolCall): TrainerMessage => ({
+			...makeMessage("assistant", "x"),
+			toolCalls: [toolCall],
+		});
+
+		expect(messageTokenLength(message(withDisplay))).toBe(
+			messageTokenLength(message(plain)),
+		);
+		const formatted = formatMessageForCompaction(message(withDisplay));
+		expect(formatted).toContain("tool-result-content");
+		expect(formatted).not.toContain("records");
 	});
 
 	it("handles empty content", () => {

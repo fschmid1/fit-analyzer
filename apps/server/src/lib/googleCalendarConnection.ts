@@ -1,11 +1,7 @@
 import { db } from "../db.js";
 import { env } from "../env.js";
-import {
-	type OAuth2Provider,
-	type OAuth2TokenStore,
-	type StoredToken,
-	OAuth2Flow,
-} from "./oauth2.js";
+import { OAuth2Flow, type OAuth2Provider } from "./oauth2.js";
+import { createOAuthTokenStore } from "./oauthTokenStore.js";
 import {
 	getTrainingTimezone,
 	setTrainingTimezone,
@@ -18,83 +14,17 @@ import {
  * thin layer over this module.
  */
 
-export interface GoogleTokenRow {
-	user_id: string;
-	access_token: string;
-	refresh_token: string;
-	expires_at: number;
-	scope: string;
-	calendar_id: string | null;
-	tz: string | null;
-}
+const getConnectionStmt = db.prepare<
+	{ calendar_id: string | null; tz: string | null },
+	[string]
+>("SELECT calendar_id, tz FROM google_tokens WHERE user_id = ?");
 
-function rowToToken(row: GoogleTokenRow): StoredToken {
-	return {
-		userId: row.user_id,
-		accessToken: row.access_token,
-		refreshToken: row.refresh_token,
-		expiresAt: row.expires_at,
-		providerUserId: null,
-		scope: row.scope,
-	};
-}
-
-const getTokenStmt = db.prepare<GoogleTokenRow, [string]>(
-	`SELECT user_id, access_token, refresh_token, expires_at, scope, calendar_id, tz
-   FROM google_tokens WHERE user_id = ?`,
+// No provider-side user id in our model: Google sends no webhooks here.
+export const googleTokenStore = createOAuthTokenStore(
+	db,
+	"google_tokens",
+	null,
 );
-
-/**
- * Re-consent flows don't return a new refresh token; keep the stored one
- * when Google withholds it instead of writing an empty string.
- */
-const upsertTokenStmt = db.prepare(
-	`INSERT INTO google_tokens
-	   (user_id, access_token, refresh_token, expires_at, scope, updated_at)
-	 VALUES (?, ?, ?, ?, ?, datetime('now'))
-	 ON CONFLICT(user_id) DO UPDATE SET
-	   access_token = excluded.access_token,
-	   refresh_token = CASE WHEN excluded.refresh_token = ''
-	                       THEN google_tokens.refresh_token
-	                       ELSE excluded.refresh_token END,
-	   expires_at = excluded.expires_at,
-	   scope = excluded.scope,
-	   updated_at = excluded.updated_at`,
-);
-
-const updateTokensStmt = db.prepare(
-	`UPDATE google_tokens
-	 SET access_token = ?, refresh_token = ?, expires_at = ?, updated_at = datetime('now')
-	 WHERE user_id = ?`,
-);
-
-const deleteTokenStmt = db.prepare(
-	"DELETE FROM google_tokens WHERE user_id = ?",
-);
-
-export const googleTokenStore: OAuth2TokenStore = {
-	get: (userId) => {
-		const row = getTokenStmt.get(userId);
-		return row ? rowToToken(row) : null;
-	},
-	// No provider-side user id in our model — Google sends no webhooks here.
-	getByProviderUserId: () => null,
-	upsert: (token) => {
-		upsertTokenStmt.run(
-			token.userId,
-			token.accessToken,
-			token.refreshToken,
-			token.expiresAt,
-			token.scope,
-		);
-	},
-	updateTokens: (userId, accessToken, refreshToken, expiresAt) => {
-		updateTokensStmt.run(accessToken, refreshToken, expiresAt, userId);
-	},
-	delete: (userId) => {
-		deleteTokenStmt.run(userId);
-	},
-};
 
 /** Google token revocation — kills the refresh token server-side. */
 async function revokeGoogleToken(accessToken: string): Promise<void> {
@@ -149,7 +79,7 @@ export const googleFlow = new OAuth2Flow(googleProvider, googleTokenStore);
 export function getGoogleConnection(
 	userId: string,
 ): { calendarId: string | null; tz: string | null } | null {
-	const row = getTokenStmt.get(userId);
+	const row = getConnectionStmt.get(userId);
 	if (!row) return null;
 	return { calendarId: row.calendar_id, tz: row.tz };
 }

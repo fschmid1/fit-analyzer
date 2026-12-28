@@ -33,12 +33,7 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 
 	// GET /api/training-state/notes — every Training note for the athlete.
 	trainingState.get("/notes", (c) => {
-		let userId: string;
-		try {
-			userId = getUserId(c);
-		} catch {
-			return c.json({ error: "Unauthorized" }, 401);
-		}
+		const userId = getUserId(c);
 		const response: TrainingNotesResponse = {
 			notes: notesRepo.list(userId),
 		};
@@ -47,12 +42,7 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 
 	// POST /api/training-state/notes — athlete hand-written constraint or feedback.
 	trainingState.post("/notes", async (c) => {
-		let userId: string;
-		try {
-			userId = getUserId(c);
-		} catch {
-			return c.json({ error: "Unauthorized" }, 401);
-		}
+		const userId = getUserId(c);
 
 		let body: Record<string, unknown> | null;
 		try {
@@ -93,12 +83,7 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 
 	// PATCH /api/training-state/notes/:id — edit a constraint or feedback by hand.
 	trainingState.patch("/notes/:id", async (c) => {
-		let userId: string;
-		try {
-			userId = getUserId(c);
-		} catch {
-			return c.json({ error: "Unauthorized" }, 401);
-		}
+		const userId = getUserId(c);
 
 		const { id } = c.req.param();
 		const existing = notesRepo.getById(userId, id);
@@ -142,12 +127,7 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 
 	// DELETE /api/training-state/notes/:id — the athlete can delete any note.
 	trainingState.delete("/notes/:id", (c) => {
-		let userId: string;
-		try {
-			userId = getUserId(c);
-		} catch {
-			return c.json({ error: "Unauthorized" }, 401);
-		}
+		const userId = getUserId(c);
 		const { id } = c.req.param();
 		const deleted = notesRepo.delete(userId, id);
 		if (!deleted) return c.json({ error: "Training note not found" }, 404);
@@ -156,12 +136,7 @@ export function createTrainingStateRoutes(deps: TrainingStateRouteDeps = {}) {
 
 	// GET /api/training-state/refresh-log — past Plan refreshes, one per Plan week.
 	trainingState.get("/refresh-log", (c) => {
-		let userId: string;
-		try {
-			userId = getUserId(c);
-		} catch {
-			return c.json({ error: "Unauthorized" }, 401);
-		}
+		const userId = getUserId(c);
 		const response: PlanRefreshLogResponse = {
 			entries: refreshLogRepo.list(userId),
 		};

@@ -11,20 +11,10 @@ interface ThreadRow {
 	name: string;
 	activityId: string;
 	coachModel: string | null;
-	contextTokens: number | null;
-	createdAt: string;
-	updatedAt: string;
-}
-
-interface ThreadListRow {
-	id: string;
-	name: string;
-	activityId: string;
-	coachModel: string | null;
 	createdAt: string;
 	updatedAt: string;
 	messageCount: number;
-	contextTokens: number | null;
+	contextTokens: number;
 }
 
 // ─── Factory ──────────────────────────────────────────────────────────────────
@@ -37,23 +27,24 @@ export type ThreadRepo = ReturnType<typeof createThreadRepo>;
  * an in-memory database so they never touch disk.
  */
 export function createThreadRepo(database: Database) {
-	const listByActivityStmt = database.prepare(
-		`SELECT c.id, c.name, c.activity_id as activityId, c.coach_model as coachModel,
+	const selectThread = `SELECT c.id, c.name, c.activity_id as activityId, c.coach_model as coachModel,
 	            c.created_at as createdAt, c.updated_at as updatedAt,
 	            COUNT(m.id) as messageCount,
 	            COALESCE(c.context_tokens, SUM(LENGTH(m.content)) / ${APPROX_CHARS_PER_TOKEN}, 0) as contextTokens
 	      FROM trainer_chats c
-	      LEFT JOIN trainer_messages m ON m.chat_id = c.id
+	      LEFT JOIN trainer_messages m ON m.chat_id = c.id`;
+
+	const listByActivityStmt = database.prepare(
+		`${selectThread}
 	      WHERE c.user_id = ? AND c.activity_id = ?
 	      GROUP BY c.id
 	      ORDER BY c.created_at ASC`,
 	);
 
 	const getByIdStmt = database.prepare(
-		`SELECT id, name, activity_id as activityId, coach_model as coachModel,
-	            context_tokens as contextTokens, created_at as createdAt, updated_at as updatedAt
-	      FROM trainer_chats
-	      WHERE id = ? AND user_id = ?`,
+		`${selectThread}
+	      WHERE c.id = ? AND c.user_id = ?
+	      GROUP BY c.id`,
 	);
 
 	const createStmt = database.prepare(
@@ -71,21 +62,13 @@ export function createThreadRepo(database: Database) {
 	      WHERE id = ? AND user_id = ?`,
 	);
 
-	const updateContextTokensStmt = database.prepare(
-		`UPDATE trainer_chats SET context_tokens = ?, updated_at = datetime('now')
-	      WHERE id = ? AND user_id = ?`,
-	);
-
 	const deleteStmt = database.prepare(
 		"DELETE FROM trainer_chats WHERE id = ? AND user_id = ?",
 	);
 
 	const deleteMessagesStmt = database.prepare(
-		"DELETE FROM trainer_messages WHERE chat_id = ?",
-	);
-
-	const touchStmt = database.prepare(
-		`UPDATE trainer_chats SET updated_at = datetime('now') WHERE id = ?`,
+		`DELETE FROM trainer_messages
+	      WHERE chat_id IN (SELECT id FROM trainer_chats WHERE id = ? AND user_id = ?)`,
 	);
 
 	function toThread(row: ThreadRow): TrainerThread {
@@ -96,31 +79,22 @@ export function createThreadRepo(database: Database) {
 			coachModel: row.coachModel,
 			createdAt: row.createdAt,
 			updatedAt: row.updatedAt,
-			messageCount: 0,
-			contextTokens: Math.ceil(row.contextTokens ?? 0),
+			messageCount: row.messageCount,
+			contextTokens: Math.ceil(row.contextTokens),
 		};
 	}
 
 	return {
 		/** List all threads for a user+activity, with live message counts and context tokens. */
 		listByActivity(userId: string, activityId: string): TrainerThread[] {
-			return (
-				listByActivityStmt.all(userId, activityId) as ThreadListRow[]
-			).map((t) => ({
-				id: t.id,
-				name: t.name,
-				activityId: t.activityId,
-				coachModel: t.coachModel,
-				createdAt: t.createdAt,
-				updatedAt: t.updatedAt,
-				messageCount: t.messageCount ?? 0,
-				contextTokens: Math.ceil(t.contextTokens ?? 0),
-			}));
+			return (listByActivityStmt.all(userId, activityId) as ThreadRow[]).map(
+				toThread,
+			);
 		},
 
 		/** Fetch a single thread, or `null` if it does not exist / belongs to another user. */
 		getById(userId: string, threadId: string): TrainerThread | null {
-			const row = getByIdStmt.get(threadId, userId) as ThreadRow | undefined;
+			const row = getByIdStmt.get(threadId, userId) as ThreadRow | null;
 			return row ? toThread(row) : null;
 		},
 
@@ -162,27 +136,12 @@ export function createThreadRepo(database: Database) {
 			updateModelStmt.run(coachModel, threadId, userId);
 		},
 
-		/** Persist the client-computed context-token count for a thread. */
-		updateContextTokens(
-			userId: string,
-			threadId: string,
-			tokens: number,
-		): void {
-			updateContextTokensStmt.run(tokens, threadId, userId);
-		},
-
-		/** Bump `updated_at` without changing other columns (used after imports). */
-		touch(threadId: string): void {
-			touchStmt.run(threadId);
-		},
-
-		/** Delete a thread and all of its messages, in a transaction. */
+		/** Delete the user's thread and all of its messages, in a transaction. */
 		delete(userId: string, threadId: string): void {
 			const attachments = createAttachmentRepo(database);
 			database.transaction(() => {
-				deleteMessagesStmt.run(threadId);
+				deleteMessagesStmt.run(threadId, userId);
 				deleteStmt.run(threadId, userId);
-				// GC attachments that no message references anymore.
 				attachments.deleteUnreferenced();
 			})();
 		},

@@ -1,15 +1,10 @@
 import { db } from "../db.js";
-import type {
-	HealthContext,
-	HealthMetricStatus,
-	HealthHistoryEntry,
-} from "@fit-analyzer/shared";
+import type { HealthData, HealthHistoryEntry } from "@fit-analyzer/shared";
 import {
 	type HaeSleepData,
 	type HaeSleepEntry,
 	type HaeSleepSession,
 	combineSleepSessions,
-	dedupeSleepSessions,
 	mergeSleepData,
 	parseSleepEntry,
 	sleepNightDate,
@@ -20,12 +15,17 @@ import {
 	recentDateWindow,
 } from "./healthDates.js";
 import {
-	clearSourceHistory,
 	getDailySnapshots,
 	getLastHistoryUpdate,
 	upsertDailySnapshot,
 	type HealthHistorySource,
 } from "./healthHistory.js";
+import {
+	mean,
+	summarizeMetric,
+	summarizeSleep,
+	summarizeTemperature,
+} from "./healthSummary.js";
 
 const HAE_SOURCE: HealthHistorySource = "health_auto_export";
 
@@ -96,7 +96,7 @@ interface HaeDailySnapshot {
 // ─── Cache ────────────────────────────────────────────────────────────────────
 
 interface CacheEntry {
-	data: HealthContext;
+	data: HealthData;
 	fetchedAt: number;
 }
 
@@ -180,16 +180,6 @@ const getUserByTokenStmt = db.prepare<{ user_id: string }, [string]>(
 function parseHaeDate(dateStr: string): string {
 	// HAE dates are like "2024-02-06 14:30:00 -0800" or "2024-02-06"
 	return dateStr.split(" ")[0].slice(0, 10);
-}
-
-function extractQty(
-	data: Array<HaeQuantityData | HaeHeartRateData | HaeSleepEntry>,
-): number | null {
-	const entry = data[0] as HaeQuantityData;
-	if (entry?.qty != null && typeof entry.qty === "number") {
-		return entry.qty;
-	}
-	return null;
 }
 
 function parseHaeDateTime(dateStr: string): Date {
@@ -313,9 +303,6 @@ function parseMetrics(metrics: HaeMetric[]): Map<string, HaeDailySnapshot> {
 							units === "degF" || units === "°F" || units === "F"
 								? (qty - 32) * (5 / 9)
 								: qty;
-						console.log(
-							`[hae] Parsed temperature for ${date}: ${snap.temperature}°C (raw: ${qty}, units: ${units}, metric: ${metric.name})`,
-						);
 					}
 					break;
 				}
@@ -410,9 +397,6 @@ function parseMetrics(metrics: HaeMetric[]): Map<string, HaeDailySnapshot> {
 					// after a mid-night awakening); collect them all, attributed to
 					// the wake date, instead of letting each entry overwrite the last.
 					const session = parseSleepEntry(entry);
-					console.log(
-						`[DEBUG-slp] raw entry: ${JSON.stringify(entry)} -> session: ${session ? JSON.stringify(session) : "DISCARDED (no positive duration)"}`,
-					);
 					if (session) {
 						const night = sleepNightDate(entry);
 						const sessions = sleepSessionsByNight.get(night);
@@ -448,13 +432,6 @@ function parseMetrics(metrics: HaeMetric[]): Map<string, HaeDailySnapshot> {
 		);
 		// Combine the night's sleep sessions (durations sum across segments).
 		const sleep = combineSleepSessions(sleepSessionsByNight.get(date) ?? []);
-		if (sleep) {
-			const nightSessions = sleepSessionsByNight.get(date) ?? [];
-			const deduped = dedupeSleepSessions(nightSessions);
-			console.log(
-				`[DEBUG-slp] night ${date}: ${nightSessions.length} raw session(s), ${deduped.length} after dedupe -> combined durationMinutes=${sleep.durationMinutes} start=${sleep.sleepStart} end=${sleep.sleepEnd}`,
-			);
-		}
 		if (
 			sleep == null &&
 			snap?.heartRateReadings.length === 0 &&
@@ -617,148 +594,50 @@ function computeSleepAverageHrByDate(
 	return result;
 }
 
-function determineStatus(
-	latest: number,
-	avg: number | null,
-	metric: "rhr" | "hrv" | "respiratoryRate" | "spo2" | "temperature",
-): HealthMetricStatus {
-	if (avg == null) return "normal";
-
-	switch (metric) {
-		case "rhr":
-			return latest > avg + 5 ? "elevated" : "normal";
-		case "hrv":
-			return latest < avg * 0.9 ? "lower" : "normal";
-		case "respiratoryRate": {
-			const diff = latest - avg;
-			if (diff > 2) return "higher";
-			if (diff < -2) return "lower";
-			return "normal";
-		}
-		case "spo2": {
-			const diff = latest - avg;
-			if (diff > 1) return "higher";
-			if (diff < -1) return "lower";
-			return "normal";
-		}
-		case "temperature": {
-			const diff = latest - avg;
-			if (diff > 0.3) return "higher";
-			if (diff < -0.3) return "lower";
-			return "normal";
-		}
-	}
-}
-
 function computeHaeHealthContext(
 	history: Array<{ date: string } & HaeDailySnapshot>,
-): HealthContext {
+): HealthData {
 	// Rows arrive date ASC (from getDailySnapshots); sort newest first
 	const rows = recentDateWindow(
 		history.slice().sort((a, b) => b.date.localeCompare(a.date)),
 		HEALTH_CONTEXT_DAYS,
 	);
 
-	let rhr: HealthContext["rhr"] = null;
-	let hrv: HealthContext["hrv"] = null;
-	let respiratoryRate: HealthContext["respiratoryRate"] = null;
-	let spo2: HealthContext["spo2"] = null;
-	let temperature: HealthContext["temperature"] = null;
-	let morningHeartRate: HealthContext["morningHeartRate"] = null;
-	let sleep: HealthContext["sleep"] = null;
-
-	// ── Sleep ─────────────────────────────────────────────────────────────────
-	const nights = rows
-		.filter((r) => r.sleep != null)
-		.map((r) => ({
-			date: r.date,
-			durationMinutes: r.sleep?.durationMinutes ?? 0,
-			quality:
-				r.sleep?.efficiencyPercent != null
-					? `${r.sleep.efficiencyPercent}% efficiency`
-					: null,
-			efficiencyPercent: r.sleep?.efficiencyPercent ?? null,
-			stages: r.sleep?.stages ?? null,
-			sleepEnd: r.sleep?.sleepEnd ?? null,
-		}));
-	// [DEBUG-slp] temporary sleep-import instrumentation: what the coach sees
-	for (const n of nights) {
-		console.log(
-			`[DEBUG-slp] context night ${n.date}: durationMinutes=${n.durationMinutes} end=${n.sleepEnd}`,
-		);
-	}
-
-	if (nights.length > 0) {
-		const durations = nights.map((n) => n.durationMinutes).filter((d) => d > 0);
-		const avgDurationMinutes7d =
-			durations.length > 0
-				? durations.reduce((a, b) => a + b, 0) / durations.length
-				: null;
-
-		const efficiencies = nights
-			.map((n) => n.efficiencyPercent)
-			.filter((e): e is number => e != null);
-		const avgEfficiencyPercent7d =
-			efficiencies.length > 0
-				? Math.round(
-						efficiencies.reduce((a, b) => a + b, 0) / efficiencies.length,
-					)
-				: null;
-
-		const nightsWithStages = nights.filter((n) => n.stages != null);
-		let avgStages7d: import("@fit-analyzer/shared").SleepStages | null = null;
-		if (nightsWithStages.length > 0) {
-			const total = nightsWithStages.reduce(
-				(acc, n) => {
-					acc.awakeMinutes += n.stages?.awakeMinutes ?? 0;
-					acc.lightMinutes += n.stages?.lightMinutes ?? 0;
-					acc.deepMinutes += n.stages?.deepMinutes ?? 0;
-					acc.remMinutes += n.stages?.remMinutes ?? 0;
-					return acc;
-				},
-				{ awakeMinutes: 0, lightMinutes: 0, deepMinutes: 0, remMinutes: 0 },
-			);
-			avgStages7d = {
-				awakeMinutes: Math.round(total.awakeMinutes / nightsWithStages.length),
-				lightMinutes: Math.round(total.lightMinutes / nightsWithStages.length),
-				deepMinutes: Math.round(total.deepMinutes / nightsWithStages.length),
-				remMinutes: Math.round(total.remMinutes / nightsWithStages.length),
-			};
-		}
-
-		sleep = {
-			recentNights: nights.map((n) => ({
-				date: n.date,
-				durationMinutes: n.durationMinutes,
-				durationFormatted: formatSleepDuration(n.durationMinutes),
-				quality: n.quality,
-				efficiencyPercent: n.efficiencyPercent,
-				stages: n.stages ?? null,
-			})),
-			avgDurationMinutes7d,
-			avgDurationFormatted7d: avgDurationMinutes7d
-				? formatSleepDuration(avgDurationMinutes7d)
-				: null,
-			avgEfficiencyPercent7d,
-			avgStages7d,
-		};
-	}
+	const sleep = summarizeSleep(
+		rows.flatMap(({ date, sleep }) =>
+			sleep
+				? [
+						{
+							date,
+							durationMinutes: sleep.durationMinutes ?? 0,
+							quality:
+								sleep.efficiencyPercent != null
+									? `${sleep.efficiencyPercent}% efficiency`
+									: null,
+							efficiencyPercent: sleep.efficiencyPercent ?? null,
+							stages: sleep.stages ?? null,
+						},
+					]
+				: [],
+		),
+	);
 
 	// ── Morning Heart Rate (lowest HR reading within 30 min of waking) ───────
 	const morningHrByDate = computeMorningHeartRateByDate(rows);
-	const morningHrValues = Array.from(morningHrByDate, ([date, value]) => ({
-		date,
-		value,
-	})).sort((a, b) => b.date.localeCompare(a.date));
-	if (morningHrValues.length > 0) {
-		const latest = morningHrValues[0].value;
-		const avg =
-			morningHrValues.reduce((a, b) => a + b.value, 0) / morningHrValues.length;
+	const morningHrValues = newestFirst(morningHrByDate);
+	const morningAvg = mean(morningHrValues);
+	let morningHeartRate: HealthData["morningHeartRate"] = null;
+	if (morningAvg != null) {
+		const latest = morningHrValues[0];
 		morningHeartRate = {
 			current: Math.round(latest),
-			trend7d: Math.round(avg),
+			trend7d: Math.round(morningAvg),
 			status:
-				latest > avg + 5 ? "elevated" : latest < avg * 0.9 ? "lower" : "normal",
+				latest > morningAvg + 5
+					? "elevated"
+					: latest < morningAvg * 0.9
+						? "lower"
+						: "normal",
 		};
 	}
 
@@ -766,90 +645,38 @@ function computeHaeHealthContext(
 	// Apple's `resting_heart_rate` metric is recomputed throughout the day and
 	// drifts upward; the average HR during the sleep window is a stable,
 	// morning-grounded RHR that matches what apps like Bevel report.
-	const sleepAvgHrByDate = computeSleepAverageHrByDate(rows);
-	const rhrValues = Array.from(sleepAvgHrByDate, ([date, value]) => ({
-		date,
-		value,
-	})).sort((a, b) => b.date.localeCompare(a.date));
-	if (rhrValues.length > 0) {
-		const latest = rhrValues[0].value; // rows are date-desc → most recent first
-		const avg = rhrValues.reduce((a, b) => a + b.value, 0) / rhrValues.length;
-		rhr = {
-			current: Math.round(latest),
-			trend7d: Math.round(avg),
-			status: determineStatus(latest, avg, "rhr"),
-		};
-	}
-
-	// ── HRV ────────────────────────────────────────────────────────────────────
-	const hrvValues = rows
-		.map((r) => r.hrv)
-		.filter((v): v is number => typeof v === "number" && v > 0);
-	if (hrvValues.length > 0) {
-		const latest = hrvValues[0]; // rows are date-desc → most recent first
-		const avg = hrvValues.reduce((a, b) => a + b, 0) / hrvValues.length;
-		hrv = {
-			current: Math.round(latest),
-			trend7d: Math.round(avg),
-			status: determineStatus(latest, avg, "hrv"),
-		};
-	}
-
-	// ── Respiratory Rate ───────────────────────────────────────────────────────
-	const rrValues = rows
-		.map((r) => r.respiratoryRate)
-		.filter((v): v is number => typeof v === "number" && v > 0);
-	if (rrValues.length > 0) {
-		const latest = rrValues[0]; // rows are date-desc → most recent first
-		const avg = rrValues.reduce((a, b) => a + b, 0) / rrValues.length;
-		respiratoryRate = {
-			current: Math.round(latest * 10) / 10,
-			trend7d: Math.round(avg * 10) / 10,
-			status: determineStatus(latest, avg, "respiratoryRate"),
-		};
-	}
-
-	// ── SpO2 ───────────────────────────────────────────────────────────────────
-	const spo2Values = rows
-		.map((r) => r.spo2)
-		.filter((v): v is number => typeof v === "number" && v > 0);
-	if (spo2Values.length > 0) {
-		const latest = spo2Values[0]; // rows are date-desc → most recent first
-		const avg = spo2Values.reduce((a, b) => a + b, 0) / spo2Values.length;
-		spo2 = {
-			current: Math.round(latest * 10) / 10,
-			trend7d: Math.round(avg * 10) / 10,
-			status: determineStatus(latest, avg, "spo2"),
-		};
-	}
-
-	// ── Temperature ──────────────────────────────────────────────────────────
-	const tempValues = rows
-		.map((r) => r.temperature)
-		.filter((v): v is number => typeof v === "number" && v > 0);
-	console.log(
-		`[hae] Temperature values found: ${tempValues.length}`,
-		tempValues,
+	const rhr = summarizeMetric(
+		newestFirst(computeSleepAverageHrByDate(rows)),
+		"rhr",
 	);
-	if (tempValues.length > 0) {
-		const current = tempValues[0]; // rows are date-desc → most recent first
-		temperature = {
-			current: Math.round(current * 10) / 10,
-			trend7d: null,
-			status: current > 37.5 ? "higher" : current < 36.0 ? "lower" : "normal",
-		};
-	}
+
+	const temperature = rows.find((r) => (r.temperature ?? 0) > 0)?.temperature;
 
 	return {
 		rhr,
-		hrv,
-		respiratoryRate,
-		spo2,
-		temperature,
+		hrv: summarizeMetric(
+			rows.map((r) => r.hrv),
+			"hrv",
+		),
+		respiratoryRate: summarizeMetric(
+			rows.map((r) => r.respiratoryRate),
+			"respiratoryRate",
+		),
+		spo2: summarizeMetric(
+			rows.map((r) => r.spo2),
+			"spo2",
+		),
+		temperature: temperature != null ? summarizeTemperature(temperature) : null,
 		morningHeartRate,
 		sleep,
 		bodyComposition: pickLatestBodyComposition(rows),
 	};
+}
+
+function newestFirst(byDate: Map<string, number>): number[] {
+	return [...byDate]
+		.sort(([a], [b]) => b.localeCompare(a))
+		.map(([, value]) => value);
 }
 
 function pickLatestBodyComposition(
@@ -863,12 +690,6 @@ function pickLatestBodyComposition(
 		}
 	}
 	return { weightKg: null, asOf: null };
-}
-
-function formatSleepDuration(minutes: number): string {
-	const h = Math.floor(minutes / 60);
-	const m = Math.round(minutes % 60);
-	return `${h}h ${String(m).padStart(2, "0")}m`;
 }
 
 // ─── History query (raw daily rows for charting) ───────────────────────────
@@ -887,14 +708,6 @@ export async function getHaeHistory(
 
 	if (parsed.length === 0) return [];
 
-	// [DEBUG-slp] temporary sleep-import instrumentation: what the charts read
-	for (const { date, snap } of parsed) {
-		if (snap.sleep) {
-			console.log(
-				`[DEBUG-slp] history serve ${date}: durationMinutes=${snap.sleep.durationMinutes} sessions=${snap.sleep.sessions?.length ?? "legacy"} start=${snap.sleep.sleepStart} end=${snap.sleep.sleepEnd}`,
-			);
-		}
-	}
 	const datedSnaps = parsed.map(({ date, snap }) => ({ date, ...snap }));
 	const morningHrByDate = computeMorningHeartRateByDate(datedSnaps);
 	const sleepAvgHrByDate = computeSleepAverageHrByDate(datedSnaps);
@@ -936,7 +749,7 @@ export async function getHaeHistory(
 
 export async function getHaeHealthContext(
 	fitUserId: string,
-): Promise<HealthContext | null> {
+): Promise<HealthData | null> {
 	const cached = cache.get(fitUserId);
 	if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
 		return cached.data;

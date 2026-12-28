@@ -1,22 +1,20 @@
 import type { StravaClubEvent } from "@fit-analyzer/shared";
-import { Hono } from "hono";
-import { db } from "../db.js";
+import { type Context, Hono } from "hono";
 import { env } from "../env.js";
-import { importActivity } from "../lib/activityImporter.js";
-import {
-	defaultStravaFetch,
-	isRideActivity,
-	stravaActivityToPayload,
-	type StravaActivity,
-} from "../lib/stravaImportAdapter.js";
+import { StravaApiError } from "../lib/stravaImportAdapter.js";
 import { getUserId } from "../lib/getUserId.js";
-import { oauthStateStore } from "../lib/oauthStateStore.js";
+import { mountOAuthRoutes } from "../lib/oauthRoutes.js";
 import {
 	hasStravaWriteScope,
 	stravaFlow,
 	stravaProvider,
 	stravaTokenStore,
 } from "../lib/stravaConnection.js";
+import {
+	importStravaRide,
+	importStravaRideWithRetry,
+	syncStravaRides,
+} from "../lib/stravaSync.js";
 
 const strava = new Hono();
 
@@ -32,143 +30,56 @@ interface StravaWebhookEvent {
 	updates?: Record<string, string>;
 }
 
-/**
- * Fetch a single Strava activity by ID and insert it into the activities table.
- * Returns:
- * - "imported" / "updated": activity was imported (newly or as a replacement)
- * - null: activity type is not a ride — caller should not retry
- */
-async function importSingleActivity(
-	userId: string,
-	stravaActivityId: number,
-	accessToken: string,
-): Promise<"imported" | "updated" | null> {
-	const result = await stravaActivityToPayload(
-		userId,
-		stravaActivityId,
-		accessToken,
-		defaultStravaFetch,
-	);
-	if ("skipped" in result) return null;
+type AccessTokenResult = { token: string } | { response: Response };
 
-	const importResult = await importActivity(db, result.payload);
-	// Strava route exposes imported/updated to the sync counter; a skip (no
-	// content change) is reported as null so the caller doesn't double-count.
-	return importResult.status === "imported"
-		? "imported"
-		: importResult.status === "updated"
-			? "updated"
-			: null;
+/** A valid Strava token, or the error response to return instead. */
+async function requireAccessToken(
+	c: Context,
+	userId: string,
+): Promise<AccessTokenResult> {
+	try {
+		return { token: await stravaFlow.getValidToken(userId) };
+	} catch (err) {
+		if (!stravaTokenStore.get(userId)) {
+			return {
+				response: c.json({ error: "Strava not connected for this user" }, 401),
+			};
+		}
+		console.error("[strava] Token refresh/upstream error:", err);
+		return {
+			response: c.json({ error: "Strava token refresh/upstream error" }, 502),
+		};
+	}
 }
 
 // ─── Routes ───────────────────────────────────────────────────────────────────
 
-/** GET /api/strava/connect — redirect to Strava OAuth. `?reauthorize=1` forces the approval prompt to grant a new scope. */
-strava.get("/connect", (c) => {
-	console.log("[strava] /connect requested");
-	if (!env.STRAVA_CLIENT_ID || !env.STRAVA_CLIENT_SECRET) {
-		console.log(
-			"[strava] /connect aborted: missing STRAVA_CLIENT_ID or STRAVA_CLIENT_SECRET",
-		);
-		return c.json(
-			{
-				error: "STRAVA_CLIENT_ID and STRAVA_CLIENT_SECRET are not configured",
-			},
-			501,
-		);
-	}
-	if (!env.STRAVA_REDIRECT_URI) {
-		console.log("[strava] /connect aborted: missing STRAVA_REDIRECT_URI");
-		return c.json({ error: "STRAVA_REDIRECT_URI is not configured" }, 501);
-	}
-
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		console.log("[strava] /connect aborted: missing authenticated user header");
-		return c.json({ error: "Unauthorized" }, 401);
-	}
-
-	const reauthorize = c.req.query("reauthorize") === "1";
-	const state = oauthStateStore.create(stravaProvider.name, userId);
-	console.log(`[strava] Created OAuth state ${state} for user ${userId}`);
-	console.log(
-		`[strava] Initiating OAuth for user ${userId}${reauthorize ? " (reauthorize)" : ""}`,
-	);
-	return c.redirect(
-		stravaFlow.buildAuthorizeUrl(
-			state,
-			reauthorize ? { approval_prompt: "force" } : {},
-		),
-	);
-});
-
-/** GET /api/strava/callback — exchange code for tokens */
-strava.get("/callback", async (c) => {
-	console.log(`[strava] Received callback from Strava: ${c.req.url}`);
-	const { code, state, error } = c.req.query();
-	console.log(
-		`[strava] Callback params: hasCode=${Boolean(code)}, state=${state ?? "missing"}, error=${error ?? "none"}`,
-	);
-
-	if (error || !code || !state) {
-		console.warn(
-			`[strava] OAuth denied or missing params: ${error ?? "no code/state"}`,
-		);
-		return c.redirect("/settings?strava=error");
-	}
-
-	// Strava reports the granted scopes in the redirect (comma-delimited) and,
-	// depending on the response, in the token body (space-delimited). Store
-	// whichever we get: an empty scope would look like "cannot write" forever.
-	const grantedScope = c.req.query("scope");
-
-	const userId = oauthStateStore.consume(stravaProvider.name, state);
-	console.log(
-		`[strava] Callback state lookup: state=${state}, found=${Boolean(userId)}`,
-	);
-	if (!userId) {
-		console.warn("[strava] Invalid or expired state parameter");
-		return c.redirect("/settings?strava=error");
-	}
-	console.log(`[strava] Callback resolved user from state: userId=${userId}`);
-
-	try {
-		console.log(`[strava] Starting token exchange for user ${userId}`);
-		const parsed = await stravaFlow.exchangeCode(code);
-		console.log(
-			`[strava] Token exchange parsed for user ${userId}: athleteId=${parsed.providerUserId ?? "none"}, scope=${parsed.scope ?? "none"}`,
-		);
-
-		console.log(`[strava] Persisting Strava tokens for user ${userId}`);
+// `?reauthorize=1` forces the approval prompt to grant a new scope.
+mountOAuthRoutes(strava, {
+	provider: stravaProvider,
+	flow: stravaFlow,
+	prepare: (c) =>
+		c.req.query("reauthorize") === "1"
+			? { params: { approval_prompt: "force" } }
+			: {},
+	complete: async ({ c, userId, code }) => {
+		const token = await stravaFlow.exchangeCode(code);
 		stravaTokenStore.upsert({
 			userId,
-			accessToken: parsed.accessToken,
-			refreshToken: parsed.refreshToken,
-			expiresAt: parsed.expiresAt,
-			providerUserId: parsed.providerUserId ?? null,
-			scope: parsed.scope?.trim() || grantedScope || "",
+			...token,
+			// The column is NOT NULL; 0 matches no athlete.
+			providerUserId: token.providerUserId ?? 0,
+			// Strava reports the granted scopes in the redirect and, depending on
+			// the response, in the token body. Store whichever we get: an empty
+			// scope would look like "cannot write" forever.
+			scope: token.scope.trim() || c.req.query("scope") || "",
 		});
-
-		console.log(
-			`[strava] Connected athlete ${parsed.providerUserId ?? "?"} for user ${userId}`,
-		);
-		return c.redirect("/settings?strava=connected");
-	} catch (err) {
-		console.error("[strava] Callback error:", err);
-		return c.redirect("/settings?strava=error");
-	}
+	},
 });
 
 /** GET /api/strava/status — check connection status */
 strava.get("/status", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const token = stravaTokenStore.get(userId);
 	if (!token) return c.json({ connected: false });
@@ -182,27 +93,9 @@ strava.get("/status", (c) => {
 	});
 });
 
-/** DELETE /api/strava/disconnect — remove stored tokens */
-strava.delete("/disconnect", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
-
-	await stravaFlow.deauthorize(userId);
-	return c.json({ ok: true });
-});
-
 /** POST /api/strava/sync — import ride activities. Pass daysBack=all for all time. */
 strava.post("/sync", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const daysBackParam = c.req.query("daysBack");
 
@@ -227,57 +120,12 @@ strava.post("/sync", async (c) => {
 		after = Math.floor((Date.now() - daysBack * 86400 * 1000) / 1000);
 	}
 
-	let imported = 0;
-	let updated = 0;
-	let page = 1;
-
-	// eslint-disable-next-line no-constant-condition
-	while (true) {
-		let url = `https://www.strava.com/api/v3/athlete/activities?per_page=100&page=${page}`;
-		if (after != null) {
-			url += `&after=${after}`;
-		}
-
-		const listRes = await fetch(url, {
-			headers: { Authorization: `Bearer ${accessToken}` },
-		});
-		if (!listRes.ok) {
-			if (page === 1) {
-				return c.json({ error: `Strava API error: ${listRes.status}` }, 502);
-			}
-			console.warn(
-				`[strava] Strava API error on page ${page}: ${listRes.status}`,
-			);
-			break;
-		}
-
-		const pageActivities = (await listRes.json()) as StravaActivity[];
-		if (pageActivities.length === 0) break;
-
-		const rides = pageActivities.filter(isRideActivity);
-
-		for (const activity of rides) {
-			try {
-				const result = await importSingleActivity(
-					userId,
-					activity.id,
-					accessToken,
-				);
-				if (result === "imported") imported++;
-				else if (result === "updated") updated++;
-			} catch (err) {
-				console.error(
-					`[strava] Failed to import activity ${activity.id}:`,
-					err,
-				);
-			}
-		}
-
-		if (pageActivities.length < 100) break;
-		page++;
+	try {
+		return c.json(await syncStravaRides(userId, accessToken, after));
+	} catch (err) {
+		if (!(err instanceof StravaApiError)) throw err;
+		return c.json({ error: `Strava API error: ${err.status}` }, 502);
 	}
-
-	return c.json({ imported, updated });
 });
 
 // ─── Clubs & Group Events ───────────────────────────────────────────────────
@@ -433,12 +281,7 @@ function paginateEvents(
  * Responses are cached per-user for 5 minutes.
  */
 strava.get("/events", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Missing x-authentik-username header" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const page = Math.max(
 		1,
@@ -458,23 +301,12 @@ strava.get("/events", async (c) => {
 		return c.json(paginateEvents(cached.events, page, perPage));
 	}
 
-	let accessToken: string;
-	try {
-		accessToken = await stravaFlow.getValidToken(userId);
-	} catch (err) {
-		if (
-			err instanceof Error &&
-			err.message === "Strava not connected for this user"
-		) {
-			return c.json({ error: "Strava not connected for this user" }, 401);
-		}
-		console.error("[strava] Token refresh/upstream error:", err);
-		return c.json({ error: "Strava token refresh/upstream error" }, 502);
-	}
+	const access = await requireAccessToken(c, userId);
+	if ("response" in access) return access.response;
 
 	let allEvents: StravaClubEvent[];
 	try {
-		allEvents = await fetchAllEventsFromStrava(accessToken);
+		allEvents = await fetchAllEventsFromStrava(access.token);
 	} catch (err) {
 		const message =
 			err instanceof Error ? err.message : "Failed to fetch Strava events";
@@ -490,31 +322,15 @@ strava.get("/events", async (c) => {
  * GET /api/strava/routes/:id/gpx — returns parsed route coordinates for map display.
  */
 strava.get("/routes/:id/gpx", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Missing x-authentik-username header" }, 401);
-	}
+	const userId = getUserId(c);
 	const routeId = c.req.param("id");
 
-	let accessToken: string;
-	try {
-		accessToken = await stravaFlow.getValidToken(userId);
-	} catch (err) {
-		if (
-			err instanceof Error &&
-			err.message === "Strava not connected for this user"
-		) {
-			return c.json({ error: "Strava not connected for this user" }, 401);
-		}
-		console.error("[strava] Token refresh/upstream error:", err);
-		return c.json({ error: "Strava token refresh/upstream error" }, 502);
-	}
+	const access = await requireAccessToken(c, userId);
+	if ("response" in access) return access.response;
 
 	const gpxRes = await fetch(
 		`https://www.strava.com/api/v3/routes/${routeId}/export_gpx`,
-		{ headers: { Authorization: `Bearer ${accessToken}` } },
+		{ headers: { Authorization: `Bearer ${access.token}` } },
 	);
 
 	if (!gpxRes.ok) {
@@ -550,51 +366,6 @@ strava.get("/routes/:id/gpx", async (c) => {
 	}
 
 	return c.json({ coordinates: coords, gpx });
-});
-
-/**
- * GET /api/strava/routes/:id/gpx/download — returns raw GPX file for download.
- */
-strava.get("/routes/:id/gpx/download", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Missing x-authentik-username header" }, 401);
-	}
-	const routeId = c.req.param("id");
-
-	let accessToken: string;
-	try {
-		accessToken = await stravaFlow.getValidToken(userId);
-	} catch (err) {
-		if (
-			err instanceof Error &&
-			err.message === "Strava not connected for this user"
-		) {
-			return c.json({ error: "Strava not connected for this user" }, 401);
-		}
-		console.error("[strava] Token refresh/upstream error:", err);
-		return c.json({ error: "Strava token refresh/upstream error" }, 502);
-	}
-
-	const gpxRes = await fetch(
-		`https://www.strava.com/api/v3/routes/${routeId}/export_gpx`,
-		{ headers: { Authorization: `Bearer ${accessToken}` } },
-	);
-
-	if (!gpxRes.ok) {
-		return c.json({ error: `Failed to fetch GPX: ${gpxRes.status}` }, 502);
-	}
-
-	const gpx = await gpxRes.text();
-
-	return new Response(gpx, {
-		headers: {
-			"Content-Type": "application/gpx+xml",
-			"Content-Disposition": `attachment; filename="route-${routeId}.gpx"`,
-		},
-	});
 });
 
 // ─── Webhook ──────────────────────────────────────────────────────────────────
@@ -655,20 +426,20 @@ strava.post("/webhook", async (c) => {
 	// Process in background — don't block the response
 	(async () => {
 		try {
-			const accessToken = await stravaFlow.getValidToken(tokenRow.userId);
-			const result = await importSingleActivity(
-				tokenRow.userId,
-				event.object_id,
-				accessToken,
+			const { userId } = tokenRow;
+			const result = await importStravaRideWithRetry(async () =>
+				importStravaRide(
+					userId,
+					event.object_id,
+					await stravaFlow.getValidToken(userId),
+				),
 			);
 			if (result) {
 				console.log(
 					`[strava webhook] Auto-${result} activity ${event.object_id} for user ${tokenRow.userId}`,
 				);
 			} else {
-				console.log(
-					`[strava webhook] Activity ${event.object_id} skipped (not a ride)`,
-				);
+				console.log(`[strava webhook] Activity ${event.object_id} skipped`);
 			}
 		} catch (err) {
 			console.error(
@@ -686,11 +457,7 @@ strava.post("/webhook", async (c) => {
  * Call this once from the settings page (or via curl) after deploying to a public URL.
  */
 strava.post("/webhook/subscription", async (c) => {
-	try {
-		getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	getUserId(c);
 
 	if (!env.STRAVA_CLIENT_ID || !env.STRAVA_CLIENT_SECRET) {
 		return c.json({ error: "Strava credentials not configured" }, 501);
@@ -742,11 +509,7 @@ strava.post("/webhook/subscription", async (c) => {
  * DELETE /api/strava/webhook/subscription — remove the active webhook subscription.
  */
 strava.delete("/webhook/subscription", async (c) => {
-	try {
-		getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	getUserId(c);
 
 	if (!env.STRAVA_CLIENT_ID || !env.STRAVA_CLIENT_SECRET) {
 		return c.json({ error: "Strava credentials not configured" }, 501);

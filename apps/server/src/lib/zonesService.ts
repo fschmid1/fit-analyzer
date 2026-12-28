@@ -1,12 +1,18 @@
-import type { ZonesResponse, ZoneOverride } from "@fit-analyzer/shared";
+import type {
+	ProfileChangeSource,
+	ZoneOverride,
+	ZonesResponse,
+} from "@fit-analyzer/shared";
 import {
 	POWER_ZONE_BANDS,
 	HR_ZONE_BANDS,
 	resolveZones,
 	applyZoneOverrides,
 } from "@fit-analyzer/shared";
-import type { AthleteZonesRepo } from "./athleteZones.js";
+import { getAthleteProfile } from "./athleteProfile.js";
 import { computeAllTimeEstimates } from "./athleteStats.js";
+import { athleteZonesRepo } from "./athleteZones.js";
+import { buildZoneDiff, profileChangesRepo } from "./profileChanges.js";
 import { db } from "../db.js";
 
 const maxHrStmt = db.prepare(
@@ -22,6 +28,21 @@ export function getUserEstimates(userId: string): {
 	return { estimatedFtp, estimatedMaxHr: row?.maxHr ?? null };
 }
 
+export interface ResolvedFtp {
+	watts: number;
+	source: "profile" | "estimated";
+}
+
+/** The athlete's own FTP when set, otherwise the estimate from their rides. */
+export function resolveFtp(userId: string): ResolvedFtp | null {
+	const profileFtp = getAthleteProfile(userId).ftp;
+	if (profileFtp != null) return { watts: profileFtp, source: "profile" };
+	const { estimatedFtp } = computeAllTimeEstimates(userId, null);
+	return estimatedFtp != null
+		? { watts: estimatedFtp, source: "estimated" }
+		: null;
+}
+
 interface ProfileRef {
 	ftp: number | null;
 	maxHr: number | null;
@@ -30,11 +51,8 @@ interface ProfileRef {
 /**
  * Build a ZonesResponse for a user: resolve reference values (profile or
  * estimate), derive default zones, then apply any per-user overrides.
- *
- * The optional `zonesRepo` lets tests inject an in-memory repo; production
- * callers omit it and use the shared singleton via `buildUserZones`.
  */
-export function buildZonesResponse(
+function buildZonesResponse(
 	profile: ProfileRef,
 	estimates: { estimatedFtp: number | null; estimatedMaxHr: number | null },
 	overrides: {
@@ -85,16 +103,62 @@ export function buildZonesResponse(
 	};
 }
 
+/** The athlete's current zones, custom overrides applied. */
+export function getUserZones(userId: string): ZonesResponse {
+	return buildZonesResponse(
+		getAthleteProfile(userId),
+		getUserEstimates(userId),
+		athleteZonesRepo.get(userId),
+	);
+}
+
+/** Override entries by zone index; a null entry keeps that zone derived. */
+type ZoneOverrides = (ZoneOverride | null)[];
+
 /**
- * Resolve zones for a user, reading from the production `db` singleton.
- * Takes the zones repo as a parameter so tests can inject an in-memory one.
+ * Replace the overrides of the given sides and log the change. An omitted side
+ * stays as it is; null clears it back to derived defaults.
  */
-export function buildUserZones(
+export function changeZoneOverrides(
 	userId: string,
-	profile: ProfileRef,
-	zonesRepo: AthleteZonesRepo,
+	source: ProfileChangeSource,
+	changes: { power?: ZoneOverrides | null; hr?: ZoneOverrides | null },
 ): ZonesResponse {
-	const estimates = getUserEstimates(userId);
-	const overrides = zonesRepo.get(userId);
-	return buildZonesResponse(profile, estimates, overrides);
+	const before = athleteZonesRepo.get(userId);
+	const after = athleteZonesRepo.upsert(
+		userId,
+		changes.power === undefined ? before.powerZonesOverride : changes.power,
+		changes.hr === undefined ? before.hrZonesOverride : changes.hr,
+	);
+	profileChangesRepo.append(
+		userId,
+		source,
+		buildZoneDiff(
+			before,
+			after,
+			changes.power !== undefined,
+			changes.hr !== undefined,
+		),
+	);
+	return getUserZones(userId);
+}
+
+/** Clear every override and log the sides that had one. */
+export function resetZoneOverrides(
+	userId: string,
+	source: ProfileChangeSource,
+): ZonesResponse {
+	const before = athleteZonesRepo.get(userId);
+	athleteZonesRepo.reset(userId);
+	profileChangesRepo.append(
+		userId,
+		source,
+		buildZoneDiff(
+			before,
+			{ powerZonesOverride: null, hrZonesOverride: null },
+			before.powerZonesOverride != null,
+			before.hrZonesOverride != null,
+		),
+	);
+	return getUserZones(userId);
 }

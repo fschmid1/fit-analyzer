@@ -1,8 +1,26 @@
 import { Database } from "bun:sqlite";
+import { tmpdir } from "node:os";
 import { env } from "./env.js";
+import { ACTIVITY_TOMBSTONE_SCHEMA } from "./lib/activityTombstones.js";
+import {
+	migrateLegacyHaeHistory,
+	migrateLegacyNtfyTopic,
+} from "./lib/legacyDataMigrations.js";
 import { STRAVA_DESCRIPTION_SCHEMA } from "./lib/stravaDescriptionSchema.js";
 
-const DB_PATH = env.DB_PATH;
+/**
+ * Tests must never open (and migrate) a real database. Bun loads `.env` in
+ * tests too, so any path outside the temp directory is replaced.
+ */
+function databasePath(): string {
+	const isTemp = [tmpdir(), "/tmp"].some((dir) =>
+		env.DB_PATH.startsWith(`${dir}/`),
+	);
+	if (process.env.NODE_ENV !== "test" || isTemp) return env.DB_PATH;
+	return `${tmpdir()}/fit-analyzer-test-${crypto.randomUUID()}.db`;
+}
+
+const DB_PATH = databasePath();
 const DB_PATH_ABS = Bun.fileURLToPath(
 	new URL(DB_PATH, Bun.pathToFileURL(`${process.cwd()}/`)),
 );
@@ -25,8 +43,13 @@ db.exec("PRAGMA foreign_keys = ON");
 function addColumn(table: string, definition: string): void {
 	try {
 		db.exec(`ALTER TABLE ${table} ADD COLUMN ${definition}`);
-	} catch {
-		/* column already exists */
+	} catch (error) {
+		// Only "already migrated" is expected; anything else must stop the boot.
+		if (
+			!(error instanceof Error && /duplicate column name/i.test(error.message))
+		) {
+			throw error;
+		}
 	}
 }
 
@@ -48,19 +71,13 @@ db.exec(`
 `);
 
 // Migrations: add columns for existing databases
-const migrations = [
-	`ALTER TABLE activities ADD COLUMN intervals TEXT NOT NULL DEFAULT '[]'`,
-	`ALTER TABLE activities ADD COLUMN interval_minutes TEXT NOT NULL DEFAULT ''`,
-	`ALTER TABLE activities ADD COLUMN custom_ranges TEXT NOT NULL DEFAULT '[]'`,
-	`ALTER TABLE activities ADD COLUMN user_id TEXT NOT NULL DEFAULT ''`,
-];
-
-for (const migration of migrations) {
-	try {
-		db.exec(migration);
-	} catch {
-		// Column already exists — ignore
-	}
+for (const column of [
+	"intervals TEXT NOT NULL DEFAULT '[]'",
+	"interval_minutes TEXT NOT NULL DEFAULT ''",
+	"custom_ranges TEXT NOT NULL DEFAULT '[]'",
+	"user_id TEXT NOT NULL DEFAULT ''",
+]) {
+	addColumn("activities", column);
 }
 
 // Create index for user_id after migrations (idempotent)
@@ -104,7 +121,7 @@ db.exec(`
 // Migration: session notes and tags. The create-table above carries them for
 // new databases; existing ones predate them.
 for (const column of ["description TEXT", "tags TEXT NOT NULL DEFAULT '[]'"]) {
-	addColumn("cross_training_sessions", `${column}`);
+	addColumn("cross_training_sessions", column);
 }
 
 // Trainer chat history tables
@@ -187,13 +204,7 @@ db.exec(
 );
 
 // Migration: add name column to existing trainer_chats rows
-try {
-	db.exec(
-		`ALTER TABLE trainer_chats ADD COLUMN name TEXT NOT NULL DEFAULT 'Thread 1'`,
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("trainer_chats", "name TEXT NOT NULL DEFAULT 'Thread 1'");
 
 // Migration: add coach_model column to existing trainer_chats rows
 addColumn("trainer_chats", "coach_model TEXT");
@@ -370,71 +381,31 @@ db.exec(`
 `);
 
 // Migration: add coach_model to existing user_settings rows
-try {
-	db.exec(
-		`ALTER TABLE user_settings ADD COLUMN coach_model TEXT NOT NULL DEFAULT 'moonshotai/kimi-k2.6'`,
-	);
-} catch {
-	/* column already exists */
-}
+addColumn(
+	"user_settings",
+	"coach_model TEXT NOT NULL DEFAULT 'moonshotai/kimi-k2.6'",
+);
 
 // Migration: add coach_verbosity to existing user_settings rows (ADR-0004).
 // Existing athletes land on the Concise default, which is the point of the change.
-try {
-	db.exec(
-		`ALTER TABLE user_settings ADD COLUMN coach_verbosity TEXT NOT NULL DEFAULT 'concise'`,
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "coach_verbosity TEXT NOT NULL DEFAULT 'concise'");
 
 // Migration: add the athlete's free-form coach instructions to existing rows.
 // Empty by default: the coach only ever sees text the athlete chose to add.
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN coach_instructions TEXT NOT NULL DEFAULT ''",
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "coach_instructions TEXT NOT NULL DEFAULT ''");
 
 // Migration: add favorite_models to existing user_settings rows
-try {
-	db.exec(
-		`ALTER TABLE user_settings ADD COLUMN favorite_models TEXT NOT NULL DEFAULT '[]'`,
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "favorite_models TEXT NOT NULL DEFAULT '[]'");
 
 // Migration: add the shared notification topic. ntfy_topic supersedes the
-// waxed-chain-scoped column so one topic serves every notification; the
-// waxed-chain module seeds it from the legacy column on first read.
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN ntfy_topic TEXT NOT NULL DEFAULT ''",
-	);
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec(
-		"INSERT INTO user_settings (user_id, ntfy_topic) SELECT user_id, waxed_chain_ntfy_topic FROM user_settings WHERE waxed_chain_ntfy_topic != '' ON CONFLICT(user_id) DO UPDATE SET ntfy_topic = excluded.ntfy_topic WHERE user_settings.ntfy_topic = ''",
-	);
-} catch {
-	/* legacy column may not exist on a fresh DB */
-}
+// waxed-chain-scoped column so one topic serves every notification.
+addColumn("user_settings", "ntfy_topic TEXT NOT NULL DEFAULT ''");
+migrateLegacyNtfyTopic(db);
 
 // Migration: add Weekly Plan refresh state to user_settings. The watermark
 // (plan_refresh_week/at) makes Plan refresh idempotent; it records when a
 // refresh happened, never what the plan contains (see ADR-0003).
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN plan_refresh_enabled INTEGER NOT NULL DEFAULT 0",
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "plan_refresh_enabled INTEGER NOT NULL DEFAULT 0");
 addColumn("user_settings", "plan_refresh_week TEXT");
 addColumn("user_settings", "plan_refresh_at TEXT");
 addColumn("user_settings", "plan_refresh_status TEXT");
@@ -442,30 +413,15 @@ addColumn("user_settings", "plan_refresh_error TEXT");
 // Retry accounting for the current due Plan week: attempts reset when the
 // attempt week differs from the week being refreshed. Capped so a persistent
 // failure notifies once instead of retrying every tick forever.
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN plan_refresh_attempts INTEGER NOT NULL DEFAULT 0",
-	);
-} catch {
-	/* column already exists */
-}
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN plan_refresh_attempt_week TEXT",
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "plan_refresh_attempts INTEGER NOT NULL DEFAULT 0");
+addColumn("user_settings", "plan_refresh_attempt_week TEXT");
 
 // Migration: opt-in auto-publish mode for the managed Strava description block.
 // Off by default: writing to an athlete's Strava account is never implicit.
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN strava_auto_description TEXT NOT NULL DEFAULT 'off'",
-	);
-} catch {
-	/* column already exists */
-}
+addColumn(
+	"user_settings",
+	"strava_auto_description TEXT NOT NULL DEFAULT 'off'",
+);
 
 // Migration: add analysis column to activities
 // (nullable TEXT, stores markdown ride report)
@@ -480,11 +436,16 @@ addColumn("activities", "analysis_tool_calls TEXT");
 // outlive the request that asked for it. NULL on rows that predate the queue
 // means "infer from analysis": a stored report is done, otherwise idle.
 for (const column of ["analysis_status TEXT", "analysis_error TEXT"]) {
-	addColumn("activities", `${column}`);
+	addColumn("activities", column);
 }
 db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_activities_analysis_status ON activities(analysis_status)",
 );
+
+// Migration: values derived from the per-second records (peak powers, …), as
+// versioned JSON. NULL or an old version is filled on first read
+// (lib/rideMetrics.ts), so list and stats queries never load `records`.
+addColumn("activities", "ride_metrics TEXT");
 
 // Migration: add strava_activity_id to activities for duplicate prevention
 addColumn("activities", "strava_activity_id TEXT");
@@ -510,6 +471,7 @@ db.exec(`
     ON activities(user_id, intervals_icu_activity_id)
     WHERE intervals_icu_activity_id IS NOT NULL
 `);
+db.exec(ACTIVITY_TOMBSTONE_SCHEMA);
 
 // Migration: IntervalsIcu poll/backfill bookkeeping on older databases (the
 // create-table above carries them for new ones).
@@ -519,7 +481,7 @@ for (const column of [
 	"poll_failures INTEGER NOT NULL DEFAULT 0",
 	"backfill_days INTEGER",
 ]) {
-	addColumn("intervals_icu_connections", `${column}`);
+	addColumn("intervals_icu_connections", column);
 }
 
 // Migration: the training timezone is a property of the athlete, not of one
@@ -537,26 +499,17 @@ try {
 // Migration: add webhook_enabled to wahoo_tokens so the UI can show the
 // current webhook registration state without a live Wahoo API call (the
 // GET /v1/user response does not include webhook_* fields).
-try {
-	db.exec(
-		"ALTER TABLE wahoo_tokens ADD COLUMN webhook_enabled INTEGER NOT NULL DEFAULT 0",
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("wahoo_tokens", "webhook_enabled INTEGER NOT NULL DEFAULT 0");
 
 // Migration: add ow_user_id to user_settings
 addColumn("user_settings", "ow_user_id TEXT");
 
 // Migration: add Health Auto Export settings to user_settings
 addColumn("user_settings", "hae_api_token TEXT");
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN health_source TEXT NOT NULL DEFAULT 'openwearables'",
-	);
-} catch {
-	/* column already exists */
-}
+addColumn(
+	"user_settings",
+	"health_source TEXT NOT NULL DEFAULT 'openwearables'",
+);
 addColumn("user_settings", "hae_last_sync_at TEXT");
 addColumn("user_settings", "ow_last_sync_at TEXT");
 
@@ -567,32 +520,10 @@ addColumn("user_settings", "athlete_goal_event_date TEXT");
 addColumn("user_settings", "athlete_goal_event_name TEXT");
 addColumn("user_settings", "athlete_goal_description TEXT");
 addColumn("user_settings", "athlete_weekly_hours REAL");
-try {
-	db.exec(
-		"ALTER TABLE user_settings ADD COLUMN athlete_focus_areas TEXT NOT NULL DEFAULT '[]'",
-	);
-} catch {
-	/* column already exists */
-}
+addColumn("user_settings", "athlete_focus_areas TEXT NOT NULL DEFAULT '[]'");
 addColumn("user_settings", "athlete_location TEXT");
 
-// Health Auto Export historical data table
-db.exec(`
-  CREATE TABLE IF NOT EXISTS hae_health_history (
-    user_id TEXT NOT NULL,
-    date TEXT NOT NULL,
-    data TEXT NOT NULL,
-    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-    PRIMARY KEY (user_id, date)
-  )
-`);
-db.exec(
-	"CREATE INDEX IF NOT EXISTS idx_hae_health_user_date ON hae_health_history(user_id, date)",
-);
-
-// Shared per-source daily health-snapshot history. Existing HAE rows are
-// migrated in with source = 'health_auto_export'; OpenWearables polls write
-// their own snapshots under source = 'openwearables'.
+// Shared per-source daily health-snapshot history.
 db.exec(`
   CREATE TABLE IF NOT EXISTS health_daily_history (
     user_id TEXT NOT NULL,
@@ -606,17 +537,7 @@ db.exec(`
 db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_health_daily_user_source_date ON health_daily_history(user_id, source, date)",
 );
-try {
-	db.exec(`
-    INSERT INTO health_daily_history (user_id, source, date, data, updated_at)
-    SELECT user_id, 'health_auto_export', date, data, updated_at
-    FROM hae_health_history
-    WHERE true
-    ON CONFLICT(user_id, source, date) DO NOTHING
-  `);
-} catch {
-	/* migration already applied */
-}
+migrateLegacyHaeHistory(db);
 
 // Athlete zone overrides — per-user custom zone boundaries that replace the
 // derived (FTP / max HR) defaults. Stored as JSON arrays of ZoneRange

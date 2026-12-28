@@ -33,7 +33,7 @@ import {
 	updateWaxedChainReminderSettings,
 } from "../lib/waxedChainReminders.js";
 import { hasHaeToken, getHaeLastSync } from "../lib/haeClient.js";
-import { getGoogleConnection } from "../lib/googleCalendarConnection.js";
+import { hasPlanTarget } from "../lib/planGuidance.js";
 import {
 	getPlanRefreshSettings,
 	updatePlanRefreshEnabled,
@@ -47,17 +47,17 @@ import {
 import { stravaDescriptionRepo } from "../lib/stravaDescriptionRepo.js";
 import { sendNtfy } from "../lib/ntfy.js";
 import {
+	changeAthleteProfile,
 	getAthleteProfile,
-	updateAthleteProfile,
 } from "../lib/athleteProfile.js";
 import { inferLocationFromActivities } from "../lib/athleteStats.js";
-import { athleteZonesRepo } from "../lib/athleteZones.js";
+import { profileChangesRepo } from "../lib/profileChanges.js";
 import {
-	profileChangesRepo,
-	buildProfileDiff,
-	buildZoneDiff,
-} from "../lib/profileChanges.js";
-import { buildUserZones, getUserEstimates } from "../lib/zonesService.js";
+	changeZoneOverrides,
+	getUserEstimates,
+	getUserZones,
+	resetZoneOverrides,
+} from "../lib/zonesService.js";
 import { db } from "../db.js";
 import { getUserId } from "../lib/getUserId.js";
 import {
@@ -72,12 +72,7 @@ const me = new Hono();
 // Kept separate from /me/settings so the settings page can load fast and only
 // request these estimates when the athlete profile card needs them.
 me.get("/athlete-estimates", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const profile = getAthleteProfile(userId);
 	const estimates = getUserEstimates(userId);
@@ -92,36 +87,18 @@ me.get("/athlete-estimates", (c) => {
 // GET /me/zones — resolved power and heart-rate zones for the current athlete.
 // Applies per-user overrides on top of derived defaults when present.
 me.get("/zones", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
-	const profile = getAthleteProfile(userId);
-	const zones = buildUserZones(userId, profile, athleteZonesRepo);
-	return c.json(zones, 200, { "Cache-Control": "no-store" });
+	return c.json(getUserZones(userId), 200, { "Cache-Control": "no-store" });
 });
 
 // PUT /me/zones — replace the full override array for power and/or HR zones.
 // Omitting a side leaves it unchanged. Passing null clears that side back to
 // derived defaults.
 me.put("/zones", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const body = await c.req.json<UpdateZoneOverridesBody>();
-
-	// `undefined` = leave unchanged, `null` = clear, array = replace
-	const hasPower = body.powerZones !== undefined;
-	const hasHr = body.hrZones !== undefined;
-	const clearPower = body.powerZones === null;
-	const clearHr = body.hrZones === null;
 
 	if (
 		body.powerZones !== undefined &&
@@ -138,62 +115,27 @@ me.put("/zones", async (c) => {
 		return c.json({ error: "hrZones must be an array of zone ranges" }, 400);
 	}
 
-	const before = athleteZonesRepo.get(userId);
-	const nextPower = clearPower
-		? null
-		: hasPower
-			? normalizeZoneOverrides(body.powerZones as ZoneOverride[])
-			: before.powerZonesOverride;
-	const nextHr = clearHr
-		? null
-		: hasHr
-			? normalizeZoneOverrides(body.hrZones as ZoneOverride[])
-			: before.hrZonesOverride;
-	const after = athleteZonesRepo.upsert(userId, nextPower, nextHr);
-
-	const diff = buildZoneDiff(before, after, hasPower, hasHr);
-	profileChangesRepo.append(userId, "manual", diff);
-
-	const profile = getAthleteProfile(userId);
-	const zones = buildUserZones(userId, profile, athleteZonesRepo);
+	const normalize = (zones: ZoneOverride[] | null | undefined) =>
+		zones ? normalizeZoneOverrides(zones) : zones;
+	const zones = changeZoneOverrides(userId, "manual", {
+		power: normalize(body.powerZones),
+		hr: normalize(body.hrZones),
+	});
 	return c.json(zones, 200, { "Cache-Control": "no-store" });
 });
 
 // POST /me/zones/reset — clear all zone overrides, return to pure derivation.
 me.post("/zones/reset", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
-	const before = athleteZonesRepo.get(userId);
-	athleteZonesRepo.reset(userId);
-
-	const hasPower = before.powerZonesOverride != null;
-	const hasHr = before.hrZonesOverride != null;
-	const diff = buildZoneDiff(
-		before,
-		{ powerZonesOverride: null, hrZonesOverride: null },
-		hasPower,
-		hasHr,
-	);
-	profileChangesRepo.append(userId, "manual", diff);
-
-	const profile = getAthleteProfile(userId);
-	const zones = buildUserZones(userId, profile, athleteZonesRepo);
-	return c.json(zones, 200, { "Cache-Control": "no-store" });
+	return c.json(resetZoneOverrides(userId, "manual"), 200, {
+		"Cache-Control": "no-store",
+	});
 });
 
 // GET /me/profile-changes — recent changelog entries (profile + zones).
 me.get("/profile-changes", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const entries: ProfileChangeEntry[] = profileChangesRepo.list(userId, 50);
 	return c.json({ entries });
@@ -215,23 +157,13 @@ me.get("/", (c) => {
 // GET /me/training-timezone — the athlete's timezone, shared by every plan
 // target (ADR-0005).
 me.get("/training-timezone", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 	return c.json({ timezone: getTrainingTimezone(userId) });
 });
 
 // PATCH /me/training-timezone — set the athlete's timezone.
 me.patch("/training-timezone", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 	const body = await c.req
 		.json<{ timezone?: string }>()
 		.catch(() => ({ timezone: undefined }));
@@ -242,26 +174,14 @@ me.patch("/training-timezone", async (c) => {
 	return c.json({ timezone: body.timezone });
 });
 
-// GET /me/settings — return persisted user settings
-me.get("/settings", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+const healthSourceStmt = db.prepare<
+	{ health_source: "openwearables" | "health_auto_export" | "auto" },
+	[string]
+>("SELECT health_source FROM user_settings WHERE user_id = ?");
 
+async function readSettings(userId: string) {
 	const haeConfigured = hasHaeToken(userId);
-	const haeLastSyncAt = getHaeLastSync(userId);
-
-	// Fetch health_source
-	const sourceRow = db
-		.prepare("SELECT health_source FROM user_settings WHERE user_id = ?")
-		.get(userId) as { health_source: string } | undefined;
-
-	const profile = getAthleteProfile(userId);
-
-	return c.json({
+	return {
 		waxedChainReminder: getWaxedChainReminderSettings(userId),
 		coachModel: await getCoachModelSettings(userId),
 		coachVerbosity: getCoachVerbositySettings(userId),
@@ -272,25 +192,23 @@ me.get("/settings", async (c) => {
 		healthAutoExport: {
 			apiKey: haeConfigured ? "••••••••" : null,
 			configured: haeConfigured,
-			healthSource: (sourceRow?.health_source ?? "openwearables") as
-				| "openwearables"
-				| "health_auto_export"
-				| "auto",
-			lastSyncAt: haeLastSyncAt,
+			healthSource:
+				healthSourceStmt.get(userId)?.health_source ?? "openwearables",
+			lastSyncAt: getHaeLastSync(userId),
 		},
-		athleteProfile: profile,
+		athleteProfile: getAthleteProfile(userId),
 		stravaAutoDescription: getStravaAutoDescription(userId),
-	});
+	};
+}
+
+// GET /me/settings — return persisted user settings
+me.get("/settings", async (c) => {
+	return c.json(await readSettings(getUserId(c)));
 });
 
 // PATCH /me/settings — update persisted user settings
 me.patch("/settings", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const body = await c.req.json<
 		Partial<UpdateWaxedChainReminderSettingsBody> &
@@ -383,8 +301,7 @@ me.patch("/settings", async (c) => {
 			return c.json({ error: "Invalid athleteProfile payload" }, 400);
 		}
 
-		const before = getAthleteProfile(userId);
-		updateAthleteProfile(userId, {
+		changeAthleteProfile(userId, "manual", {
 			ftp: body.ftp,
 			maxHr: body.maxHr,
 			goalEventDate: body.goalEventDate,
@@ -394,12 +311,6 @@ me.patch("/settings", async (c) => {
 			focusAreas: body.focusAreas,
 			location: body.location,
 		});
-		const after = getAthleteProfile(userId);
-		const diff = buildProfileDiff(
-			before as unknown as Record<string, unknown>,
-			after as unknown as Record<string, unknown>,
-		);
-		profileChangesRepo.append(userId, "manual", diff);
 	}
 
 	if (typeof body.owUserId === "string") {
@@ -423,15 +334,22 @@ me.patch("/settings", async (c) => {
 		updateNtfyTopic(userId, body.ntfyTopic);
 	}
 
-	// Plan refresh requires a connected Calendar and a way to be told it ran.
 	if (typeof body.planRefreshEnabled === "boolean") {
 		if (body.planRefreshEnabled) {
-			const connection = getGoogleConnection(userId);
-			if (!connection?.calendarId || !connection.tz) {
+			if (!hasPlanTarget(userId)) {
 				return c.json(
 					{
 						error:
-							"Connect Google Calendar before enabling weekly plan refresh",
+							"Connect intervals.icu or Google Calendar before enabling weekly plan refresh",
+					},
+					400,
+				);
+			}
+			if (!getTrainingTimezone(userId)) {
+				return c.json(
+					{
+						error:
+							"Set your training timezone before enabling weekly plan refresh",
 					},
 					400,
 				);
@@ -484,44 +402,12 @@ me.patch("/settings", async (c) => {
 		}
 	}
 
-	const haeConfigured = hasHaeToken(userId);
-	const haeLastSyncAt = getHaeLastSync(userId);
-	const sourceRow = db
-		.prepare("SELECT health_source FROM user_settings WHERE user_id = ?")
-		.get(userId) as { health_source: string } | undefined;
-
-	const patchProfile = getAthleteProfile(userId);
-
-	return c.json({
-		waxedChainReminder: getWaxedChainReminderSettings(userId),
-		coachModel: await getCoachModelSettings(userId),
-		coachVerbosity: getCoachVerbositySettings(userId),
-		coachInstructions: getCoachInstructionsSettings(userId),
-		favoriteModels: getFavoriteModels(userId),
-		openwearables: { owUserId: getOwUserId(userId) },
-		planRefresh: getPlanRefreshSettings(userId),
-		healthAutoExport: {
-			apiKey: haeConfigured ? "••••••••" : null,
-			configured: haeConfigured,
-			healthSource: (sourceRow?.health_source ?? "openwearables") as
-				| "openwearables"
-				| "health_auto_export"
-				| "auto",
-			lastSyncAt: haeLastSyncAt,
-		},
-		athleteProfile: patchProfile,
-		stravaAutoDescription: getStravaAutoDescription(userId),
-	});
+	return c.json(await readSettings(userId));
 });
 
 // POST /me/settings/waxed-chain/reset — reset persisted reminder progress
 me.post("/settings/waxed-chain/reset", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const settings = resetWaxedChainReminderProgress(userId);
 	return c.json({ waxedChainReminder: settings });
@@ -529,12 +415,7 @@ me.post("/settings/waxed-chain/reset", (c) => {
 
 // POST /me/settings/waxed-chain/send-test — send a test notification
 me.post("/settings/waxed-chain/send-test", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
+	const userId = getUserId(c);
 
 	try {
 		await sendTestWaxedChainReminder(userId);

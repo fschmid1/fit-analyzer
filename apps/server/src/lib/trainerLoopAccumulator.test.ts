@@ -6,8 +6,8 @@ import {
 	type LoopOutcome,
 } from "./trainerLoopAccumulator.js";
 
-function textDelta(content: string, delta = content) {
-	return { type: "TEXT_MESSAGE_CONTENT", content, delta };
+function textDelta(delta: string) {
+	return { type: "TEXT_MESSAGE_CONTENT", delta };
 }
 
 async function collect<T>(stream: AsyncIterable<T>): Promise<T[]> {
@@ -71,8 +71,8 @@ describe("withSettledResult", () => {
 		);
 		const source = (async function* () {
 			yield { type: "TEXT_MESSAGE_START", messageId: "msg-1" };
-			yield textDelta("Hello", "Hello");
-			yield textDelta(" there", " there");
+			yield textDelta("Hello");
+			yield textDelta(" there");
 		})();
 
 		const chunks = await collect(withSettledResult(source, settled));
@@ -127,6 +127,20 @@ describe("withSettledResult", () => {
 			type: "error",
 			message: "Stream failed: 502",
 		});
+	});
+
+	it("settles as aborted when the run's signal fires", async () => {
+		const settled = mock(
+			(_result: unknown, outcome: LoopOutcome) => outcome.type,
+		);
+		const source = (async function* () {
+			yield textDelta("partial");
+			AbortSignal.abort().throwIfAborted();
+		})();
+
+		await collect(withSettledResult(source, settled));
+
+		expect(settled.mock.calls[0]?.[1]).toEqual({ type: "aborted" });
 	});
 
 	it("still settles, as aborted, when the consumer walks away mid-run", async () => {

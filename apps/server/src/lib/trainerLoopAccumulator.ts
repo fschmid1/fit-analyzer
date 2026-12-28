@@ -30,13 +30,6 @@ export function createLoopAccumulator(): LoopAccumulator {
 	};
 }
 
-/** Text delta carried by a TEXT_MESSAGE_CONTENT chunk, tolerant of shape. */
-function textDelta(chunk: { delta?: unknown; content?: unknown }): string {
-	if (typeof chunk.delta === "string") return chunk.delta;
-	if (typeof chunk.content === "string") return chunk.content;
-	return "";
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -58,7 +51,7 @@ export function accumulateChunk(acc: LoopAccumulator, chunk: unknown): boolean {
 		return true;
 	}
 	if (type === "TEXT_MESSAGE_CONTENT") {
-		acc.text += textDelta(chunk as { delta?: unknown; content?: unknown });
+		acc.text += (chunk as { delta?: string }).delta ?? "";
 		return true;
 	}
 	if (type === "TOOL_CALL_END") {
@@ -102,7 +95,7 @@ export type LoopOutcome =
 	| { type: "finished" }
 	/** The coach or a tool reported an error, or the provider stream failed. */
 	| { type: "error"; message: string }
-	/** The run was stopped: by the athlete, or by its deadline. */
+	/** The athlete stopped the run. */
 	| { type: "aborted" };
 
 function errorMessage(error: unknown): string {
@@ -140,7 +133,10 @@ export async function* withSettledResult<TChunk>(
 		if (outcome.type !== "error") outcome = { type: "finished" };
 	} catch (error) {
 		const message = errorMessage(error);
-		outcome = { type: "error", message };
+		outcome =
+			error instanceof Error && error.name === "AbortError"
+				? { type: "aborted" }
+				: { type: "error", message };
 		yield {
 			type: "RUN_ERROR",
 			timestamp: Date.now(),

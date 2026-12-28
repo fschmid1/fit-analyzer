@@ -26,6 +26,7 @@ import {
 	filterRemovals,
 	mergePlan,
 	rowOfEvent,
+	stampEvent,
 	toCalendarEventSnapshot,
 	type CalendarEventSnapshot,
 } from "./googleCalendarSync.js";
@@ -143,10 +144,19 @@ async function syncGoogleTarget(
 		if (action.kind === "skipEdited" || action.kind === "skipStarted") continue;
 		try {
 			if (action.kind === "create") {
-				await insertEvent(accessToken, calendarId, action.event);
+				await insertEvent(
+					accessToken,
+					calendarId,
+					stampEvent(action.event, Date.now()),
+				);
 				applied.created.push(action.row);
 			} else if (action.kind === "update") {
-				await patchEvent(accessToken, calendarId, action.eventId, action.event);
+				await patchEvent(
+					accessToken,
+					calendarId,
+					action.eventId,
+					stampEvent(action.event, Date.now()),
+				);
 				applied.updated.push(action.row);
 			} else {
 				await deleteEvent(accessToken, calendarId, action.event.id);

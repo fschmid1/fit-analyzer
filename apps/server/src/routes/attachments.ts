@@ -18,15 +18,7 @@ const ALLOWED_MEDIA_TYPES = new Set([
 const attachments = new Hono();
 
 attachments.post("/", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized — missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const body = await c.req.parseBody();
 	const file = body.file;
@@ -97,15 +89,7 @@ attachments.post("/", async (c) => {
 });
 
 attachments.get("/:id", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized — missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const { id } = c.req.param();
 	const row = attachmentRepo.getById(id, userId);

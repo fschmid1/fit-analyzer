@@ -1,5 +1,5 @@
 import { db } from "../db.js";
-import { importActivity, isActivityImported } from "./activityImporter.js";
+import { importActivity, isActivityKnown } from "./activityImporter.js";
 import { listIntervalsIcuActivities } from "./intervalsIcuClient.js";
 import {
 	getIntervalsIcuConnection,
@@ -33,7 +33,7 @@ import { sendNtfy } from "./ntfy.js";
  * coach. Strava-sourced activities of either kind are skipped: intervals.icu
  * serves only a stub for them, and Strava's terms forbid re-downloading their
  * data through a third party. Import is idempotent: a ride already stored for
- * this user is never re-fetched, a session is upserted only when its summary
+ * this user, or deleted by them, is never re-fetched, a session is upserted only when its summary
  * changes, and a ride that arrived earlier from Strava or a FIT upload gets
  * the intervals.icu id stamped onto its existing row (see activityImporter).
  */
@@ -116,7 +116,7 @@ async function syncWindow(
 			}
 
 			if (isIntervalsIcuRide(activity)) {
-				if (isActivityImported(db, "intervals-icu", activity.id, userId)) {
+				if (isActivityKnown(db, "intervals-icu", activity.id, userId)) {
 					outcome.skipped += 1;
 					continue;
 				}
@@ -294,7 +294,7 @@ export async function runIntervalsIcuPollerTick(): Promise<void> {
 	if (ticking) return;
 	ticking = true;
 	try {
-		for (const { userId } of listPollableIntervalsIcuUsers()) {
+		for (const userId of listPollableIntervalsIcuUsers()) {
 			if (syncing.has(userId) || backfillRunning.has(userId)) continue;
 			syncing.add(userId);
 			try {

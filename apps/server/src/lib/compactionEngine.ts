@@ -165,6 +165,16 @@ export async function compactMessages(
 
 // ─── Internal helpers ─────────────────────────────────────────────────────────
 
+/**
+ * What the model sees of a stored tool result. `display` feeds the Tool card
+ * only and can hold thousands of per-second records.
+ */
+function toolResultText(toolCall: UIToolCall): string {
+	const { result } = toolCall;
+	if (!result) return "";
+	return result.error ? `Error: ${result.error}` : result.content;
+}
+
 export function messageTokenLength(m: TrainerMessage): number {
 	let n = Math.ceil(m.content.length / APPROX_CHARS_PER_TOKEN);
 	if (m.attachments && m.attachments.length > 0) {
@@ -176,9 +186,7 @@ export function messageTokenLength(m: TrainerMessage): number {
 			n += Math.ceil(
 				JSON.stringify(tc.arguments).length / APPROX_CHARS_PER_TOKEN,
 			);
-			n += tc.result
-				? Math.ceil(JSON.stringify(tc.result).length / APPROX_CHARS_PER_TOKEN)
-				: 0;
+			n += Math.ceil(toolResultText(tc).length / APPROX_CHARS_PER_TOKEN);
 		}
 	}
 	return n;
@@ -257,9 +265,8 @@ export function formatMessageForCompaction(m: TrainerMessage): string {
 		text += "\n\n_tools used_";
 		for (const tc of m.toolCalls) {
 			text += `\n- **${tc.name}**: ${JSON.stringify(tc.arguments)}`;
-			if (tc.result) {
-				text += ` → ${JSON.stringify(tc.result).slice(0, 1_000)}`;
-			}
+			const result = toolResultText(tc);
+			if (result) text += ` → ${result.slice(0, 1_000)}`;
 		}
 	}
 	return text;

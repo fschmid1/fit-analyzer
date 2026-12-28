@@ -36,9 +36,21 @@ _Avoid_: rider, client, trainee
 A recorded ride: the FIT-derived summary, records, laps and intervals the app stores and analyses. Distinct from a **Planned workout**, which is prescribed rather than recorded.
 _Avoid_: session, workout (that word belongs to a Planned workout)
 
+**Activity tombstone**:
+The record that the athlete deleted a provider ride here, one per provider id the ride carried. Every import skips it, so a deleted ride does not come back; a FIT upload restores it.
+_Avoid_: soft delete, archive, blocklist
+
 **Activity analysis**:
 The coach's structured report on one Activity, with its fixed sections. The server queues it when a ride dated within the last seven days (today included) is imported; an older ride is analysed only when the athlete opens it. It runs as a coach run without a client, and the activity row holds its state (waiting, running, done, failed) and the finished report.
 _Avoid_: ride summary, ride report, AI analysis, review (the summary is the recorded data, not the coach's reading of it)
+
+**Ride metrics**:
+The values derived once from an Activity's per-second records — peak powers, normalized power, distance — and stored on its row. Lists and statistics read them instead of the records; a version number forces a recompute when the maths changes.
+_Avoid_: summary (that is what the importer stored), cache
+
+**Training load**:
+Daily TSS from rides plus the load intervals.icu reports for cross-training sessions, and the fitness (CTL), fatigue (ATL) and form (TSB) averages over it. Measured against the athlete's own FTP, or the estimate when none is set.
+_Avoid_: training stress, volume
 
 **Cross-training session**:
 A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu as a summary: date, sport, duration, heart rate, training load, kilograms lifted, notes and tags. The coach reads it as load and scheduling context and never analyses it like an **Activity**, which is a recorded ride. Distinct from a **Planned workout**, which is prescribed.
@@ -81,7 +93,7 @@ An image the user adds to a trainer chat message as visual input for the coach m
 _Avoid_: photo, picture, upload (as a noun for the stored object)
 
 **Attachment GC**:
-The transactional sweep after a thread's message history is replaced that deletes attachment rows with zero references across the user's messages. Also covers uploads that were never sent.
+The transactional sweep after messages or a thread are deleted that removes attachment rows no message references anymore. An attachment is spared for its first 24 hours, because it is uploaded before the message that carries it; after that the sweep also covers uploads that were never sent.
 _Avoid_: orphan cleanup, blob pruning
 
 **Attachment travel rule**:

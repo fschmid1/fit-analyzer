@@ -1,5 +1,6 @@
 import { db } from "../db.js";
-import type { AthleteProfile } from "@fit-analyzer/shared";
+import type { AthleteProfile, ProfileChangeSource } from "@fit-analyzer/shared";
+import { buildProfileDiff, profileChangesRepo } from "./profileChanges.js";
 
 const getProfileStmt = db.prepare(
 	`SELECT athlete_ftp, athlete_max_hr, athlete_goal_event_date,
@@ -96,16 +97,7 @@ export function getAthleteProfile(userId: string): AthleteProfile {
 
 export function updateAthleteProfile(
 	userId: string,
-	updates: {
-		ftp?: number | null;
-		maxHr?: number | null;
-		goalEventDate?: string | null;
-		goalEventName?: string | null;
-		goalDescription?: string | null;
-		weeklyHours?: number | null;
-		focusAreas?: string[];
-		location?: string | null;
-	},
+	updates: Partial<AthleteProfile>,
 ): AthleteProfile {
 	if (updates.ftp !== undefined) upsertFtpStmt.run(userId, updates.ftp);
 	if (updates.maxHr !== undefined) upsertMaxHrStmt.run(userId, updates.maxHr);
@@ -123,4 +115,20 @@ export function updateAthleteProfile(
 		upsertLocationStmt.run(userId, updates.location);
 
 	return getAthleteProfile(userId);
+}
+
+/** Update the profile on the athlete's behalf and log it in the changelog. */
+export function changeAthleteProfile(
+	userId: string,
+	source: ProfileChangeSource,
+	updates: Partial<AthleteProfile>,
+): AthleteProfile {
+	const before = getAthleteProfile(userId);
+	const after = updateAthleteProfile(userId, updates);
+	profileChangesRepo.append(
+		userId,
+		source,
+		buildProfileDiff({ ...before }, { ...after }),
+	);
+	return after;
 }

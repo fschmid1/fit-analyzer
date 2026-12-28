@@ -12,8 +12,12 @@ A coach run — a trainer chat reply or an activity analysis — used to belong 
 ## Consequences
 
 - The stream registry no longer aborts a run when a client detaches, so the reason ADR-0003 gave for driving the tool loop directly ("built around a client-attached stream and request abort signals") no longer holds. ADR-0003's decision is unchanged.
-- A run that nobody is watching cannot be noticed stalling, so every run has a deadline.
+- A run that nobody is watching cannot be noticed stalling, so every run has a deadline: 15 minutes, for the hidden Training state call and the Plan refresh as well. A timed-out run ends with an error the client sees.
+- Only a reply the provider marks as complete counts as finished. An error inside the stream or a dropped connection fails the run. A chat keeps the partial reply; an activity analysis keeps its previous report, also when the new one was cut off at the length limit.
+- A run's chunks are kept for replay, so text and reasoning chunks carry only their delta, never the text so far.
 - Only rides imported from the last seven days cost an analysis automatically; a history backfill costs nothing until the athlete opens one of its rides.
 - A run in flight lives in memory. A restart loses that chat reply — the question is kept and can be retried — while an interrupted activity analysis is redone.
-- The server only appends turns. A client still replaces the whole history when the athlete edits or deletes messages, and nothing stored is removed by an append.
+- The server is the only writer of a thread's history. A client never sends a history to store: it appends finished messages, deletes one message, or cuts the thread back to a message, each by id. Retrying a question keeps the question and its attachments, cuts what followed it, and runs the coach again.
+- Cancelling a run does not end it at once, since a tool may still be executing. A run whose thread was cut, or whose question is being answered anew, is therefore marked as discarded and its late reply is not stored.
+- A client that loses its connection attaches to the run again and skips the chunks it has already shown, so the registry has to replay a run's chunks unchanged from the first one.
 - Detaching from a run no longer stops it. Stopping a coach reply is an explicit request to the server, and the stopped reply is kept as far as it got.

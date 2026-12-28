@@ -30,8 +30,8 @@ export interface ParsedToken {
 	accessToken: string;
 	refreshToken: string;
 	expiresAt: number;
-	providerUserId?: number | null;
-	scope?: string;
+	providerUserId: number | null;
+	scope: string;
 }
 
 /**
@@ -83,6 +83,9 @@ export interface OAuth2TokenStore {
 const REFRESH_MARGIN_SEC = 60;
 
 export class OAuth2Flow {
+	/** One refresh per user at a time: providers rotate refresh tokens. */
+	private readonly refreshing = new Map<string, Promise<string>>();
+
 	constructor(
 		private readonly provider: OAuth2Provider,
 		private readonly tokenStore: OAuth2TokenStore,
@@ -157,7 +160,8 @@ export class OAuth2Flow {
 
 	/**
 	 * Return a valid access token for `userId`, refreshing if within
-	 * REFRESH_MARGIN_SEC of expiry. Throws if the user has no token.
+	 * REFRESH_MARGIN_SEC of expiry. Concurrent callers share one refresh.
+	 * Throws if the user has no token.
 	 */
 	async getValidToken(userId: string): Promise<string> {
 		const token = this.tokenStore.get(userId);
@@ -166,25 +170,35 @@ export class OAuth2Flow {
 				`${this.provider.name[0].toUpperCase()}${this.provider.name.slice(1)} not connected for this user`,
 			);
 
-		if (Math.floor(Date.now() / 1000) >= token.expiresAt - REFRESH_MARGIN_SEC) {
-			console.log(
-				`[${this.provider.name}] Starting token refresh for user ${userId}`,
-			);
-			const refreshed = await this.refreshToken(token);
-			// Providers (Google especially) only return a refresh token on the
-			// first consent; a refresh response usually omits it. Keep the
-			// stored one rather than persisting an empty string, which would
-			// make every later refresh fail with invalid_request.
-			this.tokenStore.updateTokens(
-				userId,
-				refreshed.accessToken,
-				refreshed.refreshToken || token.refreshToken,
-				refreshed.expiresAt,
-			);
-			return refreshed.accessToken;
+		if (Math.floor(Date.now() / 1000) < token.expiresAt - REFRESH_MARGIN_SEC) {
+			return token.accessToken;
 		}
 
-		return token.accessToken;
+		const inFlight = this.refreshing.get(userId);
+		if (inFlight) return inFlight;
+		const refresh = this.refreshAndStore(token).finally(() => {
+			this.refreshing.delete(userId);
+		});
+		this.refreshing.set(userId, refresh);
+		return refresh;
+	}
+
+	private async refreshAndStore(token: StoredToken): Promise<string> {
+		console.log(
+			`[${this.provider.name}] Starting token refresh for user ${token.userId}`,
+		);
+		const refreshed = await this.refreshToken(token);
+		// Providers (Google especially) only return a refresh token on the
+		// first consent; a refresh response usually omits it. Keep the
+		// stored one rather than persisting an empty string, which would
+		// make every later refresh fail with invalid_request.
+		this.tokenStore.updateTokens(
+			token.userId,
+			refreshed.accessToken,
+			refreshed.refreshToken || token.refreshToken,
+			refreshed.expiresAt,
+		);
+		return refreshed.accessToken;
 	}
 
 	/** Deauthorize at the provider (if supported) and delete the stored token. */

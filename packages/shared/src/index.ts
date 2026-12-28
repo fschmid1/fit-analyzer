@@ -25,7 +25,7 @@ export type {
 	TrainerAttachmentKind,
 	TrainerAttachmentRef,
 	TrainerChatHistory,
-	SaveTrainerHistoryBody,
+	AppendTrainerMessagesBody,
 	OpenwearablesSettings,
 	UpdateOpenwearablesSettingsBody,
 	HealthAutoExportSettings,

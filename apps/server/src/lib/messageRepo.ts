@@ -45,6 +45,21 @@ export function serializeToolCalls(
 
 export { serializeAttachmentRefs };
 
+/** A message id that already belongs to a message in another thread. */
+export class MessageIdConflictError extends Error {
+	constructor() {
+		super("Message id already in use");
+		this.name = "MessageIdConflictError";
+	}
+}
+
+/** Epoch millis of a stored timestamp; SQLite's own format is UTC without a zone. */
+function storedMillis(value: string): number {
+	return Date.parse(
+		value.includes("T") ? value : `${value.replace(" ", "T")}Z`,
+	);
+}
+
 function rowToTrainerMessage(row: MessageRow): TrainerMessage {
 	const msg: TrainerMessage = {
 		id: row.id,
@@ -114,8 +129,20 @@ export function createMessageRepo(database: Database) {
 		"SELECT COUNT(*) as c FROM trainer_messages WHERE chat_id = ?",
 	);
 
-	const deleteAllStmt = database.prepare(
-		"DELETE FROM trainer_messages WHERE chat_id = ?",
+	const threadOwnedBy =
+		"chat_id IN (SELECT id FROM trainer_chats WHERE id = ? AND user_id = ?)";
+
+	const deleteAfterStmt = database.prepare(
+		`DELETE FROM trainer_messages
+	      WHERE ${threadOwnedBy}
+	        AND (created_at, id) > (
+	          SELECT anchor.created_at, anchor.id FROM trainer_messages anchor
+	          WHERE anchor.id = ? AND anchor.chat_id = trainer_messages.chat_id
+	        )`,
+	);
+
+	const deleteOneStmt = database.prepare(
+		`DELETE FROM trainer_messages WHERE ${threadOwnedBy} AND id = ?`,
 	);
 
 	const insertStmt = database.prepare(
@@ -123,16 +150,63 @@ export function createMessageRepo(database: Database) {
 	      VALUES (?, ?, ?, ?, ?, ?, ?)`,
 	);
 
-	// Bump the parent thread's updated_at inside the replace transaction.
-	// Kept here (rather than calling threadRepo.touch) so the replace stays a
-	// single self-contained transaction without cross-repo coupling.
 	const touchThreadStmt = database.prepare(
 		`UPDATE trainer_chats SET updated_at = datetime('now') WHERE id = ?`,
 	);
 
-	const existsStmt = database.prepare(
-		"SELECT 1 FROM trainer_messages WHERE chat_id = ? AND id = ?",
+	const ownerThreadStmt = database.prepare(
+		"SELECT chat_id as threadId FROM trainer_messages WHERE id = ?",
 	);
+
+	const createdAtStmt = database.prepare(
+		"SELECT created_at as createdAt FROM trainer_messages WHERE chat_id = ? AND id = ?",
+	);
+
+	const hasLaterStmt = database.prepare(
+		`SELECT 1 FROM trainer_messages
+	      WHERE chat_id = ? AND (created_at, id) > (?, ?) LIMIT 1`,
+	);
+
+	function insert(threadId: string, m: TrainerMessage): void {
+		insertStmt.run(
+			m.id,
+			threadId,
+			m.role,
+			m.content,
+			m.createdAt,
+			serializeToolCalls(m.toolCalls),
+			serializeAttachmentRefs(m.attachments),
+		);
+	}
+
+	function alreadyStored(threadId: string, messageId: string): boolean {
+		const owner = ownerThreadStmt.get(messageId) as {
+			threadId: string;
+		} | null;
+		if (!owner) return false;
+		if (owner.threadId !== threadId) throw new MessageIdConflictError();
+		return true;
+	}
+
+	/** Timestamp that keeps `m` last in its thread, whatever the client's clock says. */
+	function createdAtForEnd(threadId: string, createdAt: string): string {
+		const last = getLatestStmt.get(threadId, 1) as MessageRow | null;
+		const lastMs = last ? storedMillis(last.createdAt) : Number.NaN;
+		if (Number.isNaN(lastMs)) return createdAt;
+		return new Date(Math.max(Date.parse(createdAt), lastMs + 1)).toISOString();
+	}
+
+	/** Delete messages, then drop the attachments only they referenced. */
+	function remove(threadId: string, run: () => number): number {
+		return database.transaction(() => {
+			const deleted = run();
+			if (deleted > 0) {
+				touchThreadStmt.run(threadId);
+				createAttachmentRepo(database).deleteUnreferenced();
+			}
+			return deleted;
+		})();
+	}
 
 	return {
 		/** All messages for a thread, ascending (oldest → newest). */
@@ -187,52 +261,20 @@ export function createMessageRepo(database: Database) {
 		},
 
 		/**
-		 * Replace all messages for a thread with `messages` in a single
-		 * transaction: deletes existing rows, bumps the thread's `updated_at`,
-		 * inserts the new rows, then runs attachment GC so blobs whose last
-		 * reference disappeared are removed in the same commit.
-		 */
-		replaceAll(threadId: string, messages: TrainerMessage[]): void {
-			const attachments = createAttachmentRepo(database);
-			database.transaction(() => {
-				deleteAllStmt.run(threadId);
-				touchThreadStmt.run(threadId);
-				for (const m of messages) {
-					insertStmt.run(
-						m.id,
-						threadId,
-						m.role,
-						m.content,
-						m.createdAt,
-						serializeToolCalls(m.toolCalls),
-						serializeAttachmentRefs(m.attachments),
-					);
-				}
-				attachments.deleteUnreferenced();
-			})();
-		},
-
-		/**
-		 * Append messages the server produced on its own (the user turn a coach
-		 * run was started for, and its reply). A message whose id is already
-		 * stored is left untouched, so a resend or regenerate never duplicates a
-		 * turn, and nothing already in the thread is removed. Returns the ids
-		 * that were inserted.
+		 * Append messages to the end of a thread, in the given order. A message
+		 * already stored in the thread is left untouched, so a resend never
+		 * duplicates a turn. Returns the ids that were inserted; throws
+		 * `MessageIdConflictError` when an id belongs to another thread.
 		 */
 		appendIfAbsent(threadId: string, messages: TrainerMessage[]): string[] {
 			const inserted: string[] = [];
 			database.transaction(() => {
 				for (const m of messages) {
-					if (existsStmt.get(threadId, m.id)) continue;
-					insertStmt.run(
-						m.id,
-						threadId,
-						m.role,
-						m.content,
-						m.createdAt,
-						serializeToolCalls(m.toolCalls),
-						serializeAttachmentRefs(m.attachments),
-					);
+					if (alreadyStored(threadId, m.id)) continue;
+					insert(threadId, {
+						...m,
+						createdAt: createdAtForEnd(threadId, m.createdAt),
+					});
 					inserted.push(m.id);
 				}
 				if (inserted.length > 0) touchThreadStmt.run(threadId);
@@ -241,30 +283,71 @@ export function createMessageRepo(database: Database) {
 		},
 
 		/**
-		 * Insert many messages for a thread in a single transaction. Used by
-		 * compaction forks and imports where the thread row is created
-		 * separately by the caller. Does not run GC: the fork shares blob
-		 * rows with the source thread by reference.
+		 * Store the coach's reply under the question it answers. A stopped run
+		 * can settle after the athlete has already asked the next question, so
+		 * the reply is not always the newest message.
 		 */
-		insertMany(threadId: string, messages: TrainerMessage[]): void {
+		insertReply(
+			threadId: string,
+			reply: TrainerMessage,
+			questionId: string | undefined,
+		): void {
 			database.transaction(() => {
-				for (const m of messages) {
-					insertStmt.run(
-						m.id,
-						threadId,
-						m.role,
-						m.content,
-						m.createdAt,
-						serializeToolCalls(m.toolCalls),
-						serializeAttachmentRefs(m.attachments),
-					);
-				}
+				if (alreadyStored(threadId, reply.id)) return;
+				const question = questionId
+					? (createdAtStmt.get(threadId, questionId) as {
+							createdAt: string;
+						} | null)
+					: null;
+				const superseded =
+					question &&
+					hasLaterStmt.get(threadId, question.createdAt, questionId ?? "");
+				insert(threadId, {
+					...reply,
+					createdAt: superseded
+						? new Date(storedMillis(question.createdAt) + 1).toISOString()
+						: createdAtForEnd(threadId, reply.createdAt),
+				});
+				touchThreadStmt.run(threadId);
 			})();
 		},
 
-		/** Delete all messages for a thread (e.g. before a full replace). */
-		deleteAll(threadId: string): void {
-			deleteAllStmt.run(threadId);
+		/**
+		 * Delete every message after `messageId`, keeping that message. Nothing
+		 * is deleted when the thread is not the user's or does not hold the
+		 * message. Returns the number of deleted messages.
+		 */
+		truncateAfter(userId: string, threadId: string, messageId: string): number {
+			return remove(
+				threadId,
+				() => deleteAfterStmt.run(threadId, userId, messageId).changes,
+			);
+		},
+
+		/** Delete one message of the user's thread. False when it is not there. */
+		deleteMessage(
+			userId: string,
+			threadId: string,
+			messageId: string,
+		): boolean {
+			return (
+				remove(
+					threadId,
+					() => deleteOneStmt.run(threadId, userId, messageId).changes,
+				) > 0
+			);
+		},
+
+		/**
+		 * Insert many messages for a thread in a single transaction. Used by
+		 * compaction forks and imports where the thread row is created
+		 * separately by the caller. The fork shares attachment rows with the
+		 * source thread by reference.
+		 */
+		insertMany(threadId: string, messages: TrainerMessage[]): void {
+			database.transaction(() => {
+				for (const m of messages) insert(threadId, m);
+			})();
 		},
 
 		/** Count messages for a thread. */
@@ -279,8 +362,8 @@ export function createMessageRepo(database: Database) {
 
 /**
  * SQLite repository for trainer messages (`trainer_messages`), bound to the
- * shared `db` singleton. Owns all message reads, pagination, and
- * full-replace writes. The route handler deals only in `TrainerMessage`
+ * shared `db` singleton. Owns all message reads, pagination, appends and
+ * deletes. The route handler deals only in `TrainerMessage`
  * objects and cursor strings.
  */
 export const messageRepo = createMessageRepo(db);

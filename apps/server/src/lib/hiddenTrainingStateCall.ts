@@ -1,4 +1,5 @@
 import type { ModelMessage } from "@tanstack/ai";
+import { coachRunDeadline } from "./coachRunDeadline.js";
 import { getCoachModelSettings } from "./coachSettings.js";
 import { getProviderConfig } from "./providerConfig.js";
 import { createTrainerToolLoop } from "./trainerToolLoop.js";
@@ -60,6 +61,7 @@ export async function runHiddenTrainingStateCall(
 		userId: options.userId,
 		tools: [recordTrainingNoteDefinition],
 		maxToolRounds: options.maxToolRounds,
+		abortSignal: coachRunDeadline(),
 	});
 
 	for await (const chunk of stream) {

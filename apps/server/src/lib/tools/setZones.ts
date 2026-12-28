@@ -1,14 +1,15 @@
-import type { ToolDefinition, ZoneOverride } from "@fit-analyzer/shared";
+import type {
+	ToolDefinition,
+	ZoneOverride,
+	ZonesResponse,
+} from "@fit-analyzer/shared";
 import {
 	formatZoneRange,
 	isZoneOverride,
 	normalizeZoneOverride,
 } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
-import { getAthleteProfile } from "../athleteProfile.js";
-import { athleteZonesRepo } from "../athleteZones.js";
-import { profileChangesRepo, buildZoneDiff } from "../profileChanges.js";
-import { buildUserZones } from "../zonesService.js";
+import { changeZoneOverrides, resetZoneOverrides } from "../zonesService.js";
 
 /**
  * Coerce raw tool args into a sparse override array. Null/undefined entries
@@ -28,6 +29,39 @@ function coerceZones(raw: unknown): (ZoneOverride | null)[] | null {
 		result.push(normalizeZoneOverride(entry));
 	}
 	return result;
+}
+
+function formatZones(
+	zones: ZonesResponse,
+	sides: { power: boolean; hr: boolean },
+): string[] {
+	return [
+		...(sides.power
+			? [
+					"Power zones:",
+					...zones.powerZones.map(
+						(z) => `  ${z.name}: ${formatZoneRange(z, "W")}`,
+					),
+				]
+			: []),
+		...(sides.hr
+			? [
+					"Heart rate zones:",
+					...zones.hrZones.map(
+						(z) => `  ${z.name}: ${formatZoneRange(z, " bpm")}`,
+					),
+				]
+			: []),
+	];
+}
+
+function zonesDisplay(zones: ZonesResponse) {
+	return {
+		powerZones: zones.powerZones,
+		hrZones: zones.hrZones,
+		powerZonesOverridden: zones.powerZonesOverridden,
+		hrZonesOverridden: zones.hrZonesOverridden,
+	};
 }
 
 export const setZonesDefinition: ToolDefinition = {
@@ -83,8 +117,6 @@ export const setZonesDefinition: ToolDefinition = {
 };
 
 export const setZonesHandler: ToolHandler = async (args, context) => {
-	const userId = context.userId;
-
 	const hasPower = args.powerZones !== undefined;
 	const hasHr = args.hrZones !== undefined;
 
@@ -95,56 +127,32 @@ export const setZonesHandler: ToolHandler = async (args, context) => {
 		);
 	}
 
-	const before = athleteZonesRepo.get(userId);
-	const nextPower = hasPower
-		? coerceZones(args.powerZones)
-		: before.powerZonesOverride;
-	const nextHr = hasHr ? coerceZones(args.hrZones) : before.hrZonesOverride;
+	const power = hasPower ? coerceZones(args.powerZones) : undefined;
+	const hr = hasHr ? coerceZones(args.hrZones) : undefined;
 
-	if (hasPower && nextPower == null) {
+	if (power === null) {
 		return toolError(
 			"set_zones",
 			"powerZones must be an array of {name, lower, upper} objects aligned to the standard zone order.",
 		);
 	}
-	if (hasHr && nextHr == null) {
+	if (hr === null) {
 		return toolError(
 			"set_zones",
 			"hrZones must be an array of {name, lower, upper} objects aligned to the standard zone order.",
 		);
 	}
 
-	const after = athleteZonesRepo.upsert(userId, nextPower, nextHr);
-	const diff = buildZoneDiff(before, after, hasPower, hasHr);
-	profileChangesRepo.append(userId, "set_zones", diff);
-
-	const profile = getAthleteProfile(userId);
-	const zones = buildUserZones(userId, profile, athleteZonesRepo);
-
-	const lines: string[] = ["Custom zones saved:"];
-	if (hasPower) {
-		lines.push("Power zones:");
-		for (const z of zones.powerZones) {
-			lines.push(`  ${z.name}: ${formatZoneRange(z, "W")}`);
-		}
-	}
-	if (hasHr) {
-		lines.push("Heart rate zones:");
-		for (const z of zones.hrZones) {
-			lines.push(`  ${z.name}: ${formatZoneRange(z, " bpm")}`);
-		}
-	}
+	const zones = changeZoneOverrides(context.userId, "set_zones", { power, hr });
 
 	return {
 		id: "",
 		name: "set_zones",
-		content: lines.join("\n"),
-		display: {
-			powerZones: zones.powerZones,
-			hrZones: zones.hrZones,
-			powerZonesOverridden: zones.powerZonesOverridden,
-			hrZonesOverridden: zones.hrZonesOverridden,
-		},
+		content: [
+			"Custom zones saved:",
+			...formatZones(zones, { power: hasPower, hr: hasHr }),
+		].join("\n"),
+		display: zonesDisplay(zones),
 	};
 };
 
@@ -160,46 +168,18 @@ export const resetZonesDefinition: ToolDefinition = {
 };
 
 export const resetZonesHandler: ToolHandler = async (_args, context) => {
-	const userId = context.userId;
-	const before = athleteZonesRepo.get(userId);
-	athleteZonesRepo.reset(userId);
-
-	const hasPower = before.powerZonesOverride != null;
-	const hasHr = before.hrZonesOverride != null;
-	const diff = buildZoneDiff(
-		before,
-		{ powerZonesOverride: null, hrZonesOverride: null },
-		hasPower,
-		hasHr,
-	);
-	profileChangesRepo.append(userId, "reset_zones", diff);
-
-	const profile = getAthleteProfile(userId);
-	const zones = buildUserZones(userId, profile, athleteZonesRepo);
-
-	const lines: string[] = ["Custom zones cleared — back to derived defaults."];
-	if (zones.powerZones.length > 0) {
-		lines.push("Power zones:");
-		for (const z of zones.powerZones) {
-			lines.push(`  ${z.name}: ${formatZoneRange(z, "W")}`);
-		}
-	}
-	if (zones.hrZones.length > 0) {
-		lines.push("Heart rate zones:");
-		for (const z of zones.hrZones) {
-			lines.push(`  ${z.name}: ${formatZoneRange(z, " bpm")}`);
-		}
-	}
+	const zones = resetZoneOverrides(context.userId, "reset_zones");
 
 	return {
 		id: "",
 		name: "reset_zones",
-		content: lines.join("\n"),
-		display: {
-			powerZones: zones.powerZones,
-			hrZones: zones.hrZones,
-			powerZonesOverridden: false,
-			hrZonesOverridden: false,
-		},
+		content: [
+			"Custom zones cleared — back to derived defaults.",
+			...formatZones(zones, {
+				power: zones.powerZones.length > 0,
+				hr: zones.hrZones.length > 0,
+			}),
+		].join("\n"),
+		display: zonesDisplay(zones),
 	};
 };

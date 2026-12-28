@@ -36,17 +36,6 @@ function round1(value: number | null | undefined): number | null {
 		: null;
 }
 
-/** True when intervals.icu lists an activity the session importer should take. */
-export function isIntervalsIcuCrossTraining(
-	activity: IntervalsIcuActivity,
-): boolean {
-	return (
-		activity.type != null &&
-		!isIntervalsIcuRide(activity) &&
-		!isStravaSourced(activity)
-	);
-}
-
 export type SessionSkipReason =
 	| "ride"
 	| "strava-sourced"

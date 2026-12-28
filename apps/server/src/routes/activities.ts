@@ -12,9 +12,14 @@ import type {
 	Interval,
 	StravaDescriptionStatus,
 } from "@fit-analyzer/shared";
-import { recomputeSummaryPeakPowers } from "../lib/tools/activityUtils.js";
-import { computeDistanceKm } from "../lib/waxedChainReminders.js";
+import {
+	applyRideMetrics,
+	computeRideMetrics,
+	rideMetricsRepo,
+	type RideMetricsRow,
+} from "../lib/rideMetrics.js";
 import { importActivity } from "../lib/activityImporter.js";
+import { deleteActivity } from "../lib/activityTombstones.js";
 import { getUserId } from "../lib/getUserId.js";
 import { resolveAnalysisStatus } from "../lib/activityAnalysisRepo.js";
 import { stravaDescriptionPublisher } from "../lib/stravaDescriptionPublisher.js";
@@ -26,7 +31,7 @@ const activities = new Hono();
 // The LEFT JOIN is on the stable Strava id, so it survives a re-import that
 // replaces the local activity row.
 const listStmt = db.prepare(
-	`SELECT a.id, a.date, a.summary, a.records,
+	`SELECT a.id, a.date, a.summary, a.ride_metrics,
 	        a.strava_activity_id as stravaActivityId,
 	        a.wahoo_activity_id as wahooActivityId,
 	        a.created_at as createdAt,
@@ -49,78 +54,25 @@ const updateIntervalsStmt = db.prepare(
 	"UPDATE activities SET intervals = ?, interval_minutes = ?, custom_ranges = ? WHERE id = ? AND user_id = ?",
 );
 
-const updateSummaryStmt = db.prepare(
-	"UPDATE activities SET summary = ? WHERE id = ? AND user_id = ?",
-);
-
-const deleteStmt = db.prepare(
-	"DELETE FROM activities WHERE id = ? AND user_id = ?",
-);
-
-type LegacyActivitySummary = Omit<ActivitySummary, "totalDistanceKm">;
-type PersistedActivitySummary = ActivitySummary | LegacyActivitySummary;
-
-function hydrateSummaryDistance(
-	summary: PersistedActivitySummary,
-	records?: StoredRecord[],
-): { summary: ActivitySummary; repaired: boolean } {
-	if ("totalDistanceKm" in summary) {
-		return { summary, repaired: false };
-	}
-
-	const computedDistanceKm =
-		records && records.length > 1
-			? Math.round(computeDistanceKm(records) * 10) / 10
-			: null;
-
-	return {
-		summary: {
-			...summary,
-			totalDistanceKm:
-				computedDistanceKm && computedDistanceKm > 0
-					? computedDistanceKm
-					: null,
-		},
-		repaired: true,
-	};
-}
-
 // GET /activities — list all activities for the current user (summary only, no records)
 activities.get("/", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
-	const rows = listStmt.all(userId) as {
-		id: string;
+	const rows = listStmt.all(userId) as (RideMetricsRow & {
 		date: string;
 		summary: string;
-		records: string;
 		stravaActivityId: string | null;
 		wahooActivityId: string | null;
 		createdAt: string;
 		descriptionStatus: StravaDescriptionStatus | null;
 		descriptionPublishedAt: string | null;
-	}[];
+	})[];
 
 	const items: ActivityListItem[] = rows.map((row) => {
-		const rawSummary = JSON.parse(row.summary) as ActivitySummary;
-		const records = JSON.parse(row.records) as StoredRecord[];
-		const { summary: hydrated, repaired } = hydrateSummaryDistance(
-			rawSummary,
-			records,
+		const summary = applyRideMetrics(
+			JSON.parse(row.summary) as ActivitySummary,
+			rideMetricsRepo.forRow(row),
 		);
-		const summary = recomputeSummaryPeakPowers(hydrated, records);
-
-		if (repaired) {
-			updateSummaryStmt.run(JSON.stringify(summary), row.id, userId);
-		}
 
 		return {
 			id: row.id,
@@ -143,15 +95,7 @@ activities.get("/", (c) => {
 
 // GET /activities/:id — full activity with records + laps (scoped to current user)
 activities.get("/:id", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const { id } = c.req.param();
 
@@ -177,16 +121,10 @@ activities.get("/:id", (c) => {
 	}
 
 	const records = JSON.parse(row.records) as StoredRecord[];
-	const rawSummary = JSON.parse(row.summary) as ActivitySummary;
-	const { summary: hydrated, repaired } = hydrateSummaryDistance(
-		rawSummary,
-		records,
+	const summary = applyRideMetrics(
+		JSON.parse(row.summary) as ActivitySummary,
+		computeRideMetrics(records),
 	);
-	const summary = recomputeSummaryPeakPowers(hydrated, records);
-
-	if (repaired) {
-		updateSummaryStmt.run(JSON.stringify(summary), row.id, userId);
-	}
 
 	let analysisToolCalls: UIToolCall[] | undefined;
 	if (row.analysisToolCalls) {
@@ -237,15 +175,7 @@ activities.get("/:id", (c) => {
 
 // GET /activities/:id/strava-description — preview the managed block
 activities.get("/:id/strava-description", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const preview = await stravaDescriptionPublisher.previewForActivity(
 		userId,
@@ -257,15 +187,7 @@ activities.get("/:id/strava-description", async (c) => {
 
 // POST /activities/:id/strava-description/publish — write the managed block
 activities.post("/:id/strava-description/publish", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	let body: { text?: string; force?: boolean } = {};
 	try {
@@ -286,15 +208,7 @@ activities.post("/:id/strava-description/publish", async (c) => {
 
 // DELETE /activities/:id/strava-description — remove only our block
 activities.delete("/:id/strava-description", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const result = await stravaDescriptionQueue.removeNow(
 		userId,
@@ -326,15 +240,7 @@ function descriptionActionStatus(
 
 // POST /activities — save a new activity for the current user
 activities.post("/", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const body = await c.req.json<CreateActivityBody>();
 
@@ -368,15 +274,7 @@ activities.post("/", async (c) => {
 
 // PATCH /activities/:id/intervals — update intervals for an activity (scoped to current user)
 activities.patch("/:id/intervals", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const { id } = c.req.param();
 	const body = await c.req.json<UpdateIntervalsBody>();
@@ -402,21 +300,11 @@ activities.patch("/:id/intervals", async (c) => {
 
 // DELETE /activities/:id — delete an activity (scoped to current user)
 activities.delete("/:id", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing X-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const { id } = c.req.param();
 
-	const result = deleteStmt.run(id, userId);
-
-	if (result.changes === 0) {
+	if (!deleteActivity(db, userId, id)) {
 		return c.json({ error: "Activity not found" }, 404);
 	}
 

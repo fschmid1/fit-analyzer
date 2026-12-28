@@ -10,7 +10,7 @@ export type ToolHandler = (
 	context: ToolHandlerContext,
 ) => Promise<ToolResult>;
 
-export interface ToolEntry {
+interface ToolEntry {
 	definition: ToolDefinition;
 	handler: ToolHandler;
 }
@@ -30,10 +30,6 @@ export function registerTool(
 
 export function getToolDefinitions(): ToolDefinition[] {
 	return Array.from(tools.values()).map((t) => t.definition);
-}
-
-export function getTool(name: string): ToolEntry | undefined {
-	return tools.get(name);
 }
 
 export async function executeTool(

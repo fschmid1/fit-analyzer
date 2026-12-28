@@ -629,8 +629,9 @@ export function icuDocToSteps(doc: unknown): WorkoutStepItem[] {
 
 /**
  * Project one stored event into a PlanWorkout for the /plan screen and the
- * coach read-back. Returns null for events without our identity, without a timed
- * start, or that already started. Steps are reconstructed from `workout_doc`
+ * coach read-back. The athlete's own planned workouts are included; races, notes
+ * and every other category are not. Also null for events without a timed start or
+ * a name, and for started ones unless `includeStarted` is set. Steps are reconstructed from `workout_doc`
  * so a structured workout survives the round trip.
  */
 export function icuEventToPlanWorkout(
@@ -640,6 +641,7 @@ export function icuEventToPlanWorkout(
 	mark: IcuSyncMark | null = null,
 	options: PlanProjectionOptions = {},
 ): PlanWorkout | null {
+	if (ev.category !== "WORKOUT") return null;
 	const startWall = eventWallStart(ev);
 	if (!startWall) return null;
 	if (!options.includeStarted && startWall <= wallClockMinute(now, timezone)) {

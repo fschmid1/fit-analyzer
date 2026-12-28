@@ -1,28 +1,27 @@
-import type { ToolDefinition } from "@fit-analyzer/shared";
+import type {
+	ActivityStats,
+	HealthData,
+	ToolDefinition,
+} from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
 import { getAthleteProfile } from "../athleteProfile.js";
 import {
 	computeActivityStats,
 	computeAllTimeEstimates,
 } from "../athleteStats.js";
-import { getHaeHealthContext } from "../haeClient.js";
-import {
-	getOwBodySummary,
-	getOwUserId,
-	getRawHealthContext,
-} from "../owClient.js";
-import type { HealthContext } from "@fit-analyzer/shared";
+import { getOwBodySummary, getOwUserId } from "../owClient.js";
+import { resolveHealth } from "../healthSource.js";
+import { formatSleepDuration } from "../healthSummary.js";
 import { readCrossTrainingPrompt } from "../crossTrainingContext.js";
 
 const TRAINER_HEALTH_LOOKBACK_DAYS = 90;
 
-function formatSleepDuration(minutes: number): string {
-	const h = Math.floor(minutes / 60);
-	const m = Math.round(minutes % 60);
-	return `${h}h ${String(m).padStart(2, "0")}m`;
-}
+const SOURCE_LABELS = {
+	health_auto_export: "Health Auto Export",
+	openwearables: "OpenWearables",
+} as const;
 
-function formatHealthContext(ctx: HealthContext, sourceLabel: string): string {
+function formatHealthContext(ctx: HealthData, sourceLabel: string): string {
 	const parts: string[] = [];
 	parts.push(
 		`*Health data retrieved from ${sourceLabel} — this is live, up-to-date data.*`,
@@ -174,8 +173,6 @@ function formatAthleteProfile(
 	return parts.join("\n");
 }
 
-import type { ActivityStats } from "@fit-analyzer/shared";
-
 function formatTrainingHistory(
 	stats: ActivityStats,
 	estimatedFtp: number | null,
@@ -231,61 +228,6 @@ function getLookbackDateRange(): { startDate: string; endDate: string } {
 	return { startDate: fmt(start), endDate: fmt(end) };
 }
 
-type HealthSourceResolved = {
-	context: HealthContext | null;
-	sourceLabel: string;
-};
-
-async function resolveActiveHealthContext(
-	userId: string,
-): Promise<HealthSourceResolved> {
-	// Import db lazily to avoid circular dependency
-	const { db } = await import("../../db.js");
-	const getHealthSourceStmt = db.prepare(
-		"SELECT health_source FROM user_settings WHERE user_id = ?",
-	);
-	const row = getHealthSourceStmt.get(userId);
-	const healthSource =
-		(row as { health_source: string } | undefined)?.health_source ??
-		"openwearables";
-
-	const tryHae = async (): Promise<HealthContext | null> => {
-		try {
-			return await getHaeHealthContext(userId);
-		} catch (err) {
-			console.warn("[health_data] HAE health context fetch failed:", err);
-			return null;
-		}
-	};
-	const tryOw = async () => {
-		try {
-			return await getRawHealthContext(userId);
-		} catch (err) {
-			console.warn("[health_data] OW health context fetch failed:", err);
-			return null;
-		}
-	};
-
-	if (healthSource === "health_auto_export") {
-		const ctx = await tryHae();
-		if (ctx) return { context: ctx, sourceLabel: "Health Auto Export" };
-		const ow = await tryOw();
-		if (ow) return { context: ow, sourceLabel: "OpenWearables" };
-		return { context: null, sourceLabel: "OpenWearables" };
-	}
-	if (healthSource === "auto") {
-		const haeCtx = await tryHae();
-		if (haeCtx) return { context: haeCtx, sourceLabel: "Health Auto Export" };
-		const owCtx = await tryOw();
-		if (owCtx) return { context: owCtx, sourceLabel: "OpenWearables" };
-		return { context: null, sourceLabel: "OpenWearables" };
-	}
-	// openwearables (default)
-	const ow = await tryOw();
-	if (ow) return { context: ow, sourceLabel: "OpenWearables" };
-	return { context: null, sourceLabel: "OpenWearables" };
-}
-
 export const healthDataDefinition: ToolDefinition = {
 	name: "health_data",
 	description:
@@ -301,8 +243,8 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 	const userId = context.userId;
 
 	try {
-		const { context: healthCtx, sourceLabel } =
-			await resolveActiveHealthContext(userId);
+		const resolved = await resolveHealth(userId);
+		const healthCtx = resolved?.data ?? null;
 
 		const { startDate, endDate } = getLookbackDateRange();
 		const activityStats = computeActivityStats(userId, startDate, endDate);
@@ -324,8 +266,11 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 			sections.push(profileText);
 		}
 
-		if (healthCtx) {
-			const healthText = formatHealthContext(healthCtx, sourceLabel);
+		if (resolved) {
+			const healthText = formatHealthContext(
+				resolved.data,
+				SOURCE_LABELS[resolved.source],
+			);
 			if (healthText) {
 				sections.push("## Athlete Health Data");
 				sections.push(

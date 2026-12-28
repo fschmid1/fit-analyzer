@@ -1,5 +1,6 @@
 import type { ModelMessage } from "@tanstack/ai";
 import type { PlanSyncResult, UIToolCall } from "@fit-analyzer/shared";
+import { coachRunDeadline } from "./coachRunDeadline.js";
 import { getCoachModelSettings } from "./coachSettings.js";
 import { getProviderConfig } from "./providerConfig.js";
 import { getToolDefinitions } from "./tools/registry.js";
@@ -165,6 +166,7 @@ export async function runPlanRefresh(
 			includeReasoning: false,
 			userId,
 			tools: getToolDefinitions(),
+			abortSignal: coachRunDeadline(),
 		});
 
 		for await (const chunk of stream) {

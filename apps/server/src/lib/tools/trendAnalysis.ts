@@ -1,19 +1,18 @@
 import { db } from "../../db.js";
+import type { ActivitySummary, ToolDefinition } from "@fit-analyzer/shared";
 import {
-	buildPowerBySecond,
-	mapStoredRecords,
-	peakPowerFromSeconds,
-	type ActivitySummary,
-	type StoredRecord,
-	type ToolDefinition,
-} from "@fit-analyzer/shared";
+	rideMetricsRepo,
+	type PeakPowerKey,
+	type RideMetricsRow,
+} from "../rideMetrics.js";
 import { toolError, type ToolHandler } from "./registry.js";
 
-const PEAK_POWER_METRICS = new Set<string>([
-	"peak1minPower",
-	"peak5minPower",
-	"peak20minPower",
-]);
+/** Peaks come from the ride's records; stored summary values may be stale. */
+const PEAK_POWER_METRICS: Partial<Record<string, PeakPowerKey>> = {
+	peak1minPower: "peak1min",
+	peak5minPower: "peak5min",
+	peak20minPower: "peak20min",
+};
 
 const METRIC_LIST = [
 	"avgPower",
@@ -45,8 +44,11 @@ const METRIC_LABELS: Record<MetricKey, string> = {
 
 const DEFAULT_LOOKBACK_DAYS = 90;
 
-const summaryStmt = db.prepare(
-	`SELECT date, summary, records FROM activities
+const summaryStmt = db.prepare<
+	RideMetricsRow & { date: string; summary: string },
+	[string, string, string]
+>(
+	`SELECT id, date, summary, ride_metrics FROM activities
      WHERE user_id = ? AND date >= ? AND date <= ?
      ORDER BY date ASC`,
 );
@@ -149,11 +151,7 @@ export const trendAnalysisHandler: ToolHandler = async (args, context) => {
 	const startStr = formatDay(startDay);
 	const endStr = formatDay(endDay);
 
-	const rows = summaryStmt.all(userId, startStr, endStr) as {
-		date: string;
-		summary: string;
-		records: string;
-	}[];
+	const rows = summaryStmt.all(userId, startStr, endStr);
 
 	const dates: string[] = [];
 	const values: number[] = [];
@@ -166,28 +164,10 @@ export const trendAnalysisHandler: ToolHandler = async (args, context) => {
 			continue;
 		}
 
-		let val: number | null;
-		if (PEAK_POWER_METRICS.has(metric)) {
-			// Recompute peak powers from records — stored summary values may
-			// be stale (computed with a previous algorithm).
-			let records: StoredRecord[];
-			try {
-				records = JSON.parse(row.records) as StoredRecord[];
-			} catch {
-				records = [];
-			}
-			const powerBySecond = buildPowerBySecond(mapStoredRecords(records));
-			const windowSeconds =
-				metric === "peak1minPower"
-					? 60
-					: metric === "peak5minPower"
-						? 300
-						: 1200;
-			val = peakPowerFromSeconds(powerBySecond, windowSeconds);
-		} else {
-			val = extractMetric(summary, metric);
-		}
-
+		const peakKey = PEAK_POWER_METRICS[metric];
+		const val = peakKey
+			? (rideMetricsRepo.forRow(row).peakPowers?.[peakKey] ?? null)
+			: extractMetric(summary, metric);
 		if (val != null) {
 			dates.push(row.date);
 			values.push(val);

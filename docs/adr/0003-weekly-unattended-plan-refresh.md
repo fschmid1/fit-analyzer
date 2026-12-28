@@ -16,5 +16,5 @@ The coach's plan is the Google Calendar (ADR-0002) and was only ever written whe
 ## Consequences
 
 - A model call happens every week per opted-in user, whether or not the plan changes; that cost is deliberate and should be visible in settings.
-- The refresh is opt-in, requires a connected Calendar, and reuses the general trainer thread rather than creating a thread per week.
+- The refresh is opt-in, requires a connected plan target and a training timezone (ADR-0005), and reuses the general trainer thread rather than creating a thread per week.
 - The Refresh watermark records when a refresh happened, not what the plan contains — losing it costs an extra refresh, never a lost plan.

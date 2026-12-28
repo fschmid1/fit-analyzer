@@ -1,27 +1,6 @@
-import { db } from "../../db.js";
-import type { ToolDefinition, ToolResult } from "@fit-analyzer/shared";
+import type { ToolDefinition } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
-import { type ActivityRow, rowToActivity } from "./activityUtils.js";
-
-const getByIdStmt = db.prepare(
-	`SELECT id, date, summary, records, laps, intervals, interval_minutes, custom_ranges, strava_activity_id as stravaActivityId
-     FROM activities
-     WHERE id = ? AND user_id = ?`,
-);
-
-const getByDateStmt = db.prepare(
-	`SELECT id, date, summary, records, laps, intervals, interval_minutes, custom_ranges, strava_activity_id as stravaActivityId
-     FROM activities
-     WHERE user_id = ? AND date = ?
-     ORDER BY created_at DESC
-     LIMIT 1`,
-);
-
-const listByDateStmt = db.prepare(
-	`SELECT id, date FROM activities
-     WHERE user_id = ? AND date = ?
-     ORDER BY created_at DESC`,
-);
+import { findActivityIdByDate, getActivityById } from "./activityUtils.js";
 
 export const activityLookupDefinition: ToolDefinition = {
 	name: "activity_lookup",
@@ -57,35 +36,13 @@ export const activityLookupHandler: ToolHandler = async (args, context) => {
 		);
 	}
 
-	let row: ActivityRow | undefined;
-	if (activityId) {
-		row = getByIdStmt.get(activityId, userId) as ActivityRow | undefined;
-		if (!row) {
-			return toolError(
-				"activity_lookup",
-				`No activity found for id ${activityId}.`,
-			);
-		}
-	} else {
-		row = getByDateStmt.get(userId, date) as ActivityRow | undefined;
-		if (!row) {
-			const sameDate = listByDateStmt.all(userId, date) as {
-				id: string;
-				date: string;
-			}[];
-			if (sameDate.length === 0) {
-				return toolError(
-					"activity_lookup",
-					`No activity found for date ${date}.`,
-				);
-			}
-			row = getByIdStmt.get(sameDate[0].id, userId) as ActivityRow;
-		}
+	const id = activityId || findActivityIdByDate(userId, date);
+	if (!id) {
+		return toolError("activity_lookup", `No activity found for date ${date}.`);
 	}
-
-	const data = rowToActivity(row);
+	const data = getActivityById(id, userId);
 	if (!data) {
-		return toolError("activity_lookup", "Failed to parse activity data.");
+		return toolError("activity_lookup", `No activity found for id ${id}.`);
 	}
 	const s = data.summary;
 	const lines: string[] = [];

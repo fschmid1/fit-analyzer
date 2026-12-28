@@ -4,7 +4,7 @@ import {
 	type ToolDefinition,
 } from "@fit-analyzer/shared";
 import { toolError, type ToolHandler } from "./registry.js";
-import { computeAllTimeEstimates } from "../athleteStats.js";
+import { resolveFtp } from "../zonesService.js";
 import { getActivityById, resolveActivityId } from "./activityUtils.js";
 
 export const zoneAnalysisDefinition: ToolDefinition = {
@@ -21,7 +21,7 @@ export const zoneAnalysisDefinition: ToolDefinition = {
 			ftp: {
 				type: "number",
 				description:
-					"Functional Threshold Power in watts (uses estimate if omitted)",
+					"Functional Threshold Power in watts (uses the athlete's profile FTP, or an estimate, if omitted)",
 			},
 			maxHr: {
 				type: "number",
@@ -49,7 +49,7 @@ export const zoneAnalysisHandler: ToolHandler = async (args, context) => {
 	const ftp =
 		typeof args.ftp === "number" && args.ftp > 0
 			? args.ftp
-			: computeAllTimeEstimates(context.userId, null).estimatedFtp;
+			: resolveFtp(context.userId)?.watts;
 	if (!ftp) {
 		return toolError(
 			"zone_analysis",

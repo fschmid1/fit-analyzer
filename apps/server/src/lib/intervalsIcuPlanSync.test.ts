@@ -541,6 +541,18 @@ describe("icuEventToPlanWorkout", () => {
 		).toBeNull();
 	});
 
+	it("projects only planned workouts, the athlete's own included", () => {
+		for (const category of ["NOTE", "RACE_A", "HOLIDAY", "TARGET"]) {
+			expect(icuEventToPlanWorkout(event({ category }), TZ, NOW)).toBeNull();
+		}
+		const own = icuEventToPlanWorkout(
+			event({ external_id: null, uid: "someone-elses" }),
+			TZ,
+			NOW,
+		);
+		expect(own?.focus).toBe("Threshold intervals");
+	});
+
 	it("keeps events that already started when naming a finished ride", () => {
 		const planned = icuEventToPlanWorkout(
 			event({ start_date_local: "2026-09-30T10:00:00" }),

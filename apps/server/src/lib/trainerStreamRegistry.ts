@@ -1,6 +1,7 @@
 import type { StreamChunk } from "@tanstack/ai";
 import type { ToolStreamChunk } from "@fit-analyzer/shared";
 import { db } from "../db.js";
+import { COACH_RUN_TIMEOUT_MS } from "./coachRunDeadline.js";
 
 const updateContextTokensStmt = db.prepare(
 	"UPDATE trainer_chats SET context_tokens = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?",
@@ -26,12 +27,6 @@ type ProducerChunk = StreamChunk | ToolStreamChunk;
 export type ProducerFactory = (
 	abortSignal: AbortSignal,
 ) => AsyncIterable<ProducerChunk>;
-
-/**
- * Upper bound on a single coach run. A run the athlete walked away from has no
- * connection to drop and no one to notice it stalled, so it needs a deadline.
- */
-const RUN_TIMEOUT_MS = 15 * 60 * 1000;
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 const registry = new Map<string, RegistryEntry>();
@@ -76,6 +71,7 @@ export function startTrainerStreamProducer(
 	userId: string,
 	threadId: string | undefined,
 	createStream: ProducerFactory,
+	timeoutMs = COACH_RUN_TIMEOUT_MS,
 ) {
 	const entry = getOrCreateEntry(streamId);
 	if (entry.chunks.length > 0 || entry.done) {
@@ -86,7 +82,25 @@ export function startTrainerStreamProducer(
 
 	const abortController = new AbortController();
 	entry.abortController = abortController;
-	const timeoutId = setTimeout(() => abortController.abort(), RUN_TIMEOUT_MS);
+	let timeout: Error | null = null;
+	const timeoutId = setTimeout(() => {
+		timeout = new Error("The coach took too long and the run was stopped");
+		abortController.abort(timeout);
+	}, timeoutMs);
+
+	const endWithError = (error: unknown) => {
+		entry.chunks.push(
+			`data: ${JSON.stringify({
+				type: "RUN_ERROR",
+				timestamp: Date.now(),
+				error: {
+					message:
+						error instanceof Error ? error.message : "Unknown error occurred",
+				},
+			})}\n\n`,
+			"data: [DONE]\n\n",
+		);
+	};
 
 	void (async () => {
 		let lastPromptTokens: number | undefined;
@@ -106,22 +120,14 @@ export function startTrainerStreamProducer(
 					lastPromptTokens = chunk.usage.promptTokens;
 				}
 			}
-			if (!abortController.signal.aborted) {
+			// A run the athlete stopped just ends; they are not waiting for more.
+			if (timeout) endWithError(timeout);
+			else if (!abortController.signal.aborted) {
 				entry.chunks.push("data: [DONE]\n\n");
 			}
 		} catch (error) {
-			if (abortController.signal.aborted) return;
-			entry.chunks.push(
-				`data: ${JSON.stringify({
-					type: "RUN_ERROR",
-					timestamp: Date.now(),
-					error: {
-						message:
-							error instanceof Error ? error.message : "Unknown error occurred",
-					},
-				})}\n\n`,
-			);
-			entry.chunks.push("data: [DONE]\n\n");
+			if (timeout) endWithError(timeout);
+			else if (!abortController.signal.aborted) endWithError(error);
 		} finally {
 			clearTimeout(timeoutId);
 			entry.done = true;

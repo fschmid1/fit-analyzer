@@ -228,6 +228,25 @@ export function buildEvent(
 	};
 }
 
+/**
+ * The event stamped with its own write time. A batch is built once but written
+ * one event at a time, so the build time would make late writes look edited.
+ */
+export function stampEvent(
+	event: CalendarEventBody,
+	nowMs: number,
+): CalendarEventBody {
+	return {
+		...event,
+		extendedProperties: {
+			private: {
+				...event.extendedProperties.private,
+				[SYNC_STAMP_PROP]: String(nowMs),
+			},
+		},
+	};
+}
+
 /** The focus a stored event was written with (private property, not the title). */
 export function eventFocus(ev: CalendarEventSnapshot): string {
 	const stored = ev.extendedProperties?.private?.[SYNC_FOCUS_PROP];

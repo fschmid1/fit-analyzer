@@ -8,6 +8,7 @@ import {
 } from "../lib/haeClient.js";
 import { db } from "../db.js";
 import { clearSourceHistory } from "../lib/healthHistory.js";
+import { getHealthSource } from "../lib/healthSource.js";
 import { getUserId } from "../lib/getUserId.js";
 
 const healthAutoExport = new Hono();
@@ -48,10 +49,7 @@ healthAutoExport.post("/", async (c) => {
 		payload === null ||
 		!Array.isArray((payload as Record<string, unknown>).metrics)
 	) {
-		console.error(
-			"[hae] Rejected payload (missing metrics array). Raw payload:",
-			JSON.stringify(rawPayload).slice(0, 2000),
-		);
+		console.error("[hae] Rejected payload without a metrics array");
 		return c.json({ error: "Expected JSON with a 'metrics' array" }, 400);
 	}
 
@@ -60,16 +58,6 @@ healthAutoExport.post("/", async (c) => {
 			(payload as { metrics?: Array<{ name: string }> }).metrics ?? [];
 		const metricNames = metrics.map((m) => m.name);
 		console.log(`[hae] Received metric names: ${metricNames.join(", ")}`);
-		// [DEBUG-slp] temporary sleep-import instrumentation
-		const sleepMetric = (
-			metrics as Array<{ name: string; units?: string; data?: unknown[] }>
-		).find((m) => m.name === "sleep_analysis");
-		if (sleepMetric?.data) {
-			console.log(
-				`[DEBUG-slp] webhook sleep_analysis entries=${sleepMetric.data.length} units=${sleepMetric.units ?? "none"}`,
-				JSON.stringify(sleepMetric.data.slice(0, 3)),
-			);
-		}
 		const result = ingestHaePayload(
 			userId,
 			payload as {
@@ -97,24 +85,15 @@ healthAutoExport.post("/", async (c) => {
 // ─── GET /api/health-auto-export/status ─────────────────────────────────────
 
 healthAutoExport.get("/status", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const configured = hasHaeToken(userId);
 	const lastSyncAt = getHaeLastSync(userId);
 
-	const sourceRow = db
-		.prepare("SELECT health_source FROM user_settings WHERE user_id = ?")
-		.get(userId) as { health_source: string } | undefined;
-
 	return c.json({
 		configured,
 		lastSyncAt,
-		healthSource: sourceRow?.health_source ?? "openwearables",
+		healthSource: getHealthSource(userId),
 	});
 });
 
@@ -126,12 +105,7 @@ const generateKeyStmt = db.prepare(
 );
 
 healthAutoExport.post("/generate-key", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	const token = crypto.randomUUID().replace(/-/g, "");
 	generateKeyStmt.run(userId, token);
@@ -143,12 +117,7 @@ healthAutoExport.post("/generate-key", (c) => {
 // ─── DELETE /api/health-auto-export ──── clear token + history ─────────────
 
 healthAutoExport.delete("/", (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json({ error: "Unauthorized" }, 401);
-	}
+	const userId = getUserId(c);
 
 	db.prepare(
 		"UPDATE user_settings SET hae_api_token = NULL, hae_last_sync_at = NULL WHERE user_id = ?",

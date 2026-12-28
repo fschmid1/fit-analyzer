@@ -1,20 +1,8 @@
 import { Hono } from "hono";
-import { db } from "../db.js";
-import type {
-	ActivityStats,
-	HealthData,
-	HealthHistoryEntry,
-} from "@fit-analyzer/shared";
-import {
-	getRawHealthContext,
-	getOwHistory,
-	getOwLastSync,
-} from "../lib/owClient.js";
-import {
-	getHaeHealthContext,
-	getHaeLastSync,
-	getHaeHistory,
-} from "../lib/haeClient.js";
+import type { HealthHistoryEntry } from "@fit-analyzer/shared";
+import { getOwHistory, getOwLastSync } from "../lib/owClient.js";
+import { getHaeLastSync, getHaeHistory } from "../lib/haeClient.js";
+import { resolveHealth } from "../lib/healthSource.js";
 import {
 	computeActivityStats,
 	computeAllTimeEstimates,
@@ -23,143 +11,8 @@ import { getUserId } from "../lib/getUserId.js";
 
 const health = new Hono();
 
-function formatSleepDuration(minutes: number): string {
-	const h = Math.floor(minutes / 60);
-	const m = Math.round(minutes % 60);
-	return `${h}h ${String(m).padStart(2, "0")}m`;
-}
-
-function buildHealthData(
-	healthContext: import("@fit-analyzer/shared").HealthContext,
-): HealthData {
-	const ctx = healthContext;
-
-	let sleep: HealthData["sleep"] = null;
-	if (ctx.sleep) {
-		const recentNights = ctx.sleep.recentNights.map((n) => ({
-			date: n.date,
-			durationMinutes: n.durationMinutes,
-			durationFormatted: formatSleepDuration(n.durationMinutes),
-			quality: n.quality,
-			efficiencyPercent: n.efficiencyPercent,
-			stages: n.stages ?? null,
-		}));
-		let avgDurationFormatted7d: string | null = null;
-		if (ctx.sleep.avgDurationMinutes7d != null) {
-			avgDurationFormatted7d = formatSleepDuration(
-				ctx.sleep.avgDurationMinutes7d,
-			);
-		}
-		sleep = {
-			recentNights,
-			avgDurationMinutes7d: ctx.sleep.avgDurationMinutes7d,
-			avgDurationFormatted7d,
-			avgEfficiencyPercent7d: ctx.sleep.avgEfficiencyPercent7d,
-			avgStages7d: ctx.sleep.avgStages7d ?? null,
-		};
-	}
-
-	return {
-		rhr: ctx.rhr,
-		hrv: ctx.hrv,
-		respiratoryRate: ctx.respiratoryRate,
-		spo2: ctx.spo2,
-		temperature: ctx.temperature,
-		morningHeartRate: ctx.morningHeartRate,
-		sleep,
-		bodyComposition: ctx.bodyComposition ?? null,
-	};
-}
-
-const getHealthSourceStmt = db.prepare<{ health_source: string }, [string]>(
-	"SELECT health_source FROM user_settings WHERE user_id = ?",
-);
-
-async function resolveHealthData(
-	userId: string,
-	startDate: string,
-	endDate: string,
-): Promise<{
-	healthData: HealthData | null;
-	activityStats: ActivityStats;
-	sourceUsed: "openwearables" | "health_auto_export" | null;
-}> {
-	const row = getHealthSourceStmt.get(userId);
-	const healthSource = row?.health_source ?? "openwearables";
-
-	let healthData: HealthData | null = null;
-	let sourceUsed: "openwearables" | "health_auto_export" | null = null;
-
-	// Try primary source
-	try {
-		if (healthSource === "health_auto_export") {
-			const haeCtx = await getHaeHealthContext(userId);
-			if (haeCtx) {
-				healthData = buildHealthData(haeCtx);
-				sourceUsed = "health_auto_export";
-			}
-		}
-		if (!healthData) {
-			const owCtx = await getRawHealthContext(userId);
-			if (owCtx) {
-				healthData = buildHealthData(
-					owCtx as import("@fit-analyzer/shared").HealthContext,
-				);
-				sourceUsed = "openwearables";
-			}
-		}
-	} catch (err) {
-		console.warn("[health] Failed to fetch health data:", err);
-	}
-
-	// For 'auto' mode, compare freshness and potentially switch
-	if (healthSource === "auto" && healthData) {
-		// auto already resolved above (tried HAE first, then OW)
-		// if only OW succeeded, sourceUsed is "openwearables"
-		// if only HAE succeeded, sourceUsed is "health_auto_export"
-		// if both could succeed, HAE was tried first
-	}
-
-	// Fallback: if auto and no data yet, try the other source
-	if (healthSource === "auto" && !healthData) {
-		try {
-			const owCtx = await getRawHealthContext(userId);
-			if (owCtx) {
-				healthData = buildHealthData(
-					owCtx as import("@fit-analyzer/shared").HealthContext,
-				);
-				sourceUsed = "openwearables";
-			}
-		} catch (err) {
-			console.warn("[health] Auto fallback to OW failed:", err);
-		}
-		if (!healthData) {
-			try {
-				const haeCtx = await getHaeHealthContext(userId);
-				if (haeCtx) {
-					healthData = buildHealthData(haeCtx);
-					sourceUsed = "health_auto_export";
-				}
-			} catch (err) {
-				console.warn("[health] Auto fallback to HAE failed:", err);
-			}
-		}
-	}
-
-	const stats = computeActivityStats(userId, startDate, endDate);
-	return { healthData, activityStats: stats, sourceUsed };
-}
-
 health.get("/", async (c) => {
-	let userId: string;
-	try {
-		userId = getUserId(c);
-	} catch {
-		return c.json(
-			{ error: "Unauthorized: missing x-authentik-username header" },
-			401,
-		);
-	}
+	const userId = getUserId(c);
 
 	const startDate = c.req.query("startDate");
 	const endDate = c.req.query("endDate");
@@ -181,11 +34,10 @@ health.get("/", async (c) => {
 		);
 	}
 
-	const { healthData, activityStats, sourceUsed } = await resolveHealthData(
-		userId,
-		startDate,
-		endDate,
-	);
+	const resolved = await resolveHealth(userId);
+	const healthData = resolved?.data ?? null;
+	const sourceUsed = resolved?.source ?? null;
+	const activityStats = computeActivityStats(userId, startDate, endDate);
 
 	const { estimatedFtp, estimatedVo2max } = computeAllTimeEstimates(
 		userId,
