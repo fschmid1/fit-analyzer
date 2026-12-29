@@ -435,7 +435,9 @@ describe("coach runs", () => {
 			expect((await call("user-b", "DELETE", path)).status).toBe(404);
 			const stopped = await call("user-a", "DELETE", path);
 			expect(await stopped.json()).toEqual({ cancelled: true });
-			await started.text();
+			const stream = await started.text();
+			expect(stream.endsWith("data: [DONE]\n\n")).toBe(true);
+			expect(stream).not.toMatch(/RUN_(FINISHED|ERROR)/);
 			const report = () =>
 				db
 					.query<{ analysis: string; analysis_status: string }, [string]>(
@@ -445,7 +447,7 @@ describe("coach runs", () => {
 			await until(() => report()?.analysis_status !== "running");
 			expect(report()).toEqual({
 				analysis: "The old report",
-				analysis_status: "error",
+				analysis_status: "done",
 			});
 			expect((await call("user-a", "DELETE", path)).status).toBe(404);
 		});

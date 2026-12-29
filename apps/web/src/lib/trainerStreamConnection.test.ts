@@ -88,6 +88,18 @@ describe("followRun", () => {
 		]);
 	});
 
+	it("ends a stopped run at once when the server marks it as over", async () => {
+		const { attached, chunks } = await follow([
+			connection([text("a"), "[DONE]"]),
+		]);
+
+		expect(attached).toEqual([false]);
+		expect(chunks.map((c) => c.type)).toEqual([
+			"TEXT_MESSAGE_CONTENT",
+			"RUN_FINISHED",
+		]);
+	});
+
 	it("gives up when the server stays unreachable", async () => {
 		await expect(follow([connection([text("a")], "break")])).rejects.toThrow(
 			"Lost the connection",

@@ -284,8 +284,15 @@ export async function fetchActivity(
 
 type AnalysisStreamChunk =
 	| { type: "RUN_ERROR"; error?: { message?: string } }
+	| { type: "RUN_FINISHED" }
 	| { type: "TEXT_MESSAGE_CONTENT"; delta?: string }
 	| ToolStreamChunk;
+
+/**
+ * How watching an analysis ended: with a report, because someone stopped the
+ * run, or because the connection broke and the run may still be going.
+ */
+export type AnalysisStreamEnd = "finished" | "stopped" | "lost";
 
 export interface StreamActivityAnalysisCallbacks {
 	onText?: (text: string) => void;
@@ -303,7 +310,7 @@ export async function streamActivityAnalysis(
 	callbacks: StreamActivityAnalysisCallbacks,
 	signal?: AbortSignal,
 	options: { regenerate?: boolean } = {},
-): Promise<{ text: string; complete: boolean }> {
+): Promise<{ text: string; end: AnalysisStreamEnd }> {
 	const res = await fetch(
 		`${API_BASE}/trainer/analyze/${activityId}${options.regenerate ? "?regenerate=true" : ""}`,
 		{ method: "POST", signal },
@@ -319,6 +326,7 @@ export async function streamActivityAnalysis(
 	const decoder = new TextDecoder();
 	let buffer = "";
 	let accumulated = "";
+	let finished = false;
 
 	while (true) {
 		const { done, value } = await reader.read();
@@ -336,7 +344,7 @@ export async function streamActivityAnalysis(
 			const payload = dataLine.slice(6).trim();
 			if (payload === "[DONE]") {
 				callbacks.onText?.(accumulated);
-				return { text: accumulated, complete: true };
+				return { text: accumulated, end: finished ? "finished" : "stopped" };
 			}
 			if (!payload) continue;
 			let chunk: AnalysisStreamChunk;
@@ -352,6 +360,7 @@ export async function streamActivityAnalysis(
 					chunk.error?.message ?? "Analysis stream reported an error",
 				);
 			}
+			if (chunk.type === "RUN_FINISHED") finished = true;
 			if (chunk.type === "TEXT_MESSAGE_CONTENT") {
 				accumulated += chunk.delta ?? "";
 				callbacks.onText?.(accumulated);
@@ -370,7 +379,7 @@ export async function streamActivityAnalysis(
 	// is still running or has failed elsewhere; the text gathered so far is
 	// not a finished report.
 	callbacks.onText?.(accumulated);
-	return { text: accumulated, complete: false };
+	return { text: accumulated, end: "lost" };
 }
 
 export async function saveActivityToServer(

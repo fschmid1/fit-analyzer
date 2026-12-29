@@ -78,12 +78,31 @@ private let helloChunks = [start, text("Hel"), text("lo"), finished]
         #expect(await server.requests.count == 1)
     }
 
-    @Test func endingCleanlyTwiceAtTheSameEventMeansStopped() async throws {
-        let server = try await server(.events(sse([start, text("a")])))
+    @Test func theEndMarkerAloneMeansStopped() async throws {
+        let server = try await server(.events(sse([start, text("a")], done: true)))
         let (events, error) = await collect(runs(server).attach(streamId: "stream"))
         #expect(events == [.messageStarted(id: "m"), .text(messageId: "m", delta: "a"), .stopped])
         #expect(error == nil)
-        #expect(await server.requests.count == 2)
+        #expect(await server.requests.count == 1)
+    }
+
+    /// Like a proxy that closes quiet connections during a long tool call.
+    @Test func cleanEndsAtTheSameEventAreLostConnections() async throws {
+        let quiet = StubServer.Response.events(sse(Array(helloChunks.prefix(2))))
+        let server = try await server(quiet, quiet, quiet, .events(sse(helloChunks, done: true)))
+        let (events, error) = await collect(runs(server).send(request))
+        #expect(events == hello)
+        #expect(error == nil)
+        #expect(await server.requests.count == 4)
+    }
+
+    /// Such as a stopped run on a server that does not mark its end.
+    @Test func givesUpOnARunThatNeverEnds() async throws {
+        let server = try await server(.events(sse([start])))
+        let (events, error) = await collect(runs(server).send(request))
+        #expect(events == [.messageStarted(id: "m")])
+        #expect(error as? CoachRunError == .connectionLost)
+        #expect(await server.requests.count == 6)
     }
 
     @Test func findsOutWhetherALostMessageArrived() async throws {
@@ -134,7 +153,7 @@ private let helloChunks = [start, text("Hel"), text("lo"), finished]
     }
 
     /// Posting again after the analysis ended would start a new one.
-    @Test(arguments: [("running", hello), ("done", [hello[0], .stopped])])
+    @Test(arguments: [("running", hello), ("done", [hello[0], .stopped]), ("idle", [hello[0], .stopped])])
     func reattachesToAnAnalysisWithoutStartingOne(_ status: String, _ expected: [CoachEvent]) async throws {
         let server = try await StubServer { request in
             switch (request.method, request.target) {

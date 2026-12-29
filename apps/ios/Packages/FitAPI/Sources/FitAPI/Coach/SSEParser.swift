@@ -11,9 +11,6 @@ public struct SSEParser: Sendable {
 
     public init() {}
 
-    /// Whether the bytes so far end inside an event.
-    public var isMidEvent: Bool { !line.isEmpty || data != nil }
-
     /// The data of the event this byte completed, if any. An event the stream
     /// ends in the middle of is never returned.
     public mutating func feed(_ byte: UInt8) -> String? {
