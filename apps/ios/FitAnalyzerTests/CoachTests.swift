@@ -12,6 +12,8 @@ private final class CoachServer: URLProtocol, @unchecked Sendable {
         case json(Int, String)
         /// Events of a run; an unfinished one stays connected.
         case run([String], finished: Bool = true)
+        /// A run whose connection ends without the server's end marker.
+        case cut([String])
         case offline
     }
 
@@ -68,6 +70,9 @@ private final class CoachServer: URLProtocol, @unchecked Sendable {
         case .offline: client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
         case .json(let status, let body):
             respond(status, body)
+            client?.urlProtocolDidFinishLoading(self)
+        case .cut(let events):
+            respond(200, events.map { "data: \($0)\n\n" }.joined(), "text/event-stream")
             client?.urlProtocolDidFinishLoading(self)
         case .run(let events, let isFinished):
             respond(200, (events + (isFinished ? ["[DONE]"] : [])).map { "data: \($0)\n\n" }.joined(), "text/event-stream")
@@ -209,10 +214,68 @@ struct CoachTests {
         #expect(chat.problem != nil)
 
         let streamId = try #require(server.keys.last { $0.hasPrefix("DELETE chat/") })
-        server[streamId] = .json(200, "{}")
+        server[streamId] = .json(200, #"{"cancelled":true}"#)
         await chat.stop()
         #expect(!chat.isRunning)
         #expect(chat.transcript.messages.map(\.content) == ["How?", "Ride"])
+    }
+
+    /// Like the setup, which sends before the thread is on screen.
+    @Test func aFirstMessageShowsWhileItIsAnswered() async throws {
+        server["POST chat"] = .run(says("Ride"), finished: false)
+        chat.composer.text = "How?"
+        chat.send()
+        await chat.open()
+        #expect(chat.isRunning)
+        #expect(chat.isLoaded)
+        #expect(chat.transcript.messages.map(\.content) == ["How?"])
+        coach.reset()
+    }
+
+    @Test func aFirstMessageKeepsWhatTheServerHadBefore() async throws {
+        server["GET history/t"] = history([message("q", "user", "Old"), message("a", "assistant", "Older reply")])
+        server["POST chat"] = .run(says("Ride"), finished: false)
+        chat.composer.text = "How?"
+        chat.send()
+        await chat.open()
+        #expect(chat.isRunning)
+        #expect(chat.transcript.messages.map(\.content) == ["Old", "Older reply", "How?"])
+        coach.reset()
+    }
+
+    @Test func aFirstMessageStoppedElsewhereStillReadsTheThread() async throws {
+        server["GET history/t"] = .offline
+        server["POST chat"] = .run(says("Ride"), finished: false)
+        chat.composer.text = "How?"
+        chat.send()
+        await chat.open()
+        // Nothing may look complete that was never read.
+        #expect(!chat.isLoaded)
+        #expect(chat.loadProblem != nil)
+        coach.reset()
+
+        server["GET history/t"] = history([message("q", "user", "Old")])
+        server["POST chat"] = .run(says("Ride"))
+        chat.composer.text = "How?"
+        chat.send()
+        try await wait("The thread is read") { chat.isLoaded }
+        #expect(!chat.isRunning)
+        #expect(chat.transcript.messages.map(\.content) == ["Old", "How?", "Ride"])
+        #expect(chat.problem == nil)
+    }
+
+    /// Such as on a server that does not mark the end of a stopped run.
+    @Test func aRunLostFromSightEndsAsTheThreadSays() async throws {
+        await chat.open()
+        server["POST chat"] = .cut(says("Ri"))
+        chat.composer.text = "How?"
+        server["GET history/t"] = history([message("q", "user", "How?"), message("m", "assistant", "Ride")])
+        chat.send()
+        // The attach request has a random id, so it finds the server away.
+        try await wait("The thread is read") { !chat.isRunning && chat.transcript.messages.last?.content == "Ride" }
+        try await wait("The problem is settled") { chat.problem == nil }
+        #expect(!chat.canAskAgain)
+        #expect(!chat.hasNoReply)
     }
 
     @Test func opensOntoARunInProgress() async throws {

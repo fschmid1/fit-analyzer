@@ -49,6 +49,18 @@ private func page(_ ids: [String], next: String? = nil, total: Int) -> TrainerCh
         #expect(transcript.olderCursor == "c9")
     }
 
+    @Test func mergingAPageKeepsWhatWasAddedHere() {
+        var transcript = ChatTranscript()
+        transcript.refresh(page(["q1", "a1"], total: 2))
+        transcript.put(message("q3"))
+        transcript.put(message("a3"))
+        // a1 is gone on the server; q3 is stored there already, a3 is not.
+        transcript.merge(page(["a2", "q3"], next: "c", total: 8))
+        #expect(transcript.messages.map(\.id) == ["a2", "q3", "a3"])
+        #expect(transcript.olderCursor == "c")
+        #expect(transcript.total == 9)
+    }
+
     @Test func anOlderPageAddsNothingTwice() {
         var transcript = transcript()
         transcript.prepend(page(["a1", "q2"], total: 6))

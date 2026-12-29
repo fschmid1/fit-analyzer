@@ -29,6 +29,13 @@ export type ProducerFactory = (
 ) => AsyncIterable<ProducerChunk>;
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Marks every run that is over. A run the athlete stopped has it without a
+ * RUN_FINISHED or RUN_ERROR before it; a stream that ends without it was cut
+ * off, and the run may still be going.
+ */
+const DONE = "data: [DONE]\n\n";
 const registry = new Map<string, RegistryEntry>();
 
 function getOrCreateEntry(streamId: string): RegistryEntry {
@@ -98,7 +105,7 @@ export function startTrainerStreamProducer(
 						error instanceof Error ? error.message : "Unknown error occurred",
 				},
 			})}\n\n`,
-			"data: [DONE]\n\n",
+			DONE,
 		);
 	};
 
@@ -120,14 +127,12 @@ export function startTrainerStreamProducer(
 					lastPromptTokens = chunk.usage.promptTokens;
 				}
 			}
-			// A run the athlete stopped just ends; they are not waiting for more.
 			if (timeout) endWithError(timeout);
-			else if (!abortController.signal.aborted) {
-				entry.chunks.push("data: [DONE]\n\n");
-			}
+			else entry.chunks.push(DONE);
 		} catch (error) {
 			if (timeout) endWithError(timeout);
-			else if (!abortController.signal.aborted) endWithError(error);
+			else if (abortController.signal.aborted) entry.chunks.push(DONE);
+			else endWithError(error);
 		} finally {
 			clearTimeout(timeoutId);
 			entry.done = true;

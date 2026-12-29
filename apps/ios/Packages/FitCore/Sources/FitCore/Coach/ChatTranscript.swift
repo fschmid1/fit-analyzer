@@ -11,6 +11,8 @@ public struct ChatTranscript: Equatable, Sendable {
     public private(set) var olderCursor: String?
     /// All messages of the thread, loaded or not.
     public private(set) var total = 0
+    /// Messages put here since the last page, which it may not know yet.
+    private var added: Set<String> = []
 
     public init() {}
 
@@ -23,6 +25,14 @@ public struct ChatTranscript: Equatable, Sendable {
             olderCursor = page.hasMore ? page.nextCursor : nil
         }
         total = page.total
+        added = []
+    }
+
+    /// Takes in the newest page and keeps what was added here meanwhile.
+    public mutating func merge(_ page: TrainerChatHistory) {
+        let own = messages.filter { added.contains($0.id) }
+        refresh(page)
+        for message in own where !messages.contains(where: { $0.id == message.id }) { put(message) }
     }
 
     /// Puts the next older page in front.
@@ -39,6 +49,7 @@ public struct ChatTranscript: Equatable, Sendable {
             messages[index] = message
         } else {
             messages.append(message)
+            added.insert(message.id)
             total += 1
         }
     }

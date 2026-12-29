@@ -116,6 +116,7 @@ struct ModelFields: View {
     var body: some View {
         let favorites = form.settings.favoriteModels
         let all = models.value?.models ?? []
+        let others = ModelCatalog(models: all.filter { !favorites.contains($0.id) })
         Section {
             if let model = all.first(where: { $0.id == draft.model }) {
                 LabeledContent("Selected", value: model.name)
@@ -137,21 +138,7 @@ struct ModelFields: View {
             }
         }
         section("Favorites", all.filter { favorites.contains($0.id) })
-        ForEach(providers(all), id: \.self) { provider in
-            section(name(provider), all.filter { $0.provider == provider && !favorites.contains($0.id) })
-        }
-    }
-
-    private func providers(_ models: [ModelEntry]) -> [Provider] {
-        models.reduce(into: []) { if !$0.contains($1.provider) { $0.append($1.provider) } }
-    }
-
-    private func name(_ provider: Provider) -> String {
-        switch provider {
-        case .openrouter: "OpenRouter"
-        case .ollamaCloud: "Ollama Cloud"
-        default: provider.rawValue
-        }
+        ForEach(others.sections()) { section($0.provider.label, $0.models) }
     }
 
     @ViewBuilder private func section(_ title: String, _ models: [ModelEntry]) -> some View {

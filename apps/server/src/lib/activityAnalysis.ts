@@ -219,7 +219,11 @@ async function runAnalysis(
 					createTrainerToolLoop({ ...prepared.loop, abortSignal }),
 				),
 				(result, outcome) => {
-					if (ctx.isCurrent()) {
+					if (!ctx.isCurrent()) {
+						// A newer run records its own outcome.
+					} else if (outcome.type !== "finished" && isStopped(abortSignal)) {
+						repo.markStopped(activityId, userId);
+					} else {
 						settle(userId, activityId, result.text, result.toolCalls, outcome);
 					}
 					resolve();
@@ -227,6 +231,11 @@ async function runAnalysis(
 			),
 		);
 	});
+}
+
+/** Whether the athlete ended the run; its deadline gives another reason. */
+function isStopped(signal: AbortSignal): boolean {
+	return signal.aborted && (signal.reason as Error).name === "AbortError";
 }
 
 function settle(
@@ -272,7 +281,7 @@ function failureMessage(outcome: LoopOutcome): string {
 		case "error":
 			return outcome.message;
 		case "aborted":
-			return "Analysis was stopped before it finished";
+			return "The analysis ended before it was finished";
 	}
 }
 

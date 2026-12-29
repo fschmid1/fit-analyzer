@@ -53,6 +53,8 @@ final class ChatModel: Identifiable {
     @ObservationIgnored private let onToolFinished: (UIToolCall) -> Void
     @ObservationIgnored private var run: Run?
     @ObservationIgnored private var isEditing = false
+    /// Whether the server's messages were read, not just cached ones.
+    @ObservationIgnored private var hasReadHistory = false
     /// Goes up with every change made here, so that an answer that was asked
     /// for earlier does not undo it.
     @ObservationIgnored private var revision = 0
@@ -93,7 +95,10 @@ final class ChatModel: Identifiable {
         await refresh()
     }
 
-    func refresh() async {
+    func refresh() async { _ = await readHistory() }
+
+    /// Answers whether the messages are now those of the server.
+    private func readHistory() async -> Bool {
         let revision = revision
         do {
             let fresh = try await library.refreshHistory(id)
@@ -101,7 +106,13 @@ final class ChatModel: Identifiable {
             isGone = false
             if revision == self.revision, run == nil {
                 show(fresh)
+                hasReadHistory = true
                 if let streamId = fresh.value.activeStreamId { watch(runs.attach(streamId: streamId), streamId) }
+                return true
+            } else if !hasReadHistory {
+                // The first message went out before the thread was read.
+                show(fresh)
+                hasReadHistory = true
             } else {
                 thread = fresh.value.thread
             }
@@ -114,6 +125,7 @@ final class ChatModel: Identifiable {
         } catch {
             loadProblem = error.localizedDescription
         }
+        return false
     }
 
     /// `willShow` is called right before the messages go in.
@@ -137,10 +149,15 @@ final class ChatModel: Identifiable {
 
     private func show(_ history: Cached<TrainerChatHistory>) {
         thread = history.value.thread
-        transcript.refresh(history.value)
+        // Until the server's messages were read once, the ones written here may
+        // be newer than the page.
+        if hasReadHistory { transcript.refresh(history.value) } else { transcript.merge(history.value) }
         updatedAt = history.updatedAt
         isLoaded = true
-        for message in history.value.messages where message.role == .user { composer.confirm(message.id) }
+        for message in history.value.messages where message.role == .user {
+            composer.confirm(message.id)
+            if run?.unsent?.id == message.id { run?.unsent = nil }
+        }
     }
 
     // MARK: - Asking
@@ -273,7 +290,19 @@ final class ChatModel: Identifiable {
         }
         canAskAgain = hasArrived && (problem != nil || hasNoReply)
         // A run stopped from elsewhere may take a moment to be stored.
-        if last.outcome != .stopped, !isGone { await refresh() }
+        guard last.outcome != .stopped || !hasReadHistory, !isGone else { return }
+        let isCurrent = await readHistory()
+        guard isCurrent, run == nil, let failure = failure as? CoachRunError else { return }
+        // The run was lost from sight, but the thread tells what became of it.
+        let isAnswered = transcript.messages.last?.role == .assistant
+        switch failure {
+        case .connectionLost,
+            .interrupted where isAnswered:
+            problem = nil
+            hasNoReply = !isAnswered
+            canAskAgain = !isAnswered
+        default: break
+        }
     }
 
     /// Ends watching: what the coach said becomes a message, and a message that

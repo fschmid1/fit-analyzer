@@ -119,6 +119,21 @@ describe("activityAnalysisRepo", () => {
 		).toBe("old report");
 	});
 
+	it("puts a stopped ride back to what it was", () => {
+		const db = makeTestDb();
+		const repo = createActivityAnalysisRepo(db);
+		insertRide(db, "new", "2025-01-01");
+		insertRide(db, "analysed", "2025-01-02");
+		repo.markDone("analysed", USER, "old report", []);
+		for (const id of ["new", "analysed"]) {
+			repo.markRunning(id, USER);
+			repo.markStopped(id, USER);
+		}
+
+		expect(state(repo, "new")).toEqual({ status: "idle", error: null });
+		expect(state(repo, "analysed")).toEqual({ status: "done", error: null });
+	});
+
 	it("never touches another athlete's activity", () => {
 		const db = makeTestDb();
 		const repo = createActivityAnalysisRepo(db);

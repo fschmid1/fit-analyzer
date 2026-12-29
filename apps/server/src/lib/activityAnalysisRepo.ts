@@ -73,6 +73,13 @@ export function createActivityAnalysisRepo(database: Database) {
 		  WHERE id = ? AND user_id = ?`,
 	);
 
+	const setStoppedStmt = database.prepare(
+		`UPDATE activities
+		  SET analysis_status = CASE WHEN analysis IS NULL THEN 'idle' ELSE 'done' END,
+		      analysis_error = NULL
+		  WHERE id = ? AND user_id = ?`,
+	);
+
 	const listQueuedStmt = database.prepare(
 		`SELECT id, user_id FROM activities
 		  WHERE analysis_status = 'queued'
@@ -123,6 +130,11 @@ export function createActivityAnalysisRepo(database: Database) {
 		/** Record why the analysis did not produce a report. */
 		markError(activityId: string, userId: string, error: string): void {
 			setStmt.run("error", error, activityId, userId);
+		},
+
+		/** Record that the athlete stopped the run: all is as it was before it. */
+		markStopped(activityId: string, userId: string): void {
+			setStoppedStmt.run(activityId, userId);
 		},
 
 		/** Waiting activities, most recent ride first. */

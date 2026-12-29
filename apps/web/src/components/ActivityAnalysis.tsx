@@ -18,7 +18,7 @@ import { mdComponents } from "../components/trainer/markdownComponents";
 import { DotsLoader } from "../components/trainer/DotsLoader";
 import { ToolCallCard } from "../components/trainer/ToolCallCard";
 import { applyToolChunks } from "../components/trainer/trainerHelpers";
-import { streamActivityAnalysis } from "../lib/api";
+import { fetchActivity, streamActivityAnalysis } from "../lib/api";
 
 interface ActivityAnalysisProps {
 	activityId: string;
@@ -104,8 +104,26 @@ export function ActivityAnalysis({
 				controller.signal,
 				{ regenerate },
 			)
-				.then(({ text, complete }) => {
-					if (!complete) {
+				.then(async ({ text, end }) => {
+					if (end === "stopped") {
+						// What was written so far is no report. The server
+						// knows what there is now: the previous one, none, or
+						// a newer run that took this one's place.
+						const stored = await fetchActivity(activityId, controller.signal);
+						setAnalysis(stored.analysis);
+						setToolCalls(stored.analysisToolCalls ?? []);
+						setError(stored.analysisError);
+						if (
+							stored.analysisStatus === "queued" ||
+							stored.analysisStatus === "running"
+						) {
+							watch(false);
+						} else {
+							setStatus(stored.analysisStatus);
+						}
+						return;
+					}
+					if (end === "lost") {
 						// The run goes on without this page; reconnecting
 						// attaches to it again, or picks up where a restart
 						// put it back in line.
