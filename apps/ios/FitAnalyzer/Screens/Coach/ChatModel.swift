@@ -33,6 +33,8 @@ final class ChatModel: Identifiable {
     private(set) var reply: CoachReply?
     private(set) var liveMessageId: String?
     private(set) var activity = Activity.idle
+    /// A run is over, and what became of it is being read from the server.
+    private(set) var isCheckingEnd = false
     /// Why the last run or action failed.
     private(set) var problem: String?
     /// The last run ended without a word.
@@ -290,6 +292,8 @@ final class ChatModel: Identifiable {
     }
 
     private func end(_ last: CoachReply, _ failure: (any Error)?) async {
+        isCheckingEnd = true
+        defer { isCheckingEnd = false }
         // A message that did not arrive is in the composer again.
         let hasArrived = run?.unsent == nil
         settle(last)

@@ -110,8 +110,16 @@ final class RunActivities: AccountFeature {
 
     /// What a run is doing, from whoever watches it to the activity.
     private final class Progress {
-        var step: String
-        init(step: String) { self.step = step }
+        var step: String { didSet { if step != oldValue { nudge() } } }
+        /// Ticks when there may be something to send.
+        let ticks: AsyncStream<Void>
+        private let ticker: AsyncStream<Void>.Continuation
+
+        init(step: String) {
+            self.step = step
+            (ticks, ticker) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
+        }
+        func nudge() { ticker.yield() }
     }
 
     private func follow(_ run: ShownRun, _ connection: AppModel.Connection, isNew: Bool) {
@@ -139,36 +147,53 @@ final class RunActivities: AccountFeature {
 
     /// Repeats itself now and then, because an activity without news goes stale.
     private func sendUpdates(of progress: Progress, to id: String) async {
+        let refresh = Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Self.refreshAfter))
+                progress.nudge()
+            }
+        }
+        defer { refresh.cancel() }
         var sent = progress.step
         var sentAt = Date.now
-        while !Task.isCancelled {
-            if progress.step != sent || sentAt < .now - Self.refreshAfter {
-                sent = progress.step
-                sentAt = .now
-                await center.update(id, .init(step: sent), staleAt: .now + Self.staleAfter)
-            }
-            try? await Task.sleep(for: .seconds(1))
+        // The step may have changed before this began to listen.
+        progress.nudge()
+        for await _ in progress.ticks where progress.step != sent || sentAt < .now - Self.refreshAfter / 2 {
+            guard !Task.isCancelled else { return }
+            sent = progress.step
+            sentAt = .now
+            await center.update(id, .init(step: sent), staleAt: .now + Self.staleAfter)
         }
+    }
+
+    /// Waits until the chat has news. Not by looking again and again: iOS
+    /// stretches the timers of an app in the background, and there are only
+    /// about 30 seconds.
+    private func news(in chat: ChatModel) async {
+        let (changes, change) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        withObservationTracking {
+            _ = (chat.activity, chat.reply, chat.isCheckingEnd)
+        } onChange: {
+            change.yield()
+        }
+        for await _ in changes { return }
     }
 
     private func watchReply(_ chat: ChatModel, to question: String, _ progress: Progress) async -> Outcome {
         // After a new launch the chat knows nothing yet; this joins its run.
         if !chat.isRunning { await chat.refresh() }
         while !Task.isCancelled {
-            while let run = chat.going, !Task.isCancelled {
+            if let run = chat.going {
                 // The athlete has moved on to another question.
                 guard run.question == question else { return .gone }
                 progress.step = chat.reply?.step ?? "Thinking"
-                try? await Task.sleep(for: .milliseconds(500))
+            } else if !chat.isCheckingEnd {
+                if chat.isGone { return .gone }
+                // Lost from sight is not failed: the thread will tell.
+                if chat.loadProblem != nil { return .unknown }
+                return chat.problem == nil ? answer(to: question, in: chat) : .ended(.failed)
             }
-            if chat.problem == nil, chat.loadProblem == nil { return answer(to: question, in: chat) }
-            // Lost from sight is not failed: the thread tells.
-            try? await Task.sleep(for: .seconds(1))
-            await chat.refresh()
-            if chat.isRunning { continue }
-            if chat.isGone { return .gone }
-            if chat.loadProblem != nil { return .unknown }
-            return chat.problem == nil ? answer(to: question, in: chat) : .ended(.failed)
+            await news(in: chat)
         }
         return .unknown
     }
