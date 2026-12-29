@@ -22,6 +22,10 @@ export const env = createEnv({
 		NTFY_HOST: z.string().optional(),
 		NTFY_TOKEN: z.string().optional(),
 		APP_BASE_URL: z.string().optional(),
+		// Bearer-token access for the iOS app. Off unless both are set.
+		OIDC_ISSUER: z.url().optional(),
+		OIDC_AUDIENCE: z.string().optional(),
+		OIDC_PORT: z.coerce.number().default(3002),
 		OW_API_KEY: z.string().optional(),
 		OW_BASE_URL: z.string().optional(),
 	},

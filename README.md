@@ -136,4 +136,7 @@ Configure these environment variables:
 | `OPENROUTER_KEY` | AI trainer (OpenRouter) | OpenRouter API key |
 | `OLLAMA_CLOUD_KEY` | AI trainer (Ollama Cloud) | Ollama Cloud API key |
 | `OLLAMA_BASE_URL` | AI trainer (local Ollama) | Local Ollama instance URL |
+| `OIDC_ISSUER` | iOS app | Issuer URL of the Authentik provider, e.g. `https://auth.example.com/application/o/fit-analyzer-ios/`. Set together with `OIDC_AUDIENCE` |
+| `OIDC_AUDIENCE` | iOS app | Client ID of that provider |
+| `OIDC_PORT` | iOS app | Port of the Bearer-token API (default `3002`). Route a hostname without Authentik here, never to `PORT` |
 | `APP_BASE_URL` | Notifications | Public app URL used for deep links in ntfy clicks; no click link when absent |

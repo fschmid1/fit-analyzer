@@ -23,6 +23,7 @@ import {
 	runPlanRefreshTick,
 	startPlanRefreshScheduler,
 } from "./lib/planRefreshScheduler.js";
+import { startTokenListener } from "./lib/tokenListener.js";
 import { startIgpsportMirror } from "./lib/igpsportMirror.js";
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
 import { startActivityAnalysisWorker } from "./lib/activityAnalysis.js";
@@ -119,12 +120,17 @@ const port = env.PORT;
 
 const hostname = "0.0.0.0";
 
+// Allow long-running requests (e.g. LLM compaction) — 255 is the Bun maximum
+const idleTimeout = 255;
+
 console.log(`Server starting on http://${hostname}:${port}`);
+
+// Bearer-token API for clients that bypass the Authentik proxy, on its own port.
+startTokenListener(app, env, { hostname, idleTimeout });
 
 export default {
 	port,
 	hostname,
 	fetch: app.fetch,
-	// Allow long-running requests (e.g. LLM compaction) — 255 is the Bun maximum
-	idleTimeout: 255,
+	idleTimeout,
 };
