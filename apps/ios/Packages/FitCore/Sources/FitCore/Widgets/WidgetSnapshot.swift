@@ -18,6 +18,17 @@ public struct WidgetSnapshot: Codable, Equatable, Sendable {
         self.updatedAt = updatedAt
     }
 
+    /// With the plan `shown` has of the same day, when the calendar did not
+    /// answer this time.
+    public func keepingPlan(of shown: WidgetSnapshot?) -> WidgetSnapshot {
+        guard let today, today.plan.status == .unavailable, let known = shown?.today, known.date == today.date,
+            known.plan.status == .ready
+        else { return self }
+        var kept = self
+        kept.today?.plan = known.plan
+        return kept
+    }
+
     /// Whether widgets that show `shown` have to be drawn again for this. The
     /// age alone is a reason only once an hour, because iOS limits how often an
     /// app may redraw them.

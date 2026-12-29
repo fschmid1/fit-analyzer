@@ -77,7 +77,7 @@ final class WidgetFeature: AccountFeature {
         do {
             let stored = try store.read()
             let shown = stored.flatMap { try? JSONDecoder().decode(WidgetSnapshot.self, from: $0) }
-            guard let snapshot else {
+            guard let snapshot = snapshot?.keepingPlan(of: shown) else {
                 guard stored != nil else { return }
                 try store.write(nil)
                 return store.reloadWidgets()

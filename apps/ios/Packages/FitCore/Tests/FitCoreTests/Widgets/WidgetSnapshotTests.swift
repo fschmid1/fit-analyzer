@@ -72,6 +72,19 @@ struct WidgetSnapshotTests {
         }
     }
 
+    @Test func aCalendarThatDoesNotAnswerLeavesTheKnownPlan() {
+        let ready = TodayPlan(status: .ready, workouts: [workout("Ride", "17:00")])
+        let shown = WidgetSnapshot(today: today(ready), updatedAt: .now)
+        func kept(_ status: TodayPlanStatus, date: String = "2026-12-29") -> TodayPlan? {
+            WidgetSnapshot(today: today(TodayPlan(status: status), date: date), updatedAt: .now)
+                .keepingPlan(of: shown).today?.plan
+        }
+        #expect(kept(.unavailable) == ready)
+        #expect(kept(.unavailable, date: "2026-12-30")?.status == .unavailable)
+        #expect(kept(.notConnected)?.status == .notConnected)
+        #expect(kept(.ready)?.workouts == [])
+    }
+
     @Test func saysHowOldItIs() throws {
         let updated = try at("2026-12-29T07:20:00Z")
         let snapshot = WidgetSnapshot(today: today(TodayPlan(status: .ready), asOf: "2026-12-27"), updatedAt: updated)

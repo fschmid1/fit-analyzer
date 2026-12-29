@@ -53,8 +53,12 @@ private struct PlannedWorkoutView: View {
             Label("\(workout.startTime) \(workout.title)", systemImage: workout.sport.icon).privacySensitive()
         case .accessoryRectangular:
             VStack(alignment: .leading) {
-                Label(workout.title, systemImage: workout.sport.icon).font(.headline).widgetAccentable()
-                Text(time)
+                Text(workout.title).font(.headline).widgetAccentable()
+                // Beside the title it would cost a third of the width.
+                HStack(spacing: 4) {
+                    Image(systemName: workout.sport.icon).imageScale(.small).accessibilityLabel(workout.sport.label)
+                    Text(time)
+                }
                 if let detail = workout.target ?? more ?? day.age { Text(detail).foregroundStyle(.secondary) }
             }
             .lineLimit(1)

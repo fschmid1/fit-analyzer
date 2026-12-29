@@ -49,8 +49,12 @@ private struct LoadView: View {
     }
 
     private var inline: some View {
-        let parts = [form.map { "Form \($0)" }] + facts.prefix(form == nil ? 2 : 1).map { "\($0.short) \($0.value)" }
-        return Label(parts.compactMap { $0 }.joined(separator: " · "), systemImage: "waveform.path.ecg")
+        let parts = (form.map { ["Form \($0)"] } ?? []) + facts.map { "\($0.short) \($0.value)" }
+        // The date beside it leaves room for one or two.
+        return ViewThatFits {
+            Label(parts.prefix(2).joined(separator: " · "), systemImage: "waveform.path.ecg")
+            Label(parts[0], systemImage: "waveform.path.ecg")
+        }
     }
 
     private var circular: some View {
@@ -68,14 +72,19 @@ private struct LoadView: View {
     private var rectangular: some View {
         VStack(alignment: .leading) {
             if let form, let load = day.load {
-                Text("Form \(form), \(load.form)").font(.headline).widgetAccentable()
+                ViewThatFits(in: .horizontal) {
+                    Text("Form \(form), \(load.form)")
+                    Text("Form \(form)")
+                }
+                .font(.headline).widgetAccentable()
             }
             ForEach(facts.prefix(form == nil ? 3 : 2)) { fact in
                 HStack(spacing: 4) {
                     Text(fact.name)
                     Text(fact.value).fontWeight(.semibold)
-                    if let icon = fact.icon { Image(systemName: icon).accessibilityLabel(fact.status) }
+                    if let icon = fact.icon { Image(systemName: icon).imageScale(.small).accessibilityLabel(fact.status) }
                 }
+                .font(.subheadline)
             }
         }
         .lineLimit(1).minimumScaleFactor(0.7)
