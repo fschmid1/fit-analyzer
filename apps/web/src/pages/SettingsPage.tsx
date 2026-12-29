@@ -1,13 +1,12 @@
 import { useEffect } from "react";
+import { AppleHealthStatus } from "../components/AppleHealthStatus";
 import { AthleteProfileSettings } from "../components/AthleteProfileSettings";
 import { CoachInstructionsSettings } from "../components/CoachInstructionsSettings";
 import { CoachModelSettings } from "../components/CoachModelSettings";
 import { CoachVerbositySettings } from "../components/CoachVerbositySettings";
 import { GoogleCalendarConnect } from "../components/GoogleCalendarConnect";
-import { HealthAutoExportSettings } from "../components/HealthAutoExportSettings";
 import { IgpsportConnect } from "../components/IgpsportConnect";
 import { IntervalsIcuConnect } from "../components/IntervalsIcuConnect";
-import { OpenwearablesSettings } from "../components/OpenwearablesSettings";
 import { PlanRefreshSettingsCard } from "../components/PlanRefreshSettingsCard";
 import { ProactiveCoachSettings } from "../components/ProactiveCoachSettings";
 import { ProfileChangelogCard } from "../components/ProfileChangelogCard";
@@ -48,10 +47,8 @@ function DomainBody({
 			return <IgpsportConnect />;
 		case "calendar":
 			return <GoogleCalendarConnect />;
-		case "openwearables":
-			return <OpenwearablesSettings />;
-		case "hae":
-			return <HealthAutoExportSettings />;
+		case "appleHealth":
+			return <AppleHealthStatus />;
 		case "profile":
 			return <AthleteProfileSettings />;
 		case "zones":

@@ -115,7 +115,7 @@ describe("ride matching", () => {
 			],
 			sessions: [],
 			timezone: "Europe/Zurich",
-			intervalsIcuConnected: false,
+			sessionsKnown: false,
 		});
 		expect(matched).toHaveLength(0);
 
@@ -129,7 +129,7 @@ describe("ride matching", () => {
 			],
 			sessions: [],
 			timezone: "Europe/Zurich",
-			intervalsIcuConnected: false,
+			sessionsKnown: false,
 		});
 		expect(unmatched.map((w) => w.focus)).toEqual(["Threshold 4×8"]);
 	});
@@ -143,7 +143,7 @@ describe("sport normalization", () => {
 		expect(sportsEquivalent("Run", "Swim")).toBe(false);
 	});
 
-	it("matches non-rides only when intervals.icu is connected", () => {
+	it("matches non-rides only when the sessions of the day are known", () => {
 		const plan = [workout({ sport: "WeightTraining", focus: "Strength" })];
 		expect(
 			findUnmatchedPlannedWorkouts({
@@ -152,7 +152,7 @@ describe("sport normalization", () => {
 				activities: [],
 				sessions: [],
 				timezone: "UTC",
-				intervalsIcuConnected: false,
+				sessionsKnown: false,
 			}),
 		).toHaveLength(0);
 
@@ -163,7 +163,7 @@ describe("sport normalization", () => {
 				activities: [],
 				sessions: [{ date: "2026-12-15", sport: "Crossfit" }],
 				timezone: "UTC",
-				intervalsIcuConnected: true,
+				sessionsKnown: true,
 			}),
 		).toHaveLength(0);
 
@@ -174,7 +174,7 @@ describe("sport normalization", () => {
 				activities: [],
 				sessions: [],
 				timezone: "UTC",
-				intervalsIcuConnected: true,
+				sessionsKnown: true,
 			}),
 		).toHaveLength(1);
 	});

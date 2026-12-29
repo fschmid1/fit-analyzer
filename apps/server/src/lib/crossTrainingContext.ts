@@ -92,7 +92,7 @@ export function formatCrossTrainingSessions(
 	return [
 		"",
 		"## Cross-Training Sessions",
-		"Completed non-ride sessions imported from intervals.icu as summaries (no per-second data). Notes and tags are the athlete's own intervals.icu text. Use them to judge total load, recovery and scheduling; never analyse one like a ride.",
+		"Completed non-ride sessions from intervals.icu and Apple Health as summaries (no per-second data). Notes and tags are the athlete's own text. A session without a load has none reported; that does not make it easy. Use them to judge total load, recovery and scheduling; never analyse one like a ride.",
 		...lines,
 		...aggregateLines,
 		"",

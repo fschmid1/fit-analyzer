@@ -8,7 +8,6 @@ import {
 	type SyncResult,
 	type StravaEventsPage,
 	type WahooStatus,
-	type HaeStatus,
 	type ProfileChangesResponse,
 	type UserSettingsPatch,
 	type IntervalsIcuSyncResult,
@@ -32,12 +31,10 @@ import {
 	type IntervalsIcuStatus,
 	type HealthData,
 	type HealthHistoryEntry,
+	type HealthSyncStatus,
 	type HeatmapResponse,
-	type HealthAutoExportSettings,
-	type HealthSource,
 	type Interval,
 	type ModelEntry,
-	type OpenwearablesSettings,
 	type ParsedActivity,
 	type PlanRefreshLogEntry,
 	type PlanRefreshLogResponse,
@@ -83,7 +80,6 @@ export type {
 	SyncResult,
 	StravaEventsPage,
 	WahooStatus,
-	HaeStatus,
 	ProfileChangesResponse,
 	UserSettingsPatch,
 };
@@ -230,7 +226,7 @@ export async function fetchActivities(): Promise<ActivityListItem[]> {
 	return data.activities;
 }
 
-/** Completed non-ride sessions (gym, runs, swims) imported from intervals.icu. */
+/** Completed non-ride sessions (gym, runs, swims) from intervals.icu and Apple Health. */
 export async function fetchTrainingSessions(): Promise<CrossTrainingSession[]> {
 	const data = await request<{ sessions: CrossTrainingSession[] }>(
 		"/sessions",
@@ -1157,26 +1153,14 @@ export async function sendProactiveTestNotification(): Promise<void> {
 	);
 }
 
-// ─── Health Auto Export ────────────────────────────────────────────────────
+// ─── Apple Health ──────────────────────────────────────────────────────────
 
-export async function fetchHaeStatus(): Promise<HaeStatus> {
+export async function fetchHealthSyncStatus(): Promise<HealthSyncStatus> {
 	return request(
-		"/health-auto-export/status",
+		"/health/sync",
 		undefined,
-		"Failed to fetch HAE status",
+		"Failed to load the Apple Health status",
 	);
-}
-
-export async function generateHaeKey(): Promise<{ apiKey: string }> {
-	return request(
-		"/health-auto-export/generate-key",
-		{ method: "POST" },
-		"Failed to generate key",
-	);
-}
-
-export async function clearHaeSettings(): Promise<void> {
-	await request("/health-auto-export", { method: "DELETE" }, "Failed to clear");
 }
 
 // ─── Zone overrides ────────────────────────────────────────────────────────

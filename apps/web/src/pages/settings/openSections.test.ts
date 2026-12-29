@@ -3,21 +3,28 @@ import { selectSection, toggleSection } from "./openSections";
 
 describe("open settings sections", () => {
 	it("toggles rows independently, the latest one last", () => {
-		expect(toggleSection(["profile"], "hae")).toEqual(["profile", "hae"]);
-		expect(toggleSection(["profile", "hae"], "profile")).toEqual(["hae"]);
-		expect(toggleSection(["hae"], "hae")).toEqual([]);
+		expect(toggleSection(["profile"], "appleHealth")).toEqual([
+			"profile",
+			"appleHealth",
+		]);
+		expect(toggleSection(["profile", "appleHealth"], "profile")).toEqual([
+			"appleHealth",
+		]);
+		expect(toggleSection(["appleHealth"], "appleHealth")).toEqual([]);
 	});
 
 	it("replaces only the section in the pane", () => {
-		expect(selectSection(["profile"], "hae")).toEqual(["hae"]);
-		expect(selectSection(["profile", "hae"], "zones")).toEqual([
+		expect(selectSection(["profile"], "appleHealth")).toEqual(["appleHealth"]);
+		expect(selectSection(["profile", "appleHealth"], "zones")).toEqual([
 			"profile",
 			"zones",
 		]);
-		expect(selectSection(["profile", "hae"], "profile")).toEqual(["profile"]);
-		expect(selectSection(["profile", "hae"], "hae")).toEqual([
+		expect(selectSection(["profile", "appleHealth"], "profile")).toEqual([
 			"profile",
-			"hae",
+		]);
+		expect(selectSection(["profile", "appleHealth"], "appleHealth")).toEqual([
+			"profile",
+			"appleHealth",
 		]);
 	});
 });

@@ -7,11 +7,8 @@ import type {
 	ActivityStats,
 	AthleteProfile,
 	CoachModelSettings,
-	HealthAutoExportSettings,
 	HealthData,
 	HealthHistoryEntry,
-	HealthSource,
-	OpenwearablesSettings,
 	PlanRefreshSettings,
 	ProfileChangeEntry,
 	StravaClubEvent,
@@ -38,10 +35,8 @@ export interface UserSettingsResponse {
 	coachInstructions: string;
 	coachOnboarded: boolean;
 	favoriteModels: string[];
-	openwearables: OpenwearablesSettings;
 	planRefresh: PlanRefreshSettings;
 	proactive: ProactiveSettings;
-	healthAutoExport: HealthAutoExportSettings;
 	athleteProfile: AthleteProfile;
 	stravaAutoDescription: StravaDescriptionMode;
 }
@@ -55,7 +50,7 @@ export interface AthleteEstimatesResponse {
 export interface StatsResponse {
 	health: HealthData | null;
 	activityStats: ActivityStats;
-	sourceUsed: "openwearables" | "health_auto_export" | null;
+	/** When the iOS app last uploaded Apple Health data. */
 	lastSyncAt: string | null;
 	history: HealthHistoryEntry[];
 	estimatedFtp: number | null;
@@ -93,12 +88,6 @@ export interface WahooStatus {
 	webhookEnabled?: boolean | null;
 }
 
-export interface HaeStatus {
-	configured: boolean;
-	lastSyncAt?: string | null;
-	healthSource?: HealthSource;
-}
-
 export interface ProfileChangesResponse {
 	entries: ProfileChangeEntry[];
 }
@@ -112,8 +101,6 @@ export type UserSettingsPatch = UpdateAthleteProfileBody & {
 	coachVerbosity?: CoachVerbosity;
 	coachInstructions?: string;
 	favoriteModels?: string[];
-	owUserId?: string;
-	healthSource?: HealthSource;
 	planRefreshEnabled?: boolean;
 	proactive?: UpdateProactiveSettingsBody;
 	stravaAutoDescription?: StravaDescriptionMode;

@@ -6,10 +6,7 @@ import {
 	type RideMetricsRow,
 } from "./rideMetrics.js";
 
-/**
- * Minimal shape the VO₂max estimate needs. Both `HealthData` and
- * `HealthContext` (returned by OW/HAE clients) satisfy this.
- */
+/** What the VO₂max estimate needs of `HealthData`. */
 type Vo2maxSource = {
 	rhr: { current: number | null } | null;
 	bodyComposition: { weightKg: number | null; asOf: string | null } | null;

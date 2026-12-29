@@ -24,7 +24,7 @@ import { loadHistoryVariant, saveHistoryVariant } from "../lib/storage";
 
 interface ActivityHistoryProps {
 	activities: ActivityListItem[];
-	/** Completed non-ride sessions (gym, runs, swims) from intervals.icu. */
+	/** Completed non-ride sessions (gym, runs, swims) from intervals.icu and Apple Health. */
 	sessions: CrossTrainingSession[];
 	loading: boolean;
 	onSelect: (id: string) => void;

@@ -9,13 +9,11 @@ import {
 	loadActivitiesInWindowForUser,
 	loadMissedWorkoutContext,
 	loadSessionsInWindow,
+	type MissedWorkoutLoaderDeps,
 	type ProactiveSessionSummary,
 } from "./proactiveActivityQueries.js";
-import { isIntervalsIcuConnected } from "./planTargets.js";
-import {
-	hasHealthForLocalDate,
-	isOpenWearablesFreshnessSource,
-} from "./athleteHealthContext.js";
+import { hasHealthForLocalDate } from "./athleteHealthContext.js";
+import { hasSessionSource } from "./sessionCoverage.js";
 import { proactiveWorkoutKey } from "./proactiveMatching.js";
 import { readProactivePlan } from "./proactivePlanContext.js";
 import { flushAllPendingPushes } from "./proactivePush.js";
@@ -41,8 +39,6 @@ export interface ProactiveSchedulerDeps {
 	checkinRepo: CoachCheckinRepo;
 	readPlan: typeof readProactivePlan;
 	hasHealth: (userId: string, localDate: string, timezone: string) => boolean;
-	fetchOpenWearablesHealth: (userId: string) => Promise<unknown>;
-	shouldFetchOpenWearables: (userId: string) => boolean;
 	loadActivitiesInWindow: (
 		userId: string,
 		oldest: string,
@@ -53,7 +49,7 @@ export interface ProactiveSchedulerDeps {
 		oldest: string,
 		newest: string,
 	) => ProactiveSessionSummary[];
-	isIntervalsIcuConnected: (userId: string) => boolean;
+	areSessionsKnown: MissedWorkoutLoaderDeps["areSessionsKnown"];
 	pumpQueue: () => Promise<void>;
 	flushPushes: () => Promise<void>;
 	now?: () => Date;
@@ -86,25 +82,13 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 			return;
 		}
 
-		let fresh = deps.hasHealth(candidate.userId, today, timezone);
-		if (!fresh && deps.shouldFetchOpenWearables(candidate.userId)) {
-			try {
-				await deps.fetchOpenWearablesHealth(candidate.userId);
-			} catch (error) {
-				console.warn(
-					`[proactive] OpenWearables fetch failed for ${candidate.userId}:`,
-					error,
-				);
-			}
-			fresh = deps.hasHealth(candidate.userId, today, timezone);
-		}
-		if (!fresh) return;
+		if (!deps.hasHealth(candidate.userId, today, timezone)) return;
 
 		enqueueReadiness(candidate.userId, {
 			triggerRepo: deps.triggerRepo,
 			settingsRepo: deps.settingsRepo,
 			getTimezone: () => timezone,
-			hasHealth: () => fresh,
+			hasHealth: () => true,
 			now: nowDate,
 		});
 	}
@@ -228,14 +212,11 @@ export const proactiveScheduler = createProactiveScheduler({
 	checkinRepo: coachCheckinRepo,
 	readPlan: readProactivePlan,
 	hasHealth: hasHealthForLocalDate,
-	fetchOpenWearablesHealth: async (userId) => {
-		const { getRawHealthContext } = await import("./owClient.js");
-		return getRawHealthContext(userId);
-	},
-	shouldFetchOpenWearables: isOpenWearablesFreshnessSource,
 	loadActivitiesInWindow: loadActivitiesInWindowForUser,
 	loadSessionsInWindow,
-	isIntervalsIcuConnected,
+	// The runner looks again later, and more strictly: the phone may upload
+	// yesterday's workouts only in the course of the morning.
+	areSessionsKnown: hasSessionSource,
 	pumpQueue: () => coachTriggerQueue.pump(),
 	flushPushes: flushAllPendingPushes,
 });

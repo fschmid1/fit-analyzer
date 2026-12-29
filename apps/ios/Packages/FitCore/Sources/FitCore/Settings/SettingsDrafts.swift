@@ -235,18 +235,3 @@ public struct PlanRefreshDraft: SettingsDraft {
         return patch
     }
 }
-
-public struct OpenWearablesDraft: SettingsDraft {
-    public var userId: String
-
-    public init(_ settings: UserSettingsResponse) { userId = settings.openwearables.owUserId ?? "" }
-
-    public var problem: String? { nil }
-
-    /// An empty id turns the integration off.
-    public func patch(from base: Self) -> UserSettingsPatch {
-        var patch = UserSettingsPatch()
-        patch.owUserId = change(userId, from: base.userId)
-        return patch
-    }
-}

@@ -52,9 +52,6 @@ public struct WebAddress: Equatable, Sendable {
         }
     }
 
-    /// Where the Health Auto Export app sends its data.
-    public var healthAutoExport: URL { api("health-auto-export") }
-
     private func api(_ path: String...) -> URL {
         path.reduce(origin.appending(path: "api")) { $0.appending(path: $1) }
     }

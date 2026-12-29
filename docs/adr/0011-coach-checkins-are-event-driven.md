@@ -60,8 +60,9 @@ check-ins** produced from real training facts by **Coach triggers**:
   generic so health numbers never leave the app through ntfy.
 - **Freshness is source-derived.** `hasHealthForLocalDate` reads the persisted
   `health_daily_history` snapshot for the local date and qualifies only a sleep
-  night, resting HR or HRV; daytime heart-rate readings, body composition,
-  temperature and current-only OpenWearables body summaries do not qualify.
+  night, resting HR or HRV; daytime heart-rate readings, weight and temperature
+  do not qualify. The snapshot comes from the iOS app, and its upload is what
+  sets off the readiness trigger (ADR-0013).
 
 ## Considered Options
 
@@ -87,8 +88,10 @@ check-ins** produced from real training facts by **Coach triggers**:
   and health preconditions all pass; pre-model skips never call the provider.
 - Readiness and missed checks depend on the training timezone; without a
   connected plan target or timezone they stay silent.
-- Non-ride missed checks require intervals.icu connected because it is the only
-  source of Cross-training sessions (ADR-0006); the settings card states this.
+- Non-ride missed checks need a source of Cross-training sessions: intervals.icu
+  connected, or the iOS app having sent a workout before and uploaded since the
+  day ended (ADR-0013). Otherwise the check is skipped, because a missing session
+  could just be one we were not told about. The settings card states this.
 - Dismissed check-ins and terminal triggers are pruned after 90 days.
 - `formatPlanWorkoutsForPrompt` and read-only Training-state/plan guidance keep
   proactive prompts free of write-tool instructions and second plan reads.

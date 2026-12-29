@@ -165,6 +165,10 @@ export function sessionTitle(session: CrossTrainingSession): string {
 		: sportLabel(session.sport);
 }
 
+export function sessionSource(session: CrossTrainingSession): string {
+	return session.source === "apple-health" ? "Apple Health" : "intervals.icu";
+}
+
 export function entryTitle(entry: HistoryEntry): string {
 	return entry.kind === "ride" ? "Ride" : sessionTitle(entry.session);
 }
