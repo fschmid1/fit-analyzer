@@ -5,7 +5,7 @@ import UserNotifications
 struct FitAnalyzerApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var app = AppModel()
+    private let app = AppModel.shared
 
     var body: some Scene {
         WindowGroup {
@@ -16,7 +16,16 @@ struct FitAnalyzerApp: App {
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             UserDefaults.standard.set(phase != .background, forKey: LogKey.isForeground)
-            if phase == .active { Task { await app.activate() } }
+            switch phase {
+            case .active: Task { await app.activate() }
+            case .background:
+                let assertion = BackgroundAssertion(name: "Leaving")
+                Task {
+                    await app.updateFeatures(.leaving)
+                    assertion.end()
+                }
+            default: break
+            }
         }
     }
 

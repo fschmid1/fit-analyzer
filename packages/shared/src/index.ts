@@ -99,6 +99,14 @@ export type {
 } from "./types.js";
 
 export type {
+	HealthSyncBody,
+	HealthSyncDay,
+	HealthSyncSleep,
+	HealthSyncStatus,
+	HealthSyncWorkout,
+} from "./healthSync.js";
+
+export type {
 	CheckinKind,
 	CheckinStatus,
 	CheckinPushStatus,

@@ -8,7 +8,8 @@ struct ProbeEntry: TimelineEntry {
 
     static func current() -> ProbeEntry {
         do {
-            return ProbeEntry(date: .now, value: try SharedStore.read(), failed: false)
+            let value = try SharedStore.read("probe").map { String(decoding: $0, as: UTF8.self) }
+            return ProbeEntry(date: .now, value: value ?? "Nothing written yet", failed: value == nil)
         } catch {
             return ProbeEntry(date: .now, value: error.localizedDescription, failed: true)
         }
@@ -57,7 +58,7 @@ struct ProbeWidget: Widget {
             ProbeWidgetView(entry: entry)
         }
         .configurationDisplayName("FIT Probe")
-        .description("Shows the value the app wrote to the App Group.")
+        .description("Shows the value the app wrote to the shared Keychain.")
         .supportedFamilies([.systemSmall, .systemMedium])
     }
 }

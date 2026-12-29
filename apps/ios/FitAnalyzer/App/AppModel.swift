@@ -19,6 +19,14 @@ enum SettingKey {
 /// refresh token.
 @MainActor @Observable
 final class AppModel {
+    /// The one of the running app. Background tasks and App Intents start
+    /// without a scene, so it does not belong to the view tree.
+    static let shared: AppModel = {
+        let app = AppModel()
+        app.features = makeFeatures(app)
+        return app
+    }()
+
     enum State {
         case starting
         case signedOut
@@ -60,6 +68,10 @@ final class AppModel {
     @ObservationIgnored private let exportFolder: URL
     @ObservationIgnored private var store: FitStore?
     @ObservationIgnored private var sessionEvents: Task<Void, Never>?
+    @ObservationIgnored private var isSigningOut = false
+    @ObservationIgnored private var starting: Task<Void, Never>?
+    /// Set once, before the start.
+    @ObservationIgnored var features: [any AccountFeature] = []
 
     /// The parameters are for tests.
     init(
@@ -76,9 +88,15 @@ final class AppModel {
         self.exportFolder = exportFolder
     }
 
-    /// Picks up where the last launch ended. Later calls do nothing.
+    /// Picks up where the last launch ended. Whoever comes later waits for the
+    /// same start: a scene, a background task and an intent can all ask.
     func start() async {
-        guard state == .starting else { return }
+        let start = starting ?? Task { await performStart() }
+        starting = start
+        await start.value
+    }
+
+    private func performStart() async {
         account = defaults.string(forKey: SettingKey.account)
         let wasSignedIn = defaults.bool(forKey: SettingKey.wasSignedIn)
         do {
@@ -91,12 +109,12 @@ final class AppModel {
         }
         if state == .signedIn {
             defaults.set(true, forKey: SettingKey.wasSignedIn)
-            await activate()
         }
     }
 
     /// Fetches the little that is shown outside the screens.
     func activate() async {
+        await start()
         guard state == .signedIn, let connection else { return }
         if account == nil, let me = try? await connection.client.send(API.Me.get()),
             connection.id == self.connection?.id
@@ -104,7 +122,20 @@ final class AppModel {
             setAccount(me.username)
         }
         await refreshUnreadCheckins()
+        await updateFeatures(.active)
     }
+
+    /// For the moments nobody looks at a screen, and at the end of `activate`.
+    func updateFeatures(_ moment: UpdateMoment) async {
+        guard state == .signedIn, !isSigningOut, let connection else { return }
+        await withTaskGroup(of: Void.self) { group in
+            for feature in features { group.addTask { await feature.update(connection, moment) } }
+        }
+    }
+
+    /// Whether `connection` still is the one of the account that is signed in.
+    /// No longer from the moment a sign-out begins.
+    func isCurrent(_ connection: Connection) -> Bool { !isSigningOut && connection.id == self.connection?.id }
 
     func profileChanged() { profileChanges += 1 }
 
@@ -154,7 +185,7 @@ final class AppModel {
             if state != .signedOut { try? await signOut() }
             let connection = try await connect()
             // Signed out, the server may be another one by now.
-            await store?.wipe()
+            await wipe()
             try await connection.session.signIn(with: tokens)
             setAccount(username)
         }
@@ -162,6 +193,7 @@ final class AppModel {
         state = .signedIn
         signIns += 1
         await refreshUnreadCheckins()
+        Task { await updateFeatures(.active) }
     }
 
     /// Forgets the account and everything of it: the cache, the open screens
@@ -169,7 +201,9 @@ final class AppModel {
     /// its session, so that what still runs for the account can neither send
     /// nor show anything later.
     func signOut() async throws {
+        isSigningOut = true
         defer {
+            isSigningOut = false
             sessionEvents?.cancel()
             connection?.coach.reset()
             connection?.exports.close()
@@ -187,10 +221,15 @@ final class AppModel {
         do {
             try await session?.signOut()
         } catch {
-            await store?.wipe()
+            await wipe()
             throw error
         }
+        await wipe()
+    }
+
+    private func wipe() async {
         await store?.wipe()
+        for feature in features { await feature.forgetAccount() }
     }
 
     private func setAccount(_ username: String?) {

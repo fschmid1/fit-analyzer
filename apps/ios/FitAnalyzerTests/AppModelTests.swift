@@ -74,6 +74,36 @@ struct AppModelTests {
         return try connection().exports.write(Data(), name: "Chat.md")
     }
 
+    private final class RecordingFeature: AccountFeature {
+        private(set) var log: [String] = []
+        var isCurrent: () -> Bool = { false }
+
+        func update(_ connection: AppModel.Connection, _ moment: UpdateMoment) async { log.append("\(moment)") }
+        func forgetAccount() async { log.append(isCurrent() ? "forgets too late" : "forget") }
+    }
+
+    @Test func featuresFollowTheAccount() async throws {
+        let feature = RecordingFeature()
+        app.features = [feature]
+        await app.updateFeatures(.background)
+        #expect(feature.log.isEmpty)
+
+        try await signIn("alex")
+        try await wait("The feature starts") { feature.log == ["forget", "active"] }
+        let connection = try connection()
+        feature.isCurrent = { [app] in app.isCurrent(connection) }
+        #expect(app.isCurrent(connection))
+
+        // The same account goes on, another one starts anew.
+        try await expire()
+        await app.updateFeatures(.background)
+        try await signIn("alex")
+        try await wait("It goes on") { feature.log == ["forget", "active", "active"] }
+        try await signIn("sam")
+        try await wait("It starts anew") { feature.log == ["forget", "active", "active", "forget", "forget", "active"] }
+        #expect(!app.isCurrent(connection))
+    }
+
     @Test func anotherAccountFindsNothingOfTheLast() async throws {
         try await signIn("alex")
         #expect(app.unreadCheckins == 3)

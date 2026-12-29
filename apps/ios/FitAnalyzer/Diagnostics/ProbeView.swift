@@ -104,9 +104,9 @@ struct ProbeView: View {
 
     private func writeWidgetValue() async throws -> String {
         let value = String(Int.random(in: 1000...9999))
-        let groupID = try SharedStore.write(value)
+        try SharedStore.write(Data(value.utf8), for: "probe")
         WidgetCenter.shared.reloadAllTimelines()
-        return "Wrote \(value) to \(groupID). The widget passes only if it shows \(value) too."
+        return "Wrote \(value) to \(SharedStore.group). The widget passes only if it shows \(value) too."
     }
 
     private func notify() async throws -> String {

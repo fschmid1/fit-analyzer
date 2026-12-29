@@ -16,8 +16,14 @@ struct SigningInfo {
         expires = profile?["ExpirationDate"] as? Date
     }
 
-    var appGroups: [String] {
-        entitlements["com.apple.security.application-groups"] as? [String] ?? []
+    /// What iOS puts in front of the app's Keychain groups, "TEAM123456.". The
+    /// profile knows it best, because re-signing changes the team; without one,
+    /// as in the simulator, the team of the build counts.
+    var appIDPrefix: String {
+        guard let id = entitlements["application-identifier"] as? String, let dot = id.firstIndex(of: ".") else {
+            return Bundle.main.object(forInfoDictionaryKey: "AppIdentifierPrefix") as? String ?? ""
+        }
+        return String(id[...dot])
     }
 
     /// The profile is a signed CMS container with a plain XML plist inside.

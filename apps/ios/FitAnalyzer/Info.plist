@@ -18,6 +18,8 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>AppIdentifierPrefix</key>
+	<string>$(AppIdentifierPrefix)</string>
 	<key>CFBundleDisplayName</key>
 	<string>FIT Analyzer</string>
 	<key>LSRequiresIPhoneOS</key>
@@ -50,7 +52,54 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSHealthShareUsageDescription</key>
-	<string>Reads sleep and heart rate variability to check that health sync works on this build.</string>
+	<string>Sleep, heart rate, HRV, weight and workouts go to your FIT Analyzer server, where the coach and the statistics use them.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlocks FIT Analyzer.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Takes photos to send to your coach.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Listens while you dictate a message to your coach.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Turns what you dictate into text.</string>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<false/>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>FIT activity</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.garmin.fit</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.garmin.fit</string>
+			<key>UTTypeDescription</key>
+			<string>FIT activity</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.data</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>fit</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 </dict>
 </plist>

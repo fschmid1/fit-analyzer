@@ -87,6 +87,15 @@ extension API {
         public static func stats(start: String, end: String) -> Endpoint<StatsResponse> {
             Endpoint(.get, "health", query: .dateRange(start: start, end: end), timeout: 60)
         }
+
+        public static func syncStatus() -> Endpoint<HealthSyncStatus> {
+            Endpoint(.get, "health", "sync")
+        }
+
+        /// Uploads days and workouts from Apple Health. Safe to repeat.
+        public static func sync(_ body: HealthSyncBody) -> Endpoint<HealthSyncStatus> {
+            Endpoint(.post, "health", "sync", body: .json(body), timeout: 60)
+        }
     }
 }
 
