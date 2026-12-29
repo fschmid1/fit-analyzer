@@ -29,6 +29,7 @@ struct UploadBanner: View {
         } icon: {
             Image(systemName: message.icon)
                 .foregroundStyle(message.isWarning ? Color(uiColor: ChartColor.orange) : .accentColor)
+                .accessibilityHidden(true)
         }
         .font(.footnote)
         if message.kind == .sending {
@@ -152,6 +153,15 @@ extension RideUploads {
 }
 
 extension View {
+    /// Puts banners above a navigation stack. As a safe area inset they would
+    /// cover its large title.
+    func below(@ViewBuilder _ banners: () -> some View) -> some View {
+        VStack(spacing: 0) {
+            banners()
+            self
+        }
+    }
+
     /// Reads out what the banner says, wherever VoiceOver is. Once for the app,
     /// because every tab has a banner.
     func announcesUploads(_ app: AppModel) -> some View {

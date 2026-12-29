@@ -79,7 +79,7 @@ struct SignInScreen: View {
             .navigationTitle("FIT Analyzer")
             .navigationDestination(for: Route.self) { _ in ProbeView() }
         }
-        .safeAreaInset(edge: .top) { UploadBanner() }
+        .below { UploadBanner() }
     }
 }
 

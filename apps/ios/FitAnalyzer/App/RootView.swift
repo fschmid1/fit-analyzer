@@ -49,11 +49,9 @@ private struct MainTabs: View {
         return NavigationStack(path: $router[path: tab]) {
             root().navigationDestination(for: Route.self, destination: destination)
         }
-        .safeAreaInset(edge: .top) {
-            VStack(spacing: 0) {
-                if app.state == .expired { SignInAgainBanner() }
-                UploadBanner()
-            }
+        .below {
+            if app.state == .expired { SignInAgainBanner() }
+            UploadBanner()
         }
         .tabItem { Label(title, systemImage: icon) }
         .tag(tab)
