@@ -163,6 +163,45 @@ struct FitLibraryTests {
         await #expect(throws: URLError.self) { try await library.deleteActivity("b") }
         try await library.deleteActivity("a")
         #expect(await library.cached(.activities)?.value.map(\.id) == ["b"])
-        set([:])
+    }
+
+    @Test func savedIntervalsAreInTheCacheToo() async throws {
+        let stored = """
+            {"id":"a","date":"2026-12-29","summary":{"date":"2026-12-29","totalTimerTime":60},"createdAt":"x",
+             "records":[],"laps":[],"intervals":[],"intervalMinutes":"","customRanges":[]}
+            """
+        let (client, set) = try StubServer.client(["GET /api/activities/a": (200, stored)])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        _ = try await library.refreshActivity("a")
+        let edit = UpdateIntervalsBody(intervals: [], intervalMinutes: "4", customRanges: [[0, 9]])
+        await #expect(throws: URLError.self) { try await library.saveIntervals("a", edit) }
+        #expect(await library.cached(.activity("a"))?.value.customRanges == [])
+
+        set(["PATCH /api/activities/a/intervals": (200, #"{"ok":true}"#)])
+        try await library.saveIntervals("a", edit)
+        #expect(await library.cached(.activity("a"))?.value.customRanges == [[0, 9]])
+    }
+
+    @Test func aReportGoesIntoTheLatestChatOrANewOne() async throws {
+        func thread(_ id: String, _ updated: String) -> String {
+            """
+            {"id":"\(id)","name":"N","activityId":"a","createdAt":"x","updatedAt":"\(updated)","messageCount":0,
+             "contextTokens":0}
+            """
+        }
+        let threads = "GET /api/trainer/threads/a"
+        let (client, set) = try StubServer.client([
+            threads: (200, #"{"threads":[\#(thread("new", "2026-12-29 09:00:00")),\#(thread("old", "2026-12-28 09:00:00"))]}"#),
+            "POST /api/trainer/history/new/messages": (200, "{}"),
+        ])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        #expect(try await library.sendReportToCoach("a", "Good", toolCalls: []) == "new")
+
+        set([
+            threads: (200, #"{"threads":[]}"#),
+            "POST /api/trainer/threads/a": (201, #"{"thread":\#(thread("made", "x"))}"#),
+            "POST /api/trainer/history/made/messages": (200, "{}"),
+        ])
+        #expect(try await library.sendReportToCoach("a", "Good", toolCalls: []) == "made")
     }
 }

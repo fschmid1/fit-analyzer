@@ -24,6 +24,8 @@ public struct Endpoint<Response: Decodable & Sendable>: Sendable {
     public var body: Body
     /// Seconds without any data before the request fails.
     public var timeout: TimeInterval
+    /// Error statuses that come with a normal response all the same.
+    public var answeringErrors: Set<Int> = []
 
     public init(
         _ method: HTTPMethod, _ path: String..., query: [URLQueryItem] = [], body: Body = .none,

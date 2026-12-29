@@ -34,6 +34,11 @@ public struct APIClient: Sendable {
         let (data, response) = try await authorized(endpoint) { request in
             try await urlSession.data(for: request, delegate: NoRedirects())
         }
+        if endpoint.answeringErrors.contains(response.statusCode),
+            let answer = try? Self.decode(Response.self, data, response)
+        {
+            return answer
+        }
         try Self.check(response, body: data)
         return try Self.decode(Response.self, data, response)
     }

@@ -63,6 +63,70 @@ extension FitLibrary {
         await forgetActivity(id, epoch: epoch)
     }
 
+    /// Saves the intervals of a ride, which replace the stored ones.
+    public func saveIntervals(_ id: String, _ body: UpdateIntervalsBody) async throws {
+        let epoch = await store.epoch
+        _ = try await client.send(API.Activities.updateIntervals(id, body))
+        await store.update(.activity(id), epoch: epoch) {
+            $0.intervals = body.intervals
+            $0.intervalMinutes = body.intervalMinutes
+            $0.customRanges = body.customRanges
+        }
+    }
+
+    /// Takes over a report that was watched until its end. The server stored
+    /// the same one.
+    public func keepReport(_ id: String, _ report: String, toolCalls: [UIToolCall]) async {
+        await store.update(.activity(id), epoch: await store.epoch) {
+            $0.analysis = report
+            $0.analysisToolCalls = toolCalls
+            $0.analysisStatus = .done
+            $0.analysisError = nil
+        }
+    }
+
+    /// Puts the report into the ride's most recent chat, or a new one, and
+    /// answers with the id of that chat.
+    public func sendReportToCoach(_ id: String, _ report: String, toolCalls: [UIToolCall]) async throws -> String {
+        let threads = try await client.send(API.Trainer.threads(id)).threads
+        // Both are written by the server in one format, so the texts compare.
+        let latest = threads.max { $0.updatedAt.rawValue < $1.updatedAt.rawValue }
+        let thread =
+            if let latest { latest } else {
+                try await client.send(API.Trainer.createThread(id, name: "Analysis follow-up")).thread
+            }
+        let messages = [
+            AppendedMessage(
+                id: UUID().uuidString.lowercased(), role: .user,
+                content: "Here is the generated analysis for this ride. Let's discuss it and dig deeper where useful."),
+            AppendedMessage(
+                id: UUID().uuidString.lowercased(), role: .assistant, content: report,
+                toolCalls: toolCalls.isEmpty ? nil : toolCalls),
+        ]
+        _ = try await client.send(API.Trainer.appendMessages(thread.id, AppendTrainerMessagesBody(messages: messages)))
+        return thread.id
+    }
+
+    /// The coach's check-in about a ride, once it has written one.
+    public func rideDebrief(_ id: String) async throws -> CoachCheckin? {
+        let query = CheckinQuery(limit: 1, kind: .rideDebrief, activityId: id)
+        return try await client.send(API.Coach.checkins(query)).checkins.first { $0.status != .dismissed }
+    }
+
+    public func stravaDescription(_ id: String) async throws -> StravaDescriptionPreview {
+        try await client.send(API.Activities.stravaDescription(id))
+    }
+
+    public func publishStravaDescription(
+        _ id: String, text: String?, force: Bool
+    ) async throws -> StravaDescriptionPublishResponse {
+        try await client.send(API.Activities.publishStravaDescription(id, text: text, force: force))
+    }
+
+    public func removeStravaDescription(_ id: String) async throws -> StravaDescriptionPublishResponse {
+        try await client.send(API.Activities.removeStravaDescription(id))
+    }
+
     private func forgetActivity(_ id: String, epoch: Int) async {
         await store.remove(.activity(id))
         await store.update(.activities, epoch: epoch) { $0.removeAll { $0.id == id } }
