@@ -181,7 +181,7 @@ struct WebConnectSection: View {
             Button {
                 if let address { sheet = WebSheet(url: address.connect(provider, reauthorize: reauthorize)) }
             } label: {
-                Label(title, systemImage: "link")
+                ActionLabel(title: title, icon: "link")
             }
             .disabled(address == nil)
             // On the button, not the section: a modifier there applies to
@@ -197,7 +197,9 @@ struct WebConnectSection: View {
                             + "that you are connected.")
             }
         }
-        if address == nil { WebAddressSection() }
+        // Also with an address: a half-typed one is valid already, and a wrong one
+        // can be corrected where it fails.
+        WebAddressSection()
     }
 }
 

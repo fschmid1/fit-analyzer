@@ -13,6 +13,11 @@ struct SettingsDraftTests {
         return String(decoding: try encoder.encode(patch), as: UTF8.self)
     }
 
+    @Test(arguments: [("vo2max", "VO2max"), ("time-trial", "Time trial"), ("gravel", "Gravel"), ("", "")])
+    func namesFocusAreas(area: String, title: String) {
+        #expect(ProfileDraft.focusTitle(area) == title)
+    }
+
     @Test func sendsOnlyWhatChanged() throws {
         let base = ProfileDraft(profile)
         var draft = base

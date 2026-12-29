@@ -45,6 +45,8 @@ struct IntervalsIcuScreen: View {
             SecureField("Paste your API key", text: $apiKey)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
+                .submitLabel(.go)
+                .onSubmit { if !hasNoKey { connect() } }
                 .accessibilityLabel("Personal API key")
         } header: {
             Text("Personal API key")
@@ -64,9 +66,11 @@ struct IntervalsIcuScreen: View {
         }
         Section {
             ActionButton(title: "Connect intervals.icu", icon: "key", runner: runner, name: "connect", action: connect)
-                .disabled(apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .disabled(hasNoKey)
         }
     }
+
+    private var hasNoKey: Bool { apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     private func connect() {
         let days = connectDays
@@ -233,21 +237,30 @@ struct IgpsportScreen: View {
                 .keyboardType(.emailAddress)
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-            SecureField("Password", text: $password).textContentType(.password)
-            ActionButton(title: "Connect iGPSPORT", icon: "key", runner: runner, name: "connect") {
-                runner.run("connect") {
-                    let body = ConnectIgpsportBody(
-                        username: username.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
-                    try await model.write { try await library.fetch(API.Igpsport.connect(body), as: .igpsport) }
-                    password = ""
-                    return try await sync()
-                }
-            }
-            .disabled(needsIntervals || username.trimmingCharacters(in: .whitespaces).isEmpty || password.isEmpty)
+            SecureField("Password", text: $password)
+                .textContentType(.password)
+                .submitLabel(.go)
+                .onSubmit { if canConnect { connect() } }
+            ActionButton(title: "Connect iGPSPORT", icon: "key", runner: runner, name: "connect", action: connect)
+                .disabled(!canConnect)
         } header: {
             Text("iGPSPORT account")
         } footer: {
             Text("iGPSPORT has no API keys, so your server stores the password to sign in for you.")
+        }
+    }
+
+    private var canConnect: Bool {
+        !needsIntervals && !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+    }
+
+    private func connect() {
+        runner.run("connect") {
+            let body = ConnectIgpsportBody(
+                username: username.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+            try await model.write { try await library.fetch(API.Igpsport.connect(body), as: .igpsport) }
+            password = ""
+            return try await sync()
         }
     }
 

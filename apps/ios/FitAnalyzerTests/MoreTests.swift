@@ -10,7 +10,7 @@ struct ScreenModelTests {
     private struct Broken: Error {}
 
     /// Lets a request wait until the test says so.
-    private final class Gate {
+    @MainActor private final class Gate {
         private var waiting: [CheckedContinuation<Void, Never>] = []
         private var isOpen = false
         func wait() async { if !isOpen { await withCheckedContinuation { waiting.append($0) } } }

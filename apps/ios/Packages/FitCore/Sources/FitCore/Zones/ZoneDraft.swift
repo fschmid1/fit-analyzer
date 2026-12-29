@@ -22,17 +22,35 @@ public struct ZoneDraft: Equatable, Sendable {
         return end.trimmingCharacters(in: .whitespaces)
     }
 
-    public var problem: String? {
+    /// The first number that cannot be saved. The index after the last zone is
+    /// the end of the top zone.
+    public struct Problem: Equatable, Sendable {
+        public let index: Int
+        public let text: String
+
+        public init(index: Int, text: String) {
+            self.index = index
+            self.text = text
+        }
+    }
+
+    public var problem: Problem? {
         let values = lowers.map(Self.whole)
         for (index, value) in values.enumerated() {
-            guard let value else { return "\(names[index]) needs a whole number to start at." }
+            guard let value else {
+                return Problem(index: index, text: "Needs a whole number to start at.")
+            }
             if index > 0, let previous = values[index - 1], value <= previous {
-                return "\(names[index]) must start above \(NumberText.field(previous)), where \(names[index - 1]) starts."
+                return Problem(
+                    index: index,
+                    text: "Must start above \(NumberText.field(previous)), where \(names[index - 1]) starts.")
             }
         }
         if !top.trimmingCharacters(in: .whitespaces).isEmpty, let last = values.last ?? nil {
             guard let end = Self.whole(top), end > last else {
-                return "\(names[names.count - 1]) must end above \(NumberText.field(last)), or have no end."
+                return Problem(
+                    index: names.count,
+                    text: "\(names[names.count - 1]) must end above \(NumberText.field(last)), or have no end.")
             }
         }
         return nil

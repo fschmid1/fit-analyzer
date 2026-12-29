@@ -203,33 +203,39 @@ private struct ZoneEditor: View {
 
     @ViewBuilder private func side(_ title: String, _ unit: String, _ draft: Binding<ZoneDraft>) -> some View {
         let names = draft.wrappedValue.names
+        let problem = draft.wrappedValue.problem
         if !names.isEmpty {
             Section {
                 ForEach(names.indices, id: \.self) { index in
-                    row(names[index], unit, start: draft.lowers[index], end: draft.wrappedValue.end(of: index))
+                    LabeledContent {
+                        field("Start", draft.lowers[index], label: "\(names[index]), start in \(unit)")
+                    } label: {
+                        Text(names[index])
+                        if problem?.index == index {
+                            problemText(problem)
+                        } else {
+                            let end = draft.wrappedValue.end(of: index)
+                            Text(end.isEmpty ? "no end" : "to \(end) \(unit)")
+                        }
+                    }
                 }
-                LabeledContent("Top zone ends at") {
+                LabeledContent {
                     field("No end", draft.top, label: "\(title), end of the top zone in \(unit)")
+                } label: {
+                    Text("Top zone ends at")
+                    if problem?.index == names.count { problemText(problem) }
                 }
             } header: {
                 Text("\(title), start of each zone in \(unit)")
             } footer: {
-                if let problem = draft.wrappedValue.problem {
-                    Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)
-                } else {
-                    Text("A zone ends where the next one starts.")
-                }
+                Text("A zone ends where the next one starts.")
             }
         }
     }
 
-    private func row(_ name: String, _ unit: String, start: Binding<String>, end: String) -> some View {
-        LabeledContent {
-            field("Start", start, label: "\(name), start in \(unit)")
-        } label: {
-            Text(name)
-            Text(end.isEmpty ? "no end" : "to \(end) \(unit)")
-        }
+    /// In the row itself: the keyboard covers the end of the form.
+    private func problemText(_ problem: ZoneDraft.Problem?) -> some View {
+        Text(problem?.text ?? "").foregroundStyle(.red)
     }
 
     private func field(_ prompt: String, _ text: Binding<String>, label: String) -> some View {

@@ -86,7 +86,7 @@ struct ActionButton: View {
     var body: some View {
         Button(role: role, action: action) {
             HStack {
-                Label(title, systemImage: icon)
+                ActionLabel(title: title, icon: icon, isDestructive: role == .destructive)
                 Spacer()
                 if runner.isRunning(name) { ProgressView() }
             }
@@ -117,5 +117,21 @@ struct LoadedPart<Value: Sendable, Content: View>: View {
         } else {
             ProgressView().frame(maxWidth: .infinity)
         }
+    }
+}
+
+/// Grey while its button is disabled. A form leaves such a label black, which
+/// looks like something to tap.
+struct ActionLabel: View {
+    let title: String
+    let icon: String
+    var isDestructive = false
+    @Environment(\.isEnabled) private var isEnabled
+
+    var body: some View {
+        Label(title, systemImage: icon)
+            .foregroundStyle(isEnabled ? (isDestructive ? Color.red : .accentColor) : .secondary)
+            // The icon follows the tint of the list instead.
+            .tint(isEnabled ? (isDestructive ? Color.red : .accentColor) : .secondary)
     }
 }

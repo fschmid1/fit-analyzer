@@ -32,6 +32,10 @@ public struct ProfileDraft: SettingsDraft {
         "endurance", "threshold", "vo2max", "sprint", "climbing", "time-trial", "recovery",
     ]
 
+    public static func focusTitle(_ area: String) -> String {
+        area == "vo2max" ? "VO2max" : area.prefix(1).uppercased() + area.dropFirst().replacing("-", with: " ")
+    }
+
     public var ftp: String
     public var maxHr: String
     public var weeklyHours: String

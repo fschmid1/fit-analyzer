@@ -54,9 +54,9 @@ extension IntervalsIcuSyncResult {
             "rides imported": imported, "sessions imported": sessionsImported, "rides updated": updated,
             "sessions updated": sessionsUpdated,
         ])
-        if !parts.isEmpty { parts += ", " }
-        parts += "\(skipped) already known"
-        if failed > 0 { parts += ", \(failed) failed" }
+        if parts.isEmpty, failed == 0 { parts = "Nothing new" }
+        if skipped > 0 { parts += "\(parts.isEmpty ? "" : ", ")\(skipped) already known" }
+        if failed > 0 { parts += "\(parts.isEmpty ? "" : ", ")\(failed) failed" }
         return ActionOutcome("\(parts).", isProblem: failed > 0)
     }
 }

@@ -117,6 +117,7 @@ struct MoreScreen: View {
             WebAddressSection()
             Section { NavigationLink("Diagnostics", value: Route.diagnostics) }
         }
+        .scrollDismissesKeyboard(.interactively)
         .navigationTitle("More")
         .confirmationDialog("Sign out?", isPresented: $isConfirming, titleVisibility: .visible) {
             Button("Sign out", role: .destructive) {

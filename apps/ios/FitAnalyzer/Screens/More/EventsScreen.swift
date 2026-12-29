@@ -23,6 +23,8 @@ struct EventsScreen: View {
     @State private var pagesLoaded = 1
     @State private var hasMore = false
     @State private var olderProblem: String?
+    /// The sign-in the first page was loaded with.
+    @State private var openedFor: Int?
 
     private var library: FitLibrary { connection.library }
 
@@ -44,8 +46,12 @@ struct EventsScreen: View {
         .refreshable { await Task { await reload() }.value }
         .task(id: app.signIns) {
             async let goal: Void = settings.open(.settings(library))
-            async let events: Void = firstPage.open(pageSource)
-            _ = await (goal, events)
+            // Coming back from an event keeps the pages and the place in the list.
+            if openedFor != app.signIns || firstPage.value == nil || firstPage.problem != nil {
+                openedFor = app.signIns
+                await firstPage.open(pageSource)
+            }
+            await goal
         }
         .onChange(of: app.profileChanges) { Task { await settings.refresh(.settings(library)) } }
         // A new first page starts the list over.
@@ -173,10 +179,11 @@ private func formatEventDate(_ date: Timestamp) -> String {
 
 private struct EventRow: View {
     let event: StravaClubEvent
+    @ScaledMetric private var iconWidth = 28.0
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: event.icon).foregroundStyle(.tint).frame(width: 28).accessibilityHidden(true)
+            Image(systemName: event.icon).foregroundStyle(.tint).frame(width: iconWidth).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.title).font(.headline)
                 Text(event.clubName).font(.subheadline).foregroundStyle(.secondary)

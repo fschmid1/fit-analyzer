@@ -27,15 +27,15 @@ struct ZoneDraftTests {
     @Test func namesTheZoneThatIsWrong() {
         var draft = ZoneDraft(power)
         draft.lowers[2] = "143"
-        #expect(draft.problem == "Z3 must start above 143, where Z2 starts.")
+        #expect(draft.problem == .init(index: 2, text: "Must start above 143, where Z2 starts."))
         #expect(draft.zones == nil)
         draft.lowers[2] = "abc"
-        #expect(draft.problem == "Z3 needs a whole number to start at.")
+        #expect(draft.problem == .init(index: 2, text: "Needs a whole number to start at."))
         draft.lowers[2] = "195.5"
         #expect(draft.problem != nil)
         draft = ZoneDraft(power)
         draft.top = "100"
-        #expect(draft.problem == "Z3 must end above 195, or have no end.")
+        #expect(draft.problem == .init(index: 3, text: "Z3 must end above 195, or have no end."))
     }
 
     @Test func sendsOnlyTheEditedSide() throws {

@@ -16,9 +16,15 @@ struct SyncMessageTests {
     }
 
     @Test func intervalsSyncNamesOnlyWhatHappened() {
-        let nothing = IntervalsIcuSyncResult(
-            imported: 0, updated: 0, sessionsImported: 0, sessionsUpdated: 0, skipped: 7, failed: 0, errors: [])
-        #expect(nothing.outcome == ActionOutcome("7 already known."))
+        func nothing(skipped: Int, failed: Int) -> ActionOutcome {
+            IntervalsIcuSyncResult(
+                imported: 0, updated: 0, sessionsImported: 0, sessionsUpdated: 0, skipped: skipped, failed: failed,
+                errors: []
+            ).outcome
+        }
+        #expect(nothing(skipped: 7, failed: 0) == ActionOutcome("Nothing new, 7 already known."))
+        #expect(nothing(skipped: 0, failed: 0) == ActionOutcome("Nothing new."))
+        #expect(nothing(skipped: 0, failed: 2) == ActionOutcome("2 failed.", isProblem: true))
         let some = IntervalsIcuSyncResult(
             imported: 2, updated: 0, sessionsImported: 1, sessionsUpdated: 0, skipped: 7, failed: 1, errors: ["x"])
         #expect(

@@ -68,7 +68,7 @@ struct ProfileFields: View {
         Section("Focus areas") {
             ForEach(draft.focusChoices, id: \.self) { area in
                 Toggle(
-                    area.capitalized,
+                    ProfileDraft.focusTitle(area),
                     isOn: Binding {
                         draft.focusAreas.contains(area)
                     } set: { isOn in
@@ -171,7 +171,7 @@ struct ModelFields: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(model.name).foregroundStyle(Color.primary)
                         if model.vision == false {
-                            Text("Cannot see photos").font(.footnote).foregroundStyle(.secondary)
+                            Text("Cannot see photos").font(.footnote).foregroundStyle(Color.secondary)
                         }
                     }
                     Spacer()

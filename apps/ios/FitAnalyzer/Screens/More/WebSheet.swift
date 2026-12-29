@@ -54,6 +54,7 @@ struct WebAddressSection: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
                 .keyboardType(.URL)
+                .submitLabel(.done)
                 .accessibilityLabel("Web address")
             if !webURL.isEmpty, let problem {
                 Label(problem, systemImage: "exclamationmark.triangle.fill").foregroundStyle(.red)

@@ -12,7 +12,8 @@ struct RangePicker: View {
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 picker.pickerStyle(.segmented).fixedSize(horizontal: false, vertical: true)
-                picker.pickerStyle(.menu)
+                // A menu button is inset by itself.
+                picker.pickerStyle(.menu).padding(.leading, -12)
             }
             if case .custom(let start, let end) = range {
                 ViewThatFits(in: .horizontal) {
@@ -152,16 +153,22 @@ private struct HealthCard: View {
 
 private struct HealthTrendCard: View {
     let history: [HealthHistoryEntry]
-    @State private var trend = HealthTrend.rhr
+    @State private var chosen: HealthTrend?
     @State private var scrubbed: Date?
 
+    /// Not every watch reports every value: starts with the first that has data.
+    private var trend: HealthTrend {
+        chosen ?? HealthTrend.allCases.first { !$0.points(history).isEmpty } ?? .rhr
+    }
+
     var body: some View {
+        let trend = trend
         let points = trend.points(history)
         VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text("Health trend").font(.headline)
                 Spacer()
-                Picker("Value", selection: $trend) {
+                Picker("Value", selection: Binding { trend } set: { chosen = $0 }) {
                     ForEach(HealthTrend.allCases) { Text($0.title).tag($0) }
                 }
             }
