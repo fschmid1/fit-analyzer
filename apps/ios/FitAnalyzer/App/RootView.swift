@@ -7,6 +7,7 @@ struct RootView: View {
     var body: some View {
         content
             .announcesUploads(app)
+            .opensSearchResults(app)
     }
 
     @ViewBuilder private var content: some View {
