@@ -35,7 +35,7 @@ struct ProbeView: View {
         section(.healthDelivery, button: "Enable", log: healthLog) {
             try await HealthProbe.enableBackgroundDelivery()
         }
-        section(.widget, button: "Write a new value", action: writeWidgetValue)
+        section(.widget, button: "Check", action: checkSharedKeychain)
         section(.backgroundRefresh, button: "Schedule", log: "Last background run: \(refreshLastRun)") {
             try await BackgroundRefresh.schedule()
         }
@@ -102,11 +102,14 @@ struct ProbeView: View {
         return "Signed in to the server as \(me.username)\nGET \(client.baseURL.absoluteString)/api/me → 200"
     }
 
-    private func writeWidgetValue() async throws -> String {
-        let value = String(Int.random(in: 1000...9999))
-        try SharedStore.write(Data(value.utf8), for: "probe")
+    private func checkSharedKeychain() async throws -> String {
+        let value = Data(UUID().uuidString.utf8)
+        try SharedStore.write(value, for: "probe")
+        defer { try? SharedStore.write(nil, for: "probe") }
+        guard try SharedStore.read("probe") == value else { throw ProbeError("Read back something else") }
         WidgetCenter.shared.reloadAllTimelines()
-        return "Wrote \(value) to \(SharedStore.group). The widget passes only if it shows \(value) too."
+        let snapshot = try SharedStore.read(widgetSnapshotKey)
+        return "\(SharedStore.group) works. The widgets have \(snapshot.map { "\($0.count) bytes" } ?? "nothing") to show."
     }
 
     private func notify() async throws -> String {

@@ -37,7 +37,12 @@ targets:
   Widgets:
     type: app-extension
     platform: iOS
-    sources: [Widgets, Shared]
+    sources:
+      - Widgets
+      - Shared
+      # The colours, and the names and icons of the sports.
+      - FitAnalyzer/Components/Theme.swift
+      - FitAnalyzer/Screens/Plan/PlanStyle.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.fitanalyzer.ios.widgets
