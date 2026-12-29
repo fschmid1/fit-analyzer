@@ -130,20 +130,4 @@ extension API {
             Endpoint(.delete, "igpsport", "disconnect")
         }
     }
-
-    public enum HealthAutoExport {
-        public static func status() -> Endpoint<HaeStatus> {
-            Endpoint(.get, "health-auto-export", "status")
-        }
-
-        /// Replaces the key; the old one stops working.
-        public static func generateKey() -> Endpoint<HaeKeyResponse> {
-            Endpoint(.post, "health-auto-export", "generate-key")
-        }
-
-        /// Forgets the key and the health history that came with it.
-        public static func clear() -> Endpoint<NoContent> {
-            Endpoint(.delete, "health-auto-export")
-        }
-    }
 }

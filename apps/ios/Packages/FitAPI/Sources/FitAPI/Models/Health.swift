@@ -194,62 +194,25 @@ public struct ActivityStats: Codable, Hashable, Sendable {
     }
 }
 
-public struct HealthSource: OpenEnum {
-    public let rawValue: String
-    public init(rawValue: String) { self.rawValue = rawValue }
-
-    public static let openwearables = Self(rawValue: "openwearables")
-    public static let healthAutoExport = Self(rawValue: "health_auto_export")
-    public static let auto = Self(rawValue: "auto")
-
-    public static let known: [Self] = [.openwearables, .healthAutoExport, .auto]
-}
-
 public struct StatsResponse: Codable, Hashable, Sendable {
     public var health: HealthData?
     public var activityStats: ActivityStats
-    /// Never `auto`: the source that answered.
-    public var sourceUsed: HealthSource?
+    /// When the app last uploaded Apple Health data.
     public var lastSyncAt: Timestamp?
     public var history: [HealthHistoryEntry]
     public var estimatedFtp: Double?
     public var estimatedVo2max: Double?
 
     public init(
-        health: HealthData? = nil, activityStats: ActivityStats, sourceUsed: HealthSource? = nil,
+        health: HealthData? = nil, activityStats: ActivityStats,
         lastSyncAt: Timestamp? = nil, history: [HealthHistoryEntry], estimatedFtp: Double? = nil,
         estimatedVo2max: Double? = nil
     ) {
         self.health = health
         self.activityStats = activityStats
-        self.sourceUsed = sourceUsed
         self.lastSyncAt = lastSyncAt
         self.history = history
         self.estimatedFtp = estimatedFtp
         self.estimatedVo2max = estimatedVo2max
-    }
-}
-
-public struct HaeStatus: Codable, Hashable, Sendable {
-    public var configured: Bool
-    public var lastSyncAt: Timestamp?
-    public var healthSource: HealthSource?
-
-    public init(
-        configured: Bool, lastSyncAt: Timestamp? = nil, healthSource: HealthSource? = nil
-    ) {
-        self.configured = configured
-        self.lastSyncAt = lastSyncAt
-        self.healthSource = healthSource
-    }
-}
-
-public struct HaeKeyResponse: Codable, Hashable, Sendable {
-    public var apiKey: String
-
-    public init(
-        apiKey: String
-    ) {
-        self.apiKey = apiKey
     }
 }

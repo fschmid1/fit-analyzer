@@ -52,33 +52,6 @@ public struct CoachModelSettings: Codable, Hashable, Sendable {
     }
 }
 
-public struct OpenwearablesSettings: Codable, Hashable, Sendable {
-    public var owUserId: String?
-
-    public init(
-        owUserId: String? = nil
-    ) {
-        self.owUserId = owUserId
-    }
-}
-
-public struct HealthAutoExportSettings: Codable, Hashable, Sendable {
-    /// Masked; the key is shown only once, when it is generated.
-    public var apiKey: String?
-    public var configured: Bool
-    public var healthSource: HealthSource
-    public var lastSyncAt: Timestamp?
-
-    public init(
-        apiKey: String? = nil, configured: Bool, healthSource: HealthSource, lastSyncAt: Timestamp? = nil
-    ) {
-        self.apiKey = apiKey
-        self.configured = configured
-        self.healthSource = healthSource
-        self.lastSyncAt = lastSyncAt
-    }
-}
-
 public struct ProactiveKinds: Codable, Hashable, Sendable {
     public var rideDebrief: Bool
     public var readiness: Bool
@@ -121,17 +94,15 @@ public struct UserSettingsResponse: Codable, Hashable, Sendable {
     public var coachInstructions: String
     public var coachOnboarded: Bool
     public var favoriteModels: [String]
-    public var openwearables: OpenwearablesSettings
     public var planRefresh: PlanRefreshSettings
     public var proactive: ProactiveSettings
-    public var healthAutoExport: HealthAutoExportSettings
     public var athleteProfile: AthleteProfile
     public var stravaAutoDescription: StravaDescriptionMode
 
     public init(
         waxedChainReminder: WaxedChainReminderSettings, coachModel: CoachModelSettings, coachVerbosity: CoachVerbosity,
-        coachInstructions: String, coachOnboarded: Bool, favoriteModels: [String], openwearables: OpenwearablesSettings,
-        planRefresh: PlanRefreshSettings, proactive: ProactiveSettings, healthAutoExport: HealthAutoExportSettings,
+        coachInstructions: String, coachOnboarded: Bool, favoriteModels: [String],
+        planRefresh: PlanRefreshSettings, proactive: ProactiveSettings,
         athleteProfile: AthleteProfile, stravaAutoDescription: StravaDescriptionMode
     ) {
         self.waxedChainReminder = waxedChainReminder
@@ -140,10 +111,8 @@ public struct UserSettingsResponse: Codable, Hashable, Sendable {
         self.coachInstructions = coachInstructions
         self.coachOnboarded = coachOnboarded
         self.favoriteModels = favoriteModels
-        self.openwearables = openwearables
         self.planRefresh = planRefresh
         self.proactive = proactive
-        self.healthAutoExport = healthAutoExport
         self.athleteProfile = athleteProfile
         self.stravaAutoDescription = stravaAutoDescription
     }
@@ -202,8 +171,6 @@ public struct UserSettingsPatch: Codable, Hashable, Sendable {
     public var coachVerbosity: CoachVerbosity?
     public var coachInstructions: String?
     public var favoriteModels: [String]?
-    public var owUserId: String?
-    public var healthSource: HealthSource?
     public var planRefreshEnabled: Bool?
     public var proactive: UpdateProactiveSettingsBody?
     public var stravaAutoDescription: StravaDescriptionMode?
@@ -213,8 +180,7 @@ public struct UserSettingsPatch: Codable, Hashable, Sendable {
         goalEventName: Patch<String>? = nil, goalDescription: Patch<String>? = nil, weeklyHours: Patch<Double>? = nil,
         focusAreas: [String]? = nil, location: Patch<String>? = nil, enabled: Bool? = nil, thresholdKm: Double? = nil,
         ntfyTopic: String? = nil, coachModel: String? = nil, coachVerbosity: CoachVerbosity? = nil,
-        coachInstructions: String? = nil, favoriteModels: [String]? = nil, owUserId: String? = nil,
-        healthSource: HealthSource? = nil, planRefreshEnabled: Bool? = nil,
+        coachInstructions: String? = nil, favoriteModels: [String]? = nil, planRefreshEnabled: Bool? = nil,
         proactive: UpdateProactiveSettingsBody? = nil, stravaAutoDescription: StravaDescriptionMode? = nil
     ) {
         self.ftp = ftp
@@ -232,8 +198,6 @@ public struct UserSettingsPatch: Codable, Hashable, Sendable {
         self.coachVerbosity = coachVerbosity
         self.coachInstructions = coachInstructions
         self.favoriteModels = favoriteModels
-        self.owUserId = owUserId
-        self.healthSource = healthSource
         self.planRefreshEnabled = planRefreshEnabled
         self.proactive = proactive
         self.stravaAutoDescription = stravaAutoDescription

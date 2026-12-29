@@ -4,7 +4,7 @@ import FitStore
 import SwiftUI
 
 enum Integration: String, Hashable, CaseIterable, Identifiable {
-    case strava, wahoo, intervalsIcu, igpsport, google, openWearables, healthAutoExport
+    case strava, wahoo, intervalsIcu, igpsport, google
 
     var id: Self { self }
 
@@ -15,8 +15,6 @@ enum Integration: String, Hashable, CaseIterable, Identifiable {
         case .intervalsIcu: "intervals.icu"
         case .igpsport: "iGPSPORT"
         case .google: "Google Calendar"
-        case .openWearables: "OpenWearables"
-        case .healthAutoExport: "Health Auto Export"
         }
     }
 
@@ -27,8 +25,6 @@ enum Integration: String, Hashable, CaseIterable, Identifiable {
         case .intervalsIcu: "Coach-planned workouts and completed ride import"
         case .igpsport: "Planned rides on your bike computer"
         case .google: "The training plan in a calendar of its own"
-        case .openWearables: "Resting heart rate, sleep and HRV for the coach"
-        case .healthAutoExport: "Apple Health data pushed from your phone"
         }
     }
 
@@ -38,8 +34,6 @@ enum Integration: String, Hashable, CaseIterable, Identifiable {
         case .intervalsIcu: "chart.xyaxis.line"
         case .igpsport: "location"
         case .google: "calendar"
-        case .openWearables: "applewatch"
-        case .healthAutoExport: "heart.text.square"
         }
     }
 }
@@ -82,10 +76,6 @@ struct IntegrationsScreen: View {
                 $0.connected && ($0.lastError != nil || $0.credentialsValid == false) ? .attention : .init($0.connected)
             }
             IntegrationRow(.google, .document(library, .google, API.Google.status())) { .init($0.connected) }
-            IntegrationRow(.openWearables, .settings(library)) { .init($0.openwearables.owUserId != nil) }
-            IntegrationRow(.healthAutoExport, .document(library, .healthAutoExport, API.HealthAutoExport.status())) {
-                .init($0.configured)
-            }
         }
         .navigationTitle("Integrations")
         .navigationBarTitleDisplayMode(.inline)
@@ -155,9 +145,6 @@ struct IntegrationScreen: View {
         case .intervalsIcu: IntervalsIcuScreen(connection: connection)
         case .igpsport: IgpsportScreen(connection: connection)
         case .google: GoogleCalendarScreen(connection: connection)
-        case .openWearables:
-            SettingsForm(library: connection.library, saved: "OpenWearables updated.") { OpenWearablesFields(draft: $1) }
-        case .healthAutoExport: HealthAutoExportScreen(connection: connection)
         }
     }
 }

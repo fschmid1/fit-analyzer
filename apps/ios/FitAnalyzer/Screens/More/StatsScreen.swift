@@ -115,11 +115,9 @@ private struct StatsContent: View {
         .background(Color(.systemGroupedBackground))
     }
 
-    private var source: String? {
-        guard let used = stats.sourceUsed else { return nil }
-        let name = used == .healthAutoExport ? "Health Auto Export" : used == .openwearables ? "OpenWearables" : used.rawValue
-        guard let sync = stats.lastSyncAt?.date else { return name }
-        return "\(name) · \(sync.formatted(date: .abbreviated, time: .shortened))"
+    private var source: String {
+        guard let sync = stats.lastSyncAt?.date else { return "Apple Health" }
+        return "Apple Health · \(sync.formatted(date: .abbreviated, time: .shortened))"
     }
 }
 
