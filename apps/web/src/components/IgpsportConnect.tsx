@@ -1,5 +1,4 @@
 import { useState } from "react";
-import type { IgpsportSyncResult } from "@fit-analyzer/shared";
 import {
 	AlertCircle,
 	KeyRound,
@@ -14,43 +13,14 @@ import {
 	syncIgpsportNow,
 } from "../lib/api";
 import { utcToLocaleString } from "../lib/formatters";
+import { describeIgpsportSync } from "../lib/syncMessage";
 import { useIntegration } from "../pages/settings/integrationsStatus";
 import {
-	type SettingsNotification,
+	INPUT_CLASS,
 	SettingsSection,
 	useSettingsAction,
 } from "../pages/settings/settingsShared";
 import { AnimatedButton } from "./AnimatedButton";
-
-const INPUT_CLASS =
-	"px-3 py-2 text-xs bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]";
-
-function describeSync(result: IgpsportSyncResult): SettingsNotification {
-	const parts = [
-		result.created && `${result.created} added`,
-		result.updated && `${result.updated} updated`,
-		result.removed && `${result.removed} removed`,
-		result.unchanged && `${result.unchanged} unchanged`,
-	].filter(Boolean);
-	const lines = [
-		parts.length > 0
-			? `Workouts on iGPSPORT: ${parts.join(", ")}.`
-			: "No structured rides planned in the next 7 days.",
-	];
-	if (result.unsupported.length > 0) {
-		lines.push(
-			`Left out, no usable structured steps: ${result.unsupported.join(", ")}.`,
-		);
-	}
-	if (result.errors.length > 0) {
-		lines.push(`Failed: ${result.errors.join("; ")}`);
-	}
-	return {
-		type: result.errors.length > 0 ? "error" : "success",
-		message: lines.join(" "),
-		sticky: result.unsupported.length + result.errors.length > 0,
-	};
-}
 
 /**
  * iGPSPORT connection card: mirrors the coming week of intervals.icu rides to
@@ -65,7 +35,7 @@ export function IgpsportConnect() {
 
 	const sync = async () => {
 		try {
-			return describeSync(await syncIgpsportNow());
+			return describeIgpsportSync(await syncIgpsportNow());
 		} finally {
 			setStatus(await fetchIgpsportStatus());
 		}

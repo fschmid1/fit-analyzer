@@ -32,6 +32,7 @@ interface IcuStep {
 	_power?: IcuRange;
 	hr?: IcuRange;
 	_hr?: IcuRange;
+	pace?: IcuRange;
 	cadence?: IcuRange;
 }
 
@@ -86,6 +87,15 @@ function heartRateTarget(step: IcuStep): IgpsportTarget | null {
 		bounds(step._hr) ??
 		(step.hr?.units?.toLowerCase() === "bpm" ? bounds(step.hr) : null);
 	return bpm && { unit: "HeartRateCustom", value: 0, ...bpm };
+}
+
+/**
+ * Whether the step asks for an intensity. A target object without numbers
+ * counts: something was planned that we cannot read, and reporting the ride is
+ * better than sending the step as a free ride.
+ */
+function hasIntensityTarget(step: IcuStep): boolean {
+	return step.power != null || step.hr != null || step.pace != null;
 }
 
 function intensityClass(step: IcuStep): IgpsportStep["intensityClass"] {
@@ -159,6 +169,9 @@ function convertStep(step: IcuStep): IgpsportStep | null {
 
 	const kind = intensityClass(step);
 	const intensityTarget = powerTarget(step) ?? heartRateTarget(step);
+	if (!intensityTarget && hasIntensityTarget(step)) return null;
+	// Cadence is secondary guidance, and only fails to convert without a number,
+	// so it never holds a ride back.
 	const cadence = bounds(step.cadence);
 	return {
 		type: "Step",
@@ -192,7 +205,8 @@ function datedTitle(date: string, name: string): string {
 
 /**
  * The iGPSPORT workout for an event, or null when it cannot be executed on the
- * device: no structured steps, or a step without a usable length.
+ * device: no structured steps, or a step without a usable length or with an
+ * intensity target iGPSPORT cannot express.
  */
 export function icuEventToIgpsportWorkout(
 	event: IntervalsIcuEvent,

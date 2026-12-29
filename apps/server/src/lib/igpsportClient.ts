@@ -49,8 +49,20 @@ export interface IgpsportWorkout {
 	structure: IgpsportStep[];
 }
 
+/** A workout as the library list shows it. */
+export interface IgpsportLibraryEntry {
+	title: string;
+	totalTime: number;
+}
+
 /** iGPSPORT refused the stored email or password. */
 export class IgpsportAuthError extends Error {}
+
+/** iGPSPORT answered and said no, so the request changed nothing there. */
+export class IgpsportRefusedError extends Error {}
+
+/** "Password error", the only answer that says the sign-in itself is wrong. */
+const CODE_BAD_CREDENTIALS = 1002;
 
 interface Envelope {
 	code?: number;
@@ -89,9 +101,11 @@ export async function loginToIgpsport(
 	if (typeof token === "string" && token) return token;
 
 	const message = `iGPSPORT sign-in failed: ${body.message || `HTTP ${status}`}`;
-	// An outage or a rate limit says nothing about the password.
-	if (status >= 500 || status === 429) throw new Error(message);
-	throw new IgpsportAuthError(message);
+	// Anything else (outage, rate limit, blocked request) may pass by itself,
+	// while a rejected sign-in stops the mirror until the athlete reconnects.
+	throw body.code === CODE_BAD_CREDENTIALS
+		? new IgpsportAuthError(message)
+		: new Error(message);
 }
 
 async function workoutCall(
@@ -109,42 +123,66 @@ async function workoutCall(
 		...(body === undefined ? {} : { body: JSON.stringify(body) }),
 	});
 	if (status >= 400 || envelope.code !== 0) {
-		throw new Error(
-			`iGPSPORT ${label} failed: ${envelope.message || `HTTP ${status}`}`,
-		);
+		const message = `iGPSPORT ${label} failed: ${envelope.message || `HTTP ${status}`}`;
+		// After a server error the request may still have been carried out.
+		throw status < 500 && typeof envelope.code === "number" && envelope.code
+			? new IgpsportRefusedError(message)
+			: new Error(message);
 	}
 	return envelope.data;
 }
 
-/** Ids of every custom workout in the athlete's library. */
-export async function listIgpsportWorkoutIds(
+/**
+ * Every custom workout in the athlete's library, by id. Throws rather than
+ * return part of it: a workout missing here would be uploaded again.
+ */
+export async function listIgpsportWorkouts(
 	token: string,
-): Promise<Set<number>> {
-	const ids = new Set<number>();
+): Promise<Map<number, IgpsportLibraryEntry>> {
+	const library = new Map<number, IgpsportLibraryEntry>();
 	for (let page = 1; page <= MAX_PAGES; page++) {
 		const data = await workoutCall(
 			token,
 			"workout list",
 			`/CustomWorkout?PageIndex=${page}&PageSize=${PAGE_SIZE}`,
 		);
-		const items = Array.isArray(data)
-			? data
-			: ((data as { items?: unknown } | null)?.items ?? []);
-		// Reading an unknown shape as "empty" would upload everything again.
-		if (!Array.isArray(items)) {
-			throw new Error("iGPSPORT returned an unexpected workout list");
-		}
-		const before = ids.size;
-		for (const item of items as { workoutId?: unknown; id?: unknown }[]) {
-			const id = Number(item.workoutId ?? item.id);
+		const { items, total } = readPage(data);
+		const before = library.size;
+		for (const item of items) {
+			const id = Number(item?.workoutId ?? item?.id);
 			if (!Number.isSafeInteger(id) || id <= 0) {
 				throw new Error("iGPSPORT returned a workout without an id");
 			}
-			ids.add(id);
+			library.set(id, {
+				title: String(item.title ?? ""),
+				totalTime: Number(item.totalTime),
+			});
 		}
-		if (items.length < PAGE_SIZE || ids.size === before) break;
+		// A short page does not mean the last one: the server may cap the size.
+		if (library.size === total) return library;
+		if (library.size === before) {
+			if (total != null && library.size < total) {
+				throw new Error(
+					`iGPSPORT listed only ${library.size} of ${total} workouts`,
+				);
+			}
+			return library;
+		}
 	}
-	return ids;
+	throw new Error("iGPSPORT workout list did not end");
+}
+
+type ListItem = Partial<
+	Record<"workoutId" | "id" | "title" | "totalTime", unknown>
+>;
+
+function readPage(data: unknown): { items: ListItem[]; total: number | null } {
+	if (Array.isArray(data)) return { items: data, total: null };
+	const page = data as { items?: unknown; total?: unknown } | null | undefined;
+	const total = typeof page?.total === "number" ? page.total : null;
+	if (Array.isArray(page?.items)) return { items: page.items, total };
+	if (page?.items == null && total === 0) return { items: [], total };
+	throw new Error("iGPSPORT returned an unexpected workout list");
 }
 
 /** Create a workout, or replace the one with `existingId`. Returns its id. */

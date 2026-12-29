@@ -1,21 +1,27 @@
 import { type IgpsportSyncResult, addDays } from "@fit-analyzer/shared";
 import {
 	IgpsportAuthError,
+	type IgpsportLibraryEntry,
+	IgpsportRefusedError,
 	type IgpsportWorkout,
 	deleteIgpsportWorkout,
-	listIgpsportWorkoutIds,
+	listIgpsportWorkouts,
 	loginToIgpsport,
 	saveIgpsportWorkout,
 } from "./igpsportClient.js";
 import {
+	type IgpsportPendingCreate,
 	deleteIgpsportConnection,
-	deleteIgpsportWorkoutLink,
+	forgetIgpsportEvent,
+	getIgpsportAttempts,
 	getIgpsportConnection,
 	getIgpsportWorkoutLinks,
 	listDueIgpsportUsers,
 	markIgpsportSyncFailure,
 	markIgpsportSyncSuccess,
+	saveIgpsportAttemptFailure,
 	saveIgpsportConnection,
+	saveIgpsportPendingCreate,
 	saveIgpsportWorkoutLink,
 } from "./igpsportConnection.js";
 import { icuEventToIgpsportWorkout } from "./igpsportWorkout.js";
@@ -36,6 +42,8 @@ import { localDateInTimezone } from "./wallClock.js";
 export const MIRROR_DAYS = 7;
 const POLL_INTERVAL_MS = 5 * 60 * 1000;
 const MAX_BACKOFF_MS = 60 * 60 * 1000;
+/** Stands in for the content hash when the attempt was to delete a workout. */
+const DELETED = "";
 
 /** One iGPSPORT operation per user at a time, or two passes upload twins. */
 const queues = new Map<string, Promise<unknown>>();
@@ -79,11 +87,8 @@ export function syncIgpsport(
 	return exclusive(userId, async () => {
 		try {
 			const result = await mirrorWeek(userId, options.full, now);
-			if (result.errors.length > 0) {
-				recordFailure(userId, result.errors.join(" | "), false, now);
-			} else {
-				markIgpsportSyncSuccess(userId);
-			}
+			// Workouts that failed back off one by one, so the pass still counts.
+			markIgpsportSyncSuccess(userId);
 			return result;
 		} catch (err) {
 			recordFailure(
@@ -97,6 +102,10 @@ export function syncIgpsport(
 	});
 }
 
+function backoff(previousFailures: number): number {
+	return Math.min(POLL_INTERVAL_MS * 2 ** previousFailures, MAX_BACKOFF_MS);
+}
+
 function recordFailure(
 	userId: string,
 	message: string,
@@ -104,10 +113,9 @@ function recordFailure(
 	now: Date,
 ): void {
 	const failures = getIgpsportConnection(userId)?.failures ?? 0;
-	const backoff = Math.min(POLL_INTERVAL_MS * 2 ** failures, MAX_BACKOFF_MS);
 	markIgpsportSyncFailure(userId, message, {
 		credentialsRejected,
-		nextAttemptAt: now.getTime() + backoff,
+		nextAttemptAt: now.getTime() + backoff(failures),
 	});
 }
 
@@ -156,13 +164,15 @@ async function mirrorWeek(
 ): Promise<IgpsportSyncResult> {
 	const connection = getIgpsportConnection(userId);
 	if (!connection) throw new Error("iGPSPORT is not connected");
+	const { username } = connection;
 
 	const { desired, unsupported } = await readDesiredWorkouts(userId, now);
 	const links = new Map(
 		getIgpsportWorkoutLinks(userId).map((link) => [link.eventId, link]),
 	);
-	const desiredIds = new Set(desired.map((d) => d.eventId));
-	const stale = [...links.values()].filter((l) => !desiredIds.has(l.eventId));
+	const attempts = new Map(
+		getIgpsportAttempts(userId).map((attempt) => [attempt.eventId, attempt]),
+	);
 	const result: IgpsportSyncResult = {
 		created: 0,
 		updated: 0,
@@ -172,52 +182,154 @@ async function mirrorWeek(
 		errors: [],
 	};
 
-	const changed = desired.some(
-		(d) => links.get(d.eventId)?.contentHash !== d.contentHash,
-	);
-	if (!full && !changed && stale.length === 0) {
-		result.unchanged = desired.length;
+	// An open attempt counts as work even if the hash matches the link: a write
+	// that reported a failure may still have reached iGPSPORT.
+	const isWritten = (d: DesiredWorkout) =>
+		links.get(d.eventId)?.contentHash === d.contentHash &&
+		!attempts.has(d.eventId);
+	const isDue = (eventId: number, contentHash: string) => {
+		const attempt = attempts.get(eventId);
+		return (
+			full ||
+			attempt?.contentHash !== contentHash ||
+			attempt.nextAttemptAt <= now.getTime()
+		);
+	};
+	const recordAttempt = (
+		eventId: number,
+		hash: string,
+		err: unknown,
+		title?: string,
+	) => {
+		const { message } = err as Error;
+		const error = title ? `${title}: ${message}` : message;
+		const attempt = attempts.get(eventId);
+		const failures = attempt?.contentHash === hash ? attempt.failures : 0;
+		saveIgpsportAttemptFailure(userId, username, {
+			eventId,
+			contentHash: hash,
+			failures: failures + 1,
+			nextAttemptAt: now.getTime() + backoff(failures),
+			error,
+			refused: err instanceof IgpsportRefusedError,
+		});
+		result.errors.push(error);
+	};
+
+	const desiredIds = new Set(desired.map((d) => d.eventId));
+	const stale: number[] = [];
+	for (const eventId of new Set([...links.keys(), ...attempts.keys()])) {
+		if (desiredIds.has(eventId)) continue;
+		if (links.has(eventId) || attempts.get(eventId)?.pendingCreate) {
+			stale.push(eventId);
+		} else {
+			// Its upload was refused, so there is nothing on iGPSPORT to remove.
+			forgetIgpsportEvent(userId, eventId);
+		}
+	}
+
+	if (
+		!full &&
+		!desired.some((d) => !isWritten(d) && isDue(d.eventId, d.contentHash)) &&
+		!stale.some((eventId) => isDue(eventId, DELETED))
+	) {
+		result.unchanged = desired.filter(isWritten).length;
 		return result;
 	}
 
-	const token = await loginToIgpsport(connection.username, connection.password);
-	const liveIds = await listIgpsportWorkoutIds(token);
+	const token = await loginToIgpsport(username, connection.password);
+	const library = await listIgpsportWorkouts(token);
 
-	for (const { eventId, workout, contentHash } of desired) {
+	// Adopt what earlier creates left behind before anything else is written.
+	for (const { eventId, pendingCreate } of [...attempts.values()]) {
+		if (!pendingCreate) continue;
+		const linked = new Set([...links.values()].map((l) => l.workoutId));
+		const workoutId = findLostCreate(library, pendingCreate, linked);
+		if (workoutId == null) continue;
+		const { contentHash } = pendingCreate;
+		const link = { eventId, workoutId, contentHash };
+		saveIgpsportWorkoutLink(userId, username, link);
+		links.set(eventId, link);
+		attempts.delete(eventId);
+	}
+
+	for (const d of desired) {
+		const { eventId, workout, contentHash } = d;
 		const link = links.get(eventId);
 		const existingId =
-			link && liveIds.has(link.workoutId) ? link.workoutId : null;
-		if (existingId != null && link?.contentHash === contentHash) {
+			link && library.has(link.workoutId) ? link.workoutId : null;
+		if (existingId != null && isWritten(d)) {
 			result.unchanged += 1;
 			continue;
 		}
+		if (!isDue(eventId, contentHash)) continue;
+		const { title, totalTime } = workout;
 		try {
+			if (existingId == null) {
+				saveIgpsportPendingCreate(userId, username, eventId, {
+					title,
+					totalTime,
+					contentHash,
+					// While an earlier create is unresolved, its result may since have
+					// appeared in the library, so its own snapshot stays the reference.
+					knownIds: attempts.get(eventId)?.pendingCreate?.knownIds ?? [
+						...library.keys(),
+					],
+				});
+			}
 			const workoutId = await saveIgpsportWorkout(token, workout, existingId);
 			// Record each write at once: a crash later must not upload it again.
-			saveIgpsportWorkoutLink(userId, connection.username, {
+			saveIgpsportWorkoutLink(userId, username, {
 				eventId,
 				workoutId,
 				contentHash,
 			});
+			library.set(workoutId, { title, totalTime });
 			if (existingId == null) result.created += 1;
 			else result.updated += 1;
 		} catch (err) {
-			result.errors.push(`${workout.title}: ${(err as Error).message}`);
+			recordAttempt(eventId, contentHash, err, title);
 		}
 	}
 
-	for (const { eventId, workoutId } of stale) {
+	for (const eventId of stale) {
+		if (!isDue(eventId, DELETED)) continue;
+		const workoutId = links.get(eventId)?.workoutId;
 		try {
-			if (liveIds.has(workoutId)) {
+			if (workoutId != null && library.has(workoutId)) {
 				await deleteIgpsportWorkout(token, workoutId);
 				result.removed += 1;
 			}
-			deleteIgpsportWorkoutLink(userId, eventId);
+			forgetIgpsportEvent(userId, eventId);
 		} catch (err) {
-			result.errors.push((err as Error).message);
+			recordAttempt(eventId, DELETED, err);
 		}
 	}
 	return result;
+}
+
+/**
+ * The workout a create left in the library although its reply never arrived.
+ * Anything that was there before, or differs in title or length, is the
+ * athlete's own and must not be touched.
+ */
+function findLostCreate(
+	library: Map<number, IgpsportLibraryEntry>,
+	pending: IgpsportPendingCreate,
+	linked: Set<number>,
+): number | null {
+	const known = new Set(pending.knownIds);
+	for (const [id, { title, totalTime }] of library) {
+		if (
+			!known.has(id) &&
+			!linked.has(id) &&
+			title.trim() === pending.title.trim() &&
+			totalTime === pending.totalTime
+		) {
+			return id;
+		}
+	}
+	return null;
 }
 
 // ─── Poller ───────────────────────────────────────────────────────────────────

@@ -331,6 +331,22 @@ db.exec(`
   )
 `);
 
+// Events whose last write to iGPSPORT failed or never got an answer: when to
+// retry, and what a create sent, so a workout it left behind is recognised.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS igpsport_attempts (
+    user_id         TEXT NOT NULL,
+    event_id        INTEGER NOT NULL,
+    username        TEXT NOT NULL,
+    content_hash    TEXT NOT NULL,
+    failures        INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at INTEGER NOT NULL DEFAULT 0,
+    last_error      TEXT,
+    pending_create  TEXT,
+    PRIMARY KEY (user_id, event_id)
+  )
+`);
+
 // Last-write marks for plan events on targets without an event-metadata slot
 // (IntervalsIcu has no extended properties). The mark records when we wrote a
 // sync key; anything newer on the provider counts as an athlete edit. This is

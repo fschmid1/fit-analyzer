@@ -2,6 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { AnimatedButton } from "../../components/AnimatedButton";
 
+/** Text inputs and selects on the integration cards. */
+export const INPUT_CLASS =
+	"px-3 py-2 text-xs bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]";
+
 export interface SettingsNotification {
 	type: "success" | "error";
 	message: string;

@@ -10,8 +10,9 @@ const event = (workout_doc: unknown) => ({
 	start_date_local: "2026-12-30T17:00:00",
 	workout_doc,
 });
-const firstStep = (step: unknown) =>
-	icuEventToIgpsportWorkout(event({ steps: [step] }))?.structure[0];
+const convert = (...steps: unknown[]) =>
+	icuEventToIgpsportWorkout(event({ steps }));
+const firstStep = (step: unknown) => convert(step)?.structure[0];
 
 describe("icuEventToIgpsportWorkout", () => {
 	it("translates the workouts this app writes, repeats included", () => {
@@ -73,7 +74,7 @@ describe("icuEventToIgpsportWorkout", () => {
 			firstStep({ duration: 60, power, _power: { start: 240, end: 270 } })
 				?.intensityTarget,
 		).toEqual({ unit: "PowerCustom", value: 0, minValue: 240, maxValue: 270 });
-		expect(firstStep({ duration: 60, power })?.intensityTarget).toBeUndefined();
+		expect(convert({ duration: 60, power })).toBeNull();
 	});
 
 	it("uses resolved bpm for heart rate, never the percentage", () => {
@@ -81,7 +82,45 @@ describe("icuEventToIgpsportWorkout", () => {
 		expect(
 			firstStep({ duration: 60, hr, _hr: { value: 145 } })?.intensityTarget,
 		).toMatchObject({ unit: "HeartRateCustom", minValue: 145, maxValue: 145 });
-		expect(firstStep({ duration: 60, hr })?.intensityTarget).toBeUndefined();
+		expect(convert({ duration: 60, hr })).toBeNull();
+	});
+
+	it("rejects the whole workout for one target it cannot express", () => {
+		const pace = { value: 90, units: "%pace" };
+		const good = { duration: 60, power: { value: 90, units: "%ftp" } };
+		expect(convert(good, { duration: 60, pace })).toBeNull();
+		expect(
+			convert(good, { reps: 3, steps: [good, { duration: 60, pace }] }),
+		).toBeNull();
+	});
+
+	it("rejects a target without numbers unless it was resolved", () => {
+		expect(convert({ duration: 60, power: {} })).toBeNull();
+		const power = { units: "power_zone" };
+		expect(convert({ duration: 60, power })).toBeNull();
+		expect(
+			firstStep({ duration: 60, power, _power: { value: 200 } })
+				?.intensityTarget,
+		).toMatchObject({ unit: "PowerCustom", minValue: 200 });
+	});
+
+	it("needs only one of several targets, power first", () => {
+		const hr = { value: 145, units: "bpm" };
+		const zone = { value: 4, units: "power_zone" };
+		expect(
+			firstStep({ duration: 60, hr, power: { value: 90, units: "%ftp" } })
+				?.intensityTarget?.unit,
+		).toBe("PercentOfFTP");
+		expect(
+			firstStep({ duration: 60, hr, power: zone })?.intensityTarget?.unit,
+		).toBe("HeartRateCustom");
+	});
+
+	it("keeps free-ride steps, and ignores a cadence without numbers", () => {
+		const step = firstStep({ duration: 60, power: null, cadence: {} });
+		expect(step?.length).toEqual({ unit: "Second", value: 60 });
+		expect(step?.intensityTarget).toBeUndefined();
+		expect(step?.cadenceTarget).toBeUndefined();
 	});
 
 	it("orders a ramp down, and keeps cadence", () => {
