@@ -37,6 +37,7 @@ final class AppModel {
 
     let router = Router()
     let probes = ProbeModel()
+    let highlights = ChartHighlights()
     private(set) var state = State.starting
     private(set) var connection: Connection?
     /// The username the server knows, once it has told.
@@ -44,6 +45,9 @@ final class AppModel {
     /// Goes up with every sign-in, so that screens load again.
     private(set) var signIns = 0
     var unreadCheckins = 0
+    /// Goes up when the profile or the zones changed, also when the coach did
+    /// it, so that whatever depends on them loads again.
+    private(set) var profileChanges = 0
 
     @ObservationIgnored private let defaults = UserDefaults.standard
     @ObservationIgnored private var store: FitStore?
@@ -75,6 +79,8 @@ final class AppModel {
         await refreshUnreadCheckins()
     }
 
+    func profileChanged() { profileChanges += 1 }
+
     func refreshUnreadCheckins() async {
         guard let count = try? await connection?.library.unreadCheckinCount() else { return }
         unreadCheckins = count
@@ -101,6 +107,7 @@ final class AppModel {
             defaults.set(false, forKey: SettingKey.wasSignedIn)
             unreadCheckins = 0
             router.reset()
+            highlights.reset()
             state = .signedOut
         }
         // First the session, so that no request can start after the wipe.

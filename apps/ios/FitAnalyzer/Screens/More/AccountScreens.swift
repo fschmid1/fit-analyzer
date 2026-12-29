@@ -25,18 +25,7 @@ struct SignInButton: View {
             }
         }
         .disabled(isBusy)
-        .alert(
-            "Could not sign in",
-            isPresented: Binding {
-                problem != nil
-            } set: { _ in
-                problem = nil
-            }
-        ) {
-            Button("OK") {}
-        } message: {
-            Text(problem ?? "")
-        }
+        .problemAlert("Could not sign in", $problem)
     }
 }
 

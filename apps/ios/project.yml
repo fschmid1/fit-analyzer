@@ -12,6 +12,8 @@ settings:
 packages:
   FitAPI:
     path: Packages/FitAPI
+  FitCore:
+    path: Packages/FitCore
   FitStore:
     path: Packages/FitStore
 targets:
@@ -27,6 +29,7 @@ targets:
     dependencies:
       - target: Widgets
       - package: FitAPI
+      - package: FitCore
       - package: FitStore
   Widgets:
     type: app-extension

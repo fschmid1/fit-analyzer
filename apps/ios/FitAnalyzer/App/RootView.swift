@@ -51,6 +51,7 @@ private struct MainTabs: View {
         case .activity(let id): ActivityScreen(library: connection.library, id: id).id(route)
         case .thread(let id): ThreadScreen(library: connection.library, runs: connection.coachRuns, id: id).id(route)
         case .checkin(let id): CheckinScreen(library: connection.library, id: id).id(route)
+        case .more(let route): MoreDestination(connection: connection, route: route)
         case .diagnostics: ProbeView()
         }
     }

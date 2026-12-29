@@ -7,14 +7,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-# FitStore depends on FitAPI; separate build folders let both run at once.
-swift test --quiet --package-path Packages/FitAPI &
-fit_api=$!
-swift test --quiet --package-path Packages/FitStore &
-fit_store=$!
+# The packages depend on each other; separate build folders let them run at once.
+pids=()
+for package in Packages/*/; do
+	swift test --quiet --package-path "$package" &
+	pids+=($!)
+done
 failed=0
-wait "$fit_api" || failed=1
-wait "$fit_store" || failed=1
+for pid in "${pids[@]}"; do wait "$pid" || failed=1; done
 [ "$failed" = 0 ] || { echo "Package tests failed" >&2; exit 1; }
 
 simulator=${1:-iPhone 17}

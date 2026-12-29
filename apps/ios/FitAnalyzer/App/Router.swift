@@ -9,6 +9,7 @@ enum Route: Hashable {
     case activity(String)
     case thread(String)
     case checkin(String)
+    case more(MoreRoute)
     case diagnostics
 }
 
@@ -19,6 +20,9 @@ final class Router {
     var tab = AppTab.activities
     /// The day the plan tab shows, or nil for the coming plan.
     var planDate: String?
+    /// Text for the composer of a new chat. The coach tab takes it and opens
+    /// the chat; the athlete still has to send it.
+    var chatDraft: String?
     private var paths: [AppTab: [Route]] = [:]
 
     subscript(path tab: AppTab) -> [Route] {
@@ -41,10 +45,20 @@ final class Router {
         }
     }
 
+    /// Opens a screen on top of the current one.
+    func push(_ route: Route) { paths[tab, default: []].append(route) }
+
+    /// Starts a chat with the coach about `draft`.
+    func discuss(_ draft: String) {
+        chatDraft = draft
+        show(.coach)
+    }
+
     /// Back to the start, for a sign-out.
     func reset() {
         tab = .activities
         planDate = nil
+        chatDraft = nil
         paths = [:]
     }
 

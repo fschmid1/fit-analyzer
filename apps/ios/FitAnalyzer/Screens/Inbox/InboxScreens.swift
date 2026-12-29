@@ -50,11 +50,7 @@ private struct CheckinList: View {
             }
         }
         .onChange(of: page) { changed = nil }
-        .alert("That did not work", isPresented: .constant(problem != nil)) {
-            Button("OK") { problem = nil }
-        } message: {
-            Text(problem ?? "")
-        }
+        .problemAlert($problem)
     }
 
     private func change(_ work: @escaping () async throws -> Void) {
@@ -107,7 +103,7 @@ struct CheckinScreen: View {
         ) { checkin in
             List {
                 Section {
-                    MarkdownText(markdown: checkin.body)
+                    CheckinBody(checkin: checkin)
                 } header: {
                     Text(formatDay(checkin.localDate))
                 }

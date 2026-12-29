@@ -20,15 +20,3 @@ func formatDistance(_ kilometers: Double) -> String {
             .measurement(
                 width: .abbreviated, usage: .asProvided, numberFormatStyle: .number.precision(.fractionLength(0...1))))
 }
-
-/// Inline markdown with the line breaks kept. Phase 2 brings a full renderer.
-struct MarkdownText: View {
-    let markdown: String
-
-    var body: some View {
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        Text((try? AttributedString(markdown: markdown, options: options)) ?? AttributedString(markdown))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .textSelection(.enabled)
-    }
-}
