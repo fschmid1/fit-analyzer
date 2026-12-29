@@ -1,122 +1,146 @@
 import FitAPI
-import FitStore
+import FitCore
 import SwiftUI
 
+/// The chats with the coach. Opening the tab for the first time goes straight
+/// into an unused chat, and so does a text to discuss.
 struct CoachScreen: View {
-    let library: FitLibrary
+    let coach: CoachStore
+
+    @Environment(AppModel.self) private var app
+    @State private var actions = ThreadActions()
+    @State private var draftProblem: String?
 
     var body: some View {
         CachedScreen(
-            source: ScreenSource {
-                await library.cached(.threads(TrainerThread.generalActivityId))
-            } refresh: {
-                try await library.refreshThreads()
-            },
-            empty: {
-                $0.isEmpty
+            source: coach.threadsSource,
+            empty: { _ in
+                coach.threads?.isEmpty == true && coach.isOnboarded == true
                     ? EmptyNote(
                         title: "No chats", icon: "bubble.left",
                         detail: "Chats with the coach are removed after a day without a message.")
                     : nil
             }
-        ) { threads in
-            List(threads) { thread in
-                NavigationLink(value: Route.thread(thread.id)) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(thread.name).font(.headline)
-                        Text("^[\(thread.messageCount) message](inflect: true)").font(.subheadline).foregroundStyle(.secondary)
-                    }
-                }
+        ) { _ in
+            let threads = coach.threads ?? []
+            if !threads.isEmpty {
+                list(threads)
+            } else if coach.isOnboarded == false, app.router.chatDraft == nil {
+                OnboardingScreen(coach: coach, complete: finishSetup)
+            } else {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
         .navigationTitle("Coach")
-    }
-}
-
-/// Stored messages, plus the reply the coach is writing right now. Sending is
-/// Phase 2.
-struct ThreadScreen: View {
-    let library: FitLibrary
-    let runs: CoachRuns
-    let id: String
-
-    var body: some View {
-        CachedScreen(
-            source: ScreenSource {
-                guard var cached = await library.cached(.history(id)) else { return nil }
-                // The run may be long over; only the server knows.
-                cached.value.activeStreamId = nil
-                return cached
-            } refresh: {
-                try await library.refreshHistory(id)
-            }
-        ) { history in
-            ThreadMessages(library: library, runs: runs, loaded: history)
-        }
-        .navigationBarTitleDisplayMode(.inline)
-    }
-}
-
-private struct ThreadMessages: View {
-    let library: FitLibrary
-    let runs: CoachRuns
-    let loaded: TrainerChatHistory
-    /// The history after a run that was watched here.
-    @State private var reloaded: TrainerChatHistory?
-    @State private var reply: CoachReply?
-    @State private var problem: String?
-
-    private var history: TrainerChatHistory { reloaded ?? loaded }
-
-    var body: some View {
-        List {
-            ForEach(history.messages) { message in
-                section(message.role == .user ? "You" : "Coach", message.content)
-            }
-            if let reply {
-                Section("Coach") {
-                    if !reply.text.isEmpty { MarkdownText(markdown: reply.text) }
-                    if reply.outcome == nil { ProgressView() }
-                    if case .failed(let message) = reply.outcome { Text(message).foregroundStyle(.red) }
+        .toolbar {
+            if coach.threads != nil, coach.isOnboarded == true || coach.threads?.isEmpty == false {
+                Button("New chat", systemImage: "square.and.pencil") {
+                    actions.run { open(try await coach.createThread()) }
                 }
             }
-            if let problem { Text(problem).foregroundStyle(.secondary) }
         }
-        .defaultScrollAnchor(.bottom)
-        .navigationTitle(history.thread.name)
-        .onChange(of: loaded) { reloaded = nil }
-        .task(id: loaded.activeStreamId) { await watch() }
+        .threadActions(actions, coach: coach)
+        .task(id: app.signIns) { await coach.loadSettings() }
+        .task(id: Opening(draft: app.router.chatDraft, isReady: isReady)) { await openChat() }
+        .alert(
+            "Could not start a chat", isPresented: Binding { draftProblem != nil } set: { if !$0 { draftProblem = nil } }
+        ) {
+            Button("Discard", role: .cancel) { app.router.chatDraft = nil }
+            Button("Try again") { Task { await openChat() } }
+        } message: {
+            Text(draftProblem ?? "")
+        }
     }
 
-    private func section(_ title: String, _ text: String) -> some View {
-        Section(title) { MarkdownText(markdown: text) }
+    private func list(_ threads: [TrainerThread]) -> some View {
+        // The latest on top.
+        List(threads.reversed()) { thread in
+            HStack(spacing: 0) {
+                NavigationLink(value: Route.thread(thread.id)) { ThreadRow(thread: thread) }
+                    .contextMenu { menu(thread) }
+                if coach.compacting.contains(thread.id) {
+                    ProgressView().frame(width: 44, height: 44).accessibilityLabel("Compacting \(thread.name)")
+                } else {
+                    Menu {
+                        menu(thread)
+                    } label: {
+                        Image(systemName: "ellipsis").foregroundStyle(Color.secondary).frame(width: 44, height: 44)
+                            .contentShape(.rect)
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Actions for \(thread.name)")
+                }
+            }
+        }
     }
 
-    private func watch() async {
-        problem = nil
-        guard let streamId = loaded.activeStreamId else {
-            reply = nil
-            return
-        }
-        var latest = CoachReply()
-        reply = latest
-        do {
-            for try await event in runs.attach(streamId: streamId) {
-                latest.apply(event)
-                reply = latest
+    private func menu(_ thread: TrainerThread) -> some View {
+        ThreadMenu(thread: thread, coach: coach, actions: actions) { open($0) }
+    }
+
+    // MARK: - Opening chats
+
+    private struct Opening: Hashable {
+        let draft: String?
+        let isReady: Bool
+    }
+
+    private var isReady: Bool { coach.threads != nil && coach.isOnboarded != nil }
+
+    private func openChat() async {
+        if let draft = app.router.chatDraft {
+            do {
+                let thread = try await coach.freshThread()
+                // Another text may have come in the meantime.
+                guard app.router.chatDraft == draft, !Task.isCancelled else { return }
+                coach.chat(thread.id).composer.text = draft
+                app.router.chatDraft = nil
+                coach.hasOpenedChat = true
+                open(thread)
+            } catch {
+                if !Task.isCancelled { draftProblem = error.localizedDescription }
             }
-        } catch {
-            problem = error.localizedDescription
-        }
-        guard !Task.isCancelled else { return }
-        if case .failed = latest.outcome { return }
-        // The server has stored the reply by the time the run is over.
-        if let fresh = try? await library.refreshHistory(loaded.threadId) {
-            reloaded = fresh.value
-            if fresh.value.activeStreamId == nil {
-                reply = nil
-                problem = nil
+        } else if isReady, !coach.hasOpenedChat {
+            if coach.isOnboarded == false {
+                // The setup comes first for an athlete who never did it. The
+                // list may be an old one from the cache.
+                guard (try? await coach.threadsSource.refresh()) != nil, coach.threads?.isEmpty == false else { return }
             }
+            coach.hasOpenedChat = true
+            // Without a connection the list is still worth reading.
+            guard let thread = try? await coach.freshThread(), !Task.isCancelled else { return }
+            open(thread)
         }
+    }
+
+    private func open(_ thread: TrainerThread) {
+        guard app.router[path: .coach].isEmpty else { return }
+        app.router[path: .coach] = [.thread(thread.id)]
+    }
+
+    private func finishSetup(prompt: String, model: String?) async throws {
+        let thread = try await coach.createThread(name: "Cycling Coach Plan", model: model)
+        let chat = coach.chat(thread.id)
+        chat.composer.text = prompt
+        chat.send()
+        coach.hasOpenedChat = true
+        open(thread)
+    }
+}
+
+private struct ThreadRow: View {
+    let thread: TrainerThread
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(thread.name).font(.headline).lineLimit(2)
+            Text(
+                thread.messageCount == 0
+                    ? "0 messages" : "^[\(thread.messageCount) message](inflect: true) · \(thread.contextSize) tokens"
+            )
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+        }
+        .accessibilityElement(children: .combine)
     }
 }

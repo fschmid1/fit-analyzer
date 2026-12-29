@@ -48,4 +48,20 @@ private func parse(_ text: String) -> [String] {
         #expect(CoachEvent(data: #"{"type":"NEW_THING"}"#) == .unknown(type: "NEW_THING"))
         #expect(CoachEvent(data: "nonsense") == .unknown(type: ""))
     }
+
+    /// They would be thousands, and no card shows them.
+    @Test func aLookedUpRideLeavesItsRecordsBehind() throws {
+        let display = #"{"id":"r","records":[{"power":1}],"laps":[1]}"#
+        let slim = JSONValue.object(["id": .string("r"), "laps": .array([.number(1)])])
+        let event = CoachEvent(
+            data: #"{"type":"TOOL_RESULT","toolCallId":"t","toolName":"activity_lookup","display":\#(display)}"#)
+        #expect(
+            event
+                == .toolResult(
+                    CoachToolResult(
+                        toolCallId: "t", toolName: "activity_lookup", content: "", display: slim, error: nil)))
+        let stored = #"[{"id":"t","name":"a","display":\#(display)},{"id":"u","name":"b","display":"text"}]"#
+        let results = try JSONDecoder().decode([ToolResult].self, from: Data(stored.utf8))
+        #expect(results.map(\.display) == [slim, .string("text")])
+    }
 }

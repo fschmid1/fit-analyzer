@@ -105,16 +105,7 @@ struct CachedScreen<Value: Sendable, Content: View>: View {
 
     @ViewBuilder private var offlineNote: some View {
         if model.value != nil, let problem = model.problem, let updatedAt = model.updatedAt {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Not up to date. Last update \(updatedAt.formatted(.relative(presentation: .named))).")
-                Text(problem).foregroundStyle(.secondary)
-            }
-            .font(.footnote)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal)
-            .padding(.vertical, 8)
-            .background(.bar)
-            .accessibilityElement(children: .combine)
+            OfflineNote(problem: problem, updatedAt: updatedAt)
         }
     }
 
@@ -122,5 +113,24 @@ struct CachedScreen<Value: Sendable, Content: View>: View {
     /// belongs to is rebuilt, which showing the result does.
     private func reload() async {
         await Task { await model.refresh(source) }.value
+    }
+}
+
+/// Says that the content above is old, and why.
+struct OfflineNote: View {
+    let problem: String
+    let updatedAt: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text("Not up to date. Last update \(updatedAt.formatted(.relative(presentation: .named))).")
+            Text(problem).foregroundStyle(.secondary)
+        }
+        .font(.footnote)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
+        .background(.bar)
+        .accessibilityElement(children: .combine)
     }
 }

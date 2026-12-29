@@ -7,6 +7,14 @@ public struct CoachToolResult: Equatable, Sendable {
     public let content: String
     public let display: JSONValue?
     public let error: String?
+
+    public init(toolCallId: String, toolName: String, content: String, display: JSONValue?, error: String?) {
+        self.toolCallId = toolCallId
+        self.toolName = toolName
+        self.content = content
+        self.display = display
+        self.error = error
+    }
 }
 
 /// One step of a coach run, as the server streams it. The text and reasoning
@@ -61,7 +69,7 @@ public enum CoachEvent: Equatable, Sendable {
             self = .toolResult(
                 CoachToolResult(
                     toolCallId: chunk.toolCallId ?? "", toolName: chunk.toolName ?? "",
-                    content: chunk.content ?? "", display: chunk.display, error: chunk.error?.message))
+                    content: chunk.content ?? "", display: chunk.display?.value, error: chunk.error?.message))
         case "RUN_FINISHED": self = .runFinished(reason: chunk.finishReason)
         case "RUN_ERROR": self = .runFailed(message: chunk.error?.message ?? "Coach run failed")
         default: self = .unknown(type: chunk.type)
@@ -71,7 +79,8 @@ public enum CoachEvent: Equatable, Sendable {
     private struct Chunk: Decodable {
         let type: String
         let runId, messageId, stepId, toolCallId, toolName, delta, content, finishReason: String?
-        let input, display: JSONValue?
+        let input: JSONValue?
+        let display: ToolPayload?
         let error: Failure?
     }
 

@@ -204,4 +204,35 @@ struct FitLibraryTests {
         ])
         #expect(try await library.sendReportToCoach("a", "Good", toolCalls: []) == "made")
     }
+
+    @Test func aDeletedOrExpiredThreadLeavesTheCache() async throws {
+        func thread(_ id: String) -> String {
+            """
+            {"id":"\(id)","name":"T","activityId":"general","createdAt":"2026-12-29T07:00:00.000Z",
+             "updatedAt":"2026-12-29T07:00:00.000Z","messageCount":0,"contextTokens":0}
+            """
+        }
+        let history = """
+            {"threadId":"a","thread":\(thread("a")),"messages":[],"updatedAt":"2026-12-29T07:00:00.000Z",
+             "nextCursor":null,"hasMore":false,"total":0,"activeStreamId":null}
+            """
+        let (client, _) = try StubServer.client([
+            "GET /api/trainer/threads/general": (200, #"{"threads":[\#(thread("a")),\#(thread("b"))]}"#),
+            "GET /api/trainer/history/a": (200, history),
+            "DELETE /api/trainer/threads/a": (200, #"{"ok":true,"deleted":true}"#),
+            "GET /api/trainer/history/b": (404, #"{"error":"Thread not found"}"#),
+        ])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        #expect(try await library.refreshThreads().value.count == 2)
+        _ = try await library.refreshHistory("a")
+
+        try await library.deleteThread("a")
+        #expect(await library.cached(.history("a")) == nil)
+        #expect(await library.cached(.threads("general"))?.value.map(\.id) == ["b"])
+
+        await #expect(throws: APIError.server(status: 404, message: "Thread not found")) {
+            try await library.refreshHistory("b")
+        }
+        #expect(await library.cached(.threads("general"))?.value.isEmpty == true)
+    }
 }
