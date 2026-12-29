@@ -13,6 +13,9 @@ export type CheckinPushStatus =
 	| "skipped"
 	| "error";
 
+/** Where tapping a check-in that ntfy pushed leads. */
+export type CheckinPushTarget = "web" | "app";
+
 export type CheckinSubject =
 	| { type: "ride"; rideKey: string }
 	| { type: "date"; date: string };
@@ -62,6 +65,8 @@ export interface ProactiveSettings {
 	quietEnd: string;
 	/** 0–5 check-ins pushed per local day. */
 	maxPushesPerDay: number;
+	/** The web app, or the iOS app through its `fitanalyzer://` links. */
+	pushOpens: CheckinPushTarget;
 }
 
 export interface UpdateProactiveSettingsBody {
@@ -71,6 +76,7 @@ export interface UpdateProactiveSettingsBody {
 	quietStart?: string;
 	quietEnd?: string;
 	maxPushesPerDay?: number;
+	pushOpens?: CheckinPushTarget;
 }
 
 export interface CoachCheckinsResponse {
@@ -94,6 +100,7 @@ export const DEFAULT_PROACTIVE_SETTINGS: ProactiveSettings = {
 	quietStart: "22:00",
 	quietEnd: "07:00",
 	maxPushesPerDay: 2,
+	pushOpens: "web",
 };
 
 export function isCheckinKind(value: unknown): value is CheckinKind {
@@ -102,6 +109,12 @@ export function isCheckinKind(value: unknown): value is CheckinKind {
 		value === "readiness" ||
 		value === "missed_workout"
 	);
+}
+
+export function isCheckinPushTarget(
+	value: unknown,
+): value is CheckinPushTarget {
+	return value === "web" || value === "app";
 }
 
 /** A valid 24-hour wall-clock time "HH:MM". */

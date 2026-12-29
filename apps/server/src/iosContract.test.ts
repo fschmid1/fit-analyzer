@@ -395,7 +395,11 @@ describe("iOS contract", () => {
 			ftp: 256,
 			goalEventName: null,
 			coachVerbosity: "standard",
-			proactive: { kinds: { readiness: false }, maxPushesPerDay: 3 },
+			proactive: {
+				kinds: { readiness: false },
+				maxPushesPerDay: 3,
+				pushOpens: "app",
+			},
 		});
 		await record("Me.settings", "GET", "/me/settings");
 		await record("Me.profileChanges", "GET", "/me/profile-changes");

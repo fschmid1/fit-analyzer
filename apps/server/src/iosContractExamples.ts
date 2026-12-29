@@ -5,6 +5,7 @@ import type {
 	AthleteEstimatesResponse,
 	CheckinKind,
 	CheckinPushStatus,
+	CheckinPushTarget,
 	CheckinStatus,
 	CoachCheckin,
 	CoachCheckinsResponse,
@@ -995,6 +996,7 @@ export const typeExamples: TypeExamples = {
 				quietStart: "22:00",
 				quietEnd: "07:00",
 				maxPushesPerDay: 2,
+				pushOpens: "app",
 			},
 			healthAutoExport: {
 				apiKey: "••••••••",
@@ -1043,6 +1045,7 @@ export const typeExamples: TypeExamples = {
 				quietStart: "22:00",
 				quietEnd: "07:00",
 				maxPushesPerDay: 0,
+				pushOpens: "web",
 			},
 			healthAutoExport: {
 				apiKey: null,
@@ -1238,6 +1241,7 @@ export const enumValues: Record<string, string[]> = {
 		skipped: true,
 		error: true,
 	}),
+	CheckinPushTarget: all<CheckinPushTarget>({ web: true, app: true }),
 	CoachVerbosity: all<CoachVerbosity>({
 		concise: true,
 		standard: true,

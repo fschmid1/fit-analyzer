@@ -37,6 +37,17 @@ public struct CheckinPushStatus: OpenEnum {
     public static let known: [Self] = [.none, .pending, .sending, .sent, .skipped, .error]
 }
 
+/// Where tapping a check-in that ntfy pushed leads.
+public struct CheckinPushTarget: OpenEnum {
+    public let rawValue: String
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public static let web = Self(rawValue: "web")
+    public static let app = Self(rawValue: "app")
+
+    public static let known: [Self] = [.web, .app]
+}
+
 public enum CheckinSubject: Codable, Hashable, Sendable {
     case ride(rideKey: String)
     /// A calendar day, YYYY-MM-DD.

@@ -153,7 +153,7 @@ import Testing
                 API.Me.updateSettings(
                     UserSettingsPatch(
                         ftp: .set(256), goalEventName: .clear, coachVerbosity: .standard,
-                        proactive: .init(kinds: .init(readiness: false), maxPushesPerDay: 3))))
+                        proactive: .init(kinds: .init(readiness: false), maxPushesPerDay: 3, pushOpens: .app))))
         },
         "Me.settings": { _ in try AnyEndpoint(API.Me.settings()) },
         "Me.profileChanges": { _ in try AnyEndpoint(API.Me.profileChanges()) },

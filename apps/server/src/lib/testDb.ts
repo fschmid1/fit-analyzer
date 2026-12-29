@@ -126,6 +126,7 @@ export function createTestDb(): Database {
 			proactive_quiet_start TEXT NOT NULL DEFAULT '22:00',
 			proactive_quiet_end TEXT NOT NULL DEFAULT '07:00',
 			proactive_max_pushes_per_day INTEGER NOT NULL DEFAULT 2,
+			proactive_push_opens TEXT NOT NULL DEFAULT 'web',
 			proactive_missed_check_date TEXT,
 			proactive_processed_date TEXT,
 			proactive_processed_count INTEGER NOT NULL DEFAULT 0

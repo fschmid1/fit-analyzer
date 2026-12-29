@@ -110,6 +110,7 @@ export type {
 	CheckinKind,
 	CheckinStatus,
 	CheckinPushStatus,
+	CheckinPushTarget,
 	CheckinSubject,
 	CheckinAction,
 	CoachCheckin,
@@ -123,6 +124,7 @@ export {
 	DEFAULT_PROACTIVE_KINDS,
 	DEFAULT_PROACTIVE_SETTINGS,
 	isCheckinKind,
+	isCheckinPushTarget,
 	isQuietTime,
 	isKindEnabled,
 } from "./proactive.js";

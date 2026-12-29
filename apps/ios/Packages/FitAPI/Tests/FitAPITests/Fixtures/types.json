@@ -1168,7 +1168,8 @@
 				"push": true,
 				"quietStart": "22:00",
 				"quietEnd": "07:00",
-				"maxPushesPerDay": 2
+				"maxPushesPerDay": 2,
+				"pushOpens": "app"
 			},
 			"healthAutoExport": {
 				"apiKey": "••••••••",
@@ -1226,7 +1227,8 @@
 				"push": true,
 				"quietStart": "22:00",
 				"quietEnd": "07:00",
-				"maxPushesPerDay": 0
+				"maxPushesPerDay": 0,
+				"pushOpens": "web"
 			},
 			"healthAutoExport": {
 				"apiKey": null,

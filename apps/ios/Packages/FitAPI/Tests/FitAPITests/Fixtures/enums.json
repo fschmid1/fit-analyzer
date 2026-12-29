@@ -101,6 +101,10 @@
 		"skipped",
 		"error"
 	],
+	"CheckinPushTarget": [
+		"web",
+		"app"
+	],
 	"CoachVerbosity": [
 		"concise",
 		"standard",
