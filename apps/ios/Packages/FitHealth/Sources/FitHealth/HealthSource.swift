@@ -51,11 +51,14 @@ public struct WorkoutSample: Sendable {
     public var distanceMeters: Double?
     public var avgHeartRate: Double?
     public var maxHeartRate: Double?
+    /// Which app or device recorded it.
+    public var source: String
     public var zone: TimeZone?
 
     public init(
         id: UUID, sport: PlannedSport?, start: Date, end: Date, activeSeconds: TimeInterval,
-        distanceMeters: Double? = nil, avgHeartRate: Double? = nil, maxHeartRate: Double? = nil, zone: TimeZone? = nil
+        distanceMeters: Double? = nil, avgHeartRate: Double? = nil, maxHeartRate: Double? = nil, source: String,
+        zone: TimeZone? = nil
     ) {
         self.id = id
         self.sport = sport
@@ -65,6 +68,7 @@ public struct WorkoutSample: Sendable {
         self.distanceMeters = distanceMeters
         self.avgHeartRate = avgHeartRate
         self.maxHeartRate = maxHeartRate
+        self.source = source
         self.zone = zone
     }
 }

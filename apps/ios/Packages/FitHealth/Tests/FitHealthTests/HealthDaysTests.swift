@@ -50,15 +50,16 @@ struct HealthDaysTests {
         await health.add(
             WorkoutSample(
                 id: id, sport: .run, start: at("2026-12-29 06:05"), end: at("2026-12-29 07:05"), activeSeconds: 3000,
-                distanceMeters: 10_004.4, avgHeartRate: 150.6, maxHeartRate: 171))
+                distanceMeters: 10_004.4, avgHeartRate: 150.6, maxHeartRate: 171, source: "watch"))
         await health.add(
             WorkoutSample(
-                id: UUID(), sport: nil, start: at("2026-12-29 10:00"), end: at("2026-12-29 11:00"), activeSeconds: 3600))
+                id: UUID(), sport: nil, start: at("2026-12-29 10:00"), end: at("2026-12-29 11:00"), activeSeconds: 3600,
+                source: "watch"))
         await health.add(
             WorkoutSample(
                 id: UUID(), sport: .yoga, start: at("2026-12-29 12:00"), end: at("2026-12-29 12:30"), activeSeconds: 0,
-                zone: TimeZone(identifier: "Asia/Tokyo")))
-        let workouts = try await days.workouts(["2026-12-29"])
+                source: "watch", zone: TimeZone(identifier: "Asia/Tokyo")))
+        let workouts = try await days.workouts(["2026-12-29"]).found.reversed() as [HealthSyncWorkout]
         #expect(workouts.count == 2)
         #expect(
             workouts.first
@@ -68,5 +69,63 @@ struct HealthDaysTests {
         #expect(workouts.last?.startTime == "20:00")
         #expect(workouts.last?.durationSeconds == 1800)
         #expect(workouts.last?.distanceKm == nil)
+    }
+
+    @Test func whatTheServerWouldRefuseIsLeftOut() async throws {
+        // One bad value must not turn away the whole upload.
+        await health.add(.hrv, 0, at("2026-12-29 03:00"))
+        await health.add(.restingHeartRate, 400, at("2026-12-29 03:00"))
+        await health.add(.respiratoryRate, 0.2, at("2026-12-29 03:00"))
+        await health.add(.spo2, 97, at("2026-12-29 03:00"))
+        await health.add(.bodyTemperature, 97.7, at("2026-12-29 03:00"))
+        await health.addWrist(NightlyValue(end: at("2026-12-29 07:00"), value: 0))
+        await health.add(.weight, 70_000, at("2026-12-29 03:00"))
+        #expect(try await days.days(["2026-12-29"]).isEmpty)
+
+        // The night stays, the pulse of a broken sensor does not.
+        await health.add(slept("2026-12-28 23:00", "2026-12-29 07:00"))
+        await health.add(slept("2026-12-26 07:00", "2026-12-29 07:30", .inBed, by: "phone"))
+        await health.add(.heartRate, 5, at("2026-12-29 03:00"))
+        let day = try #require(try await days.days(["2026-12-29"]).first)
+        #expect(day.sleep?.durationMinutes == 480)
+        #expect(day.sleep?.inBedMinutes == nil)
+        #expect(day.sleepHeartRate == nil)
+        await health.add(slept("2026-12-20 07:00", "2026-12-24 07:00"))
+        #expect(try await days.days(["2026-12-24"]).isEmpty)
+    }
+
+    private func workout(
+        _ start: String, _ end: String, by source: String, sport: PlannedSport = .run, heartRate: Double? = nil,
+        meters: Double? = nil
+    ) -> WorkoutSample {
+        WorkoutSample(
+            id: UUID(), sport: sport, start: at(start), end: at(end), activeSeconds: 0, distanceMeters: meters,
+            avgHeartRate: heartRate, source: source)
+    }
+
+    @Test func impossibleWorkoutsAreLeftOut() async throws {
+        await health.add(workout("2026-12-01 08:00", "2026-12-09 08:00", by: "app"))
+        await health.add(workout("2026-12-01 08:00", "2026-12-01 09:00", by: "app", heartRate: 999, meters: 3e6))
+        let found = try await days.workouts(["2026-12-01"]).found
+        #expect(found.count == 1)
+        #expect(found.first?.avgHeartRate == nil)
+        #expect(found.first?.distanceKm == nil)
+    }
+
+    @Test func aWorkoutOfTwoAppsIsOne() async throws {
+        let copy = workout("2026-12-29 08:01", "2026-12-29 09:00", by: "app")
+        let original = workout("2026-12-29 08:00", "2026-12-29 09:01", by: "watch", heartRate: 150)
+        await health.add(copy)
+        await health.add(original)
+        // These are others: the same app, another sport, another time.
+        await health.add(workout("2026-12-29 10:00", "2026-12-29 10:30", by: "app"))
+        await health.add(workout("2026-12-29 10:00", "2026-12-29 10:30", by: "app"))
+        await health.add(workout("2026-12-29 10:00", "2026-12-29 10:30", by: "watch", sport: .yoga))
+        await health.add(workout("2026-12-29 10:15", "2026-12-29 10:45", by: "watch"))
+        let workouts = try await days.workouts(["2026-12-29"])
+        #expect(workouts.found.count == 5)
+        #expect(workouts.found.last?.id == original.id.uuidString)
+        #expect(workouts.twins == [copy.id.uuidString: "2026-12-29"])
+        #expect(workouts.preferred == [original.id.uuidString: "2026-12-29"])
     }
 }

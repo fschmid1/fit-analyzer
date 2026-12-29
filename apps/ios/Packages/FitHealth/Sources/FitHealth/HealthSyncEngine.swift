@@ -121,7 +121,6 @@ public actor HealthSyncEngine {
     private func attempt(_ upload: Upload, _ report: Report) async -> Outcome {
         do {
             var state = try store.load()
-            if state.plan != nil { try await workOff(&state, upload, report) }
             state.plan = try await makePlan(state)
             try await workOff(&state, upload, report)
             return state.isEmpty ? .nothingFound : .done
@@ -138,7 +137,12 @@ public actor HealthSyncEngine {
 
     // MARK: - What to send
 
+    /// Everything new, and what an interrupted sync left. Together, because the
+    /// newest days have to go first: from an upload the server concludes that it
+    /// has the workouts up to then.
     private func makePlan(_ state: HealthSyncState) async throws -> HealthSyncState.Plan {
+        let left = state.plan
+        let known = left?.anchors ?? state.anchors
         let zone = zone()
         let today = CalendarDay.calendar(in: zone).startOfDay(for: now())
         func day(_ offset: Int, from date: Date) -> String {
@@ -153,23 +157,25 @@ public actor HealthSyncEngine {
         let source = source
         let changes = try await withThrowingTaskGroup(of: (HealthKind, HealthChanges).self) { group in
             for kind in HealthKind.followed {
-                let anchor = state.anchors?[kind]
+                let anchor = known?[kind]
                 group.addTask { (kind, try await source.changes(of: kind, since: anchor, from: start)) }
             }
             return try await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
         }
 
-        var anchors = state.anchors ?? [:]
+        var anchors = known ?? [:]
         for (kind, change) in changes where anchors[kind] != nil || !change.added.isEmpty { anchors[kind] = change.anchor }
-        let deletedWorkouts = changes[.workouts]?.deleted.map(\.uuidString) ?? []
-        guard state.anchors != nil else {
+        let gone = changes[.workouts]?.deleted.map(\.uuidString) ?? []
+        let deletedWorkouts = (left?.deletedWorkouts ?? []) + gone
+        guard known != nil else {
             return HealthSyncState.Plan(
                 days: history.reversed(), workoutDays: Set(history), deletedWorkouts: deletedWorkouts, anchors: anchors,
                 total: history.count)
         }
 
         var days = Set(history.prefix(Self.recentDays))
-        var workoutDays: Set<String> = []
+        var workoutDays = Set(gone.compactMap { state.preferredWorkouts[$0] }.filter(range.contains))
+        days.formUnion(workoutDays)
         for (kind, change) in changes {
             // A changed piece of sleep can decide where the nights around it end.
             let around = kind == .sleep || kind == .wristTemperature ? 1 : 0
@@ -184,13 +190,17 @@ public actor HealthSyncEngine {
                     offset += 1
                 }
             }
-            if !change.deleted.isEmpty, state.anchors?[kind] != nil {
+            if !change.deleted.isEmpty, known?[kind] != nil {
                 days.formUnion(try await HealthDays(source: source, zone: zone).changed(kind, in: range, sent: state.sent))
             }
         }
+        if let left {
+            days.formUnion(left.days.filter(range.contains))
+            workoutDays.formUnion(left.workoutDays)
+        }
         return HealthSyncState.Plan(
             days: days.sorted(), workoutDays: workoutDays, deletedWorkouts: deletedWorkouts, anchors: anchors,
-            total: days.count)
+            total: max(days.count, left?.total ?? 0))
     }
 
     // MARK: - Sending
@@ -209,15 +219,18 @@ public actor HealthSyncEngine {
             // Reading can end early without an error when it is cancelled.
             try Task.checkCancellation()
 
-            var deleted = plan.deletedWorkouts[...]
-            var rest = workouts[...]
-            var first = changed
-            while !first.isEmpty || !rest.isEmpty || !deleted.isEmpty {
-                let body = HealthSyncBody(
-                    days: first, workouts: Array(rest.prefix(HealthSyncBody.maxWorkouts)),
-                    deletedWorkoutIds: Array(deleted.prefix(HealthSyncBody.maxWorkouts)))
-                _ = try await upload(body)
-                first = []
+            // A twin may have been sent before the better one was there.
+            var deleted = (plan.deletedWorkouts + workouts.twins.keys.sorted())[...]
+            var rest = workouts.found[...]
+            // The days last, so that the workouts are there when they count.
+            var isSent = changed.isEmpty
+            while !isSent || !rest.isEmpty || !deleted.isEmpty {
+                let isLast = rest.count <= HealthSyncBody.maxWorkouts
+                try await send(
+                    HealthSyncBody(
+                        days: isLast && !isSent ? changed : [], workouts: Array(rest.prefix(HealthSyncBody.maxWorkouts)),
+                        deletedWorkoutIds: Array(deleted.prefix(HealthSyncBody.maxWorkouts))), &state, upload)
+                if isLast { isSent = true }
                 rest = rest.dropFirst(HealthSyncBody.maxWorkouts)
                 deleted = deleted.dropFirst(HealthSyncBody.maxWorkouts)
             }
@@ -225,7 +238,9 @@ public actor HealthSyncEngine {
             // The server keeps what it has of a day that became empty.
             for day in batch { state.sent[day] = nil }
             for day in days { state.sent[day.date] = day }
-            if !workouts.isEmpty { state.hasSentWorkouts = true }
+            if !workouts.found.isEmpty { state.hasSentWorkouts = true }
+            state.preferredWorkouts.merge(workouts.preferred) { $1 }
+            for id in plan.deletedWorkouts { state.preferredWorkouts[id] = nil }
             plan.days.removeLast(min(plan.days.count, Self.batchDays))
             plan.workoutDays.subtract(batch)
             plan.deletedWorkouts = []
@@ -233,12 +248,23 @@ public actor HealthSyncEngine {
             if !plan.days.isEmpty { try save(state) }
         }
         await report(Progress(sentDays: plan.total, totalDays: plan.total))
+        // Tells the server once a day that there was nothing: only then a
+        // planned workout that is not there counts as missed.
+        if !state.isEmpty, state.lastUpload != today() { try await send(HealthSyncBody(), &state, upload) }
         state.anchors = plan.anchors
         state.plan = nil
         let oldest = CalendarDay.string(CalendarDay.adding(-Self.historyDays, to: now(), in: zone()), in: zone())
         state.sent = state.sent.filter { $0.key >= oldest }
+        state.preferredWorkouts = state.preferredWorkouts.filter { $0.value >= oldest }
         try save(state)
     }
+
+    private func send(_ body: HealthSyncBody, _ state: inout HealthSyncState, _ upload: Upload) async throws {
+        _ = try await upload(body)
+        state.lastUpload = today()
+    }
+
+    private func today() -> String { CalendarDay.string(now(), in: zone()) }
 
     private func save(_ state: HealthSyncState) throws {
         // After a reset, nothing of the last account may come back.

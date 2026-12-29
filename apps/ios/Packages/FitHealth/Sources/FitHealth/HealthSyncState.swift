@@ -23,6 +23,11 @@ struct HealthSyncState: Codable, Equatable {
     /// The days as the server has them, so that only changes are sent.
     var sent: [String: HealthSyncDay] = [:]
     var hasSentWorkouts = false
+    /// Workouts that were sent in place of a twin, with their day. When one is
+    /// deleted, the twin takes its place.
+    var preferredWorkouts: [String: String] = [:]
+    /// The day of the last upload.
+    var lastUpload: String?
 
     var isEmpty: Bool { sent.isEmpty && !hasSentWorkouts }
 }

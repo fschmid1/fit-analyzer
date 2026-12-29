@@ -47,9 +47,11 @@ struct HealthSyncEngineTests {
 
     init() { engine = Self.engine(health, folder) }
 
-    private static func engine(_ health: FakeHealth, _ folder: URL) -> HealthSyncEngine {
+    private static func engine(
+        _ health: FakeHealth, _ folder: URL, now: String = "2026-12-29 12:00"
+    ) -> HealthSyncEngine {
         HealthSyncEngine(
-            source: health, store: HealthSyncStore(folder: folder), zone: { berlin }, now: { at("2026-12-29 12:00") })
+            source: health, store: HealthSyncStore(folder: folder), zone: { berlin }, now: { at(now) })
     }
 
     private func sync(_ engine: HealthSyncEngine? = nil) async -> HealthSyncEngine.Outcome {
@@ -92,7 +94,8 @@ struct HealthSyncEngineTests {
         // After a restart of the app.
         #expect(await sync(Self.engine(health, folder)) == .done)
         #expect(await inbox.days.count == 41)
-        #expect(await inbox.bodies.last?.days == [HealthSyncDay(date: "2026-12-29", hrvMs: 60)])
+        // An upload tells the server that it knows the newest workouts.
+        #expect(await inbox.bodies.first?.days.last == HealthSyncDay(date: "2026-12-29", hrvMs: 60))
     }
 
     @Test func onlyWhatChangedIsSent() async throws {
@@ -146,7 +149,8 @@ struct HealthSyncEngineTests {
         let id = UUID()
         await health.add(
             WorkoutSample(
-                id: id, sport: .run, start: at("2026-10-01 08:00"), end: at("2026-10-01 09:00"), activeSeconds: 3600))
+                id: id, sport: .run, start: at("2026-10-01 08:00"), end: at("2026-10-01 09:00"), activeSeconds: 3600,
+                source: "watch"))
         _ = await sync()
         #expect(await inbox.bodies.flatMap(\.workouts).map(\.id) == [id.uuidString])
         await inbox.clear()
@@ -160,10 +164,58 @@ struct HealthSyncEngineTests {
     @Test func manyWorkoutsAreSplit() async throws {
         for minute in 0..<1200 {
             let start = at("2026-12-28 00:00") + Double(minute) * 60
-            await health.add(WorkoutSample(id: UUID(), sport: .run, start: start, end: start + 30, activeSeconds: 30))
+            await health.add(WorkoutSample(id: UUID(), sport: .run, start: start, end: start + 30, activeSeconds: 30, source: "watch"))
         }
         #expect(await sync() == .done)
         #expect(await inbox.bodies.map(\.workouts.count) == [500, 500, 200])
+    }
+
+    @Test func theDaysComeAfterTheWorkouts() async throws {
+        await addHistory(1)
+        for minute in 0..<600 {
+            let start = at("2026-12-28 00:00") + Double(minute) * 60
+            await health.add(
+                WorkoutSample(id: UUID(), sport: .run, start: start, end: start + 30, activeSeconds: 30, source: "watch"))
+        }
+        _ = await sync()
+        #expect(await inbox.bodies.map(\.workouts.count) == [500, 100])
+        #expect(await inbox.bodies.map(\.days.count) == [0, 1])
+        #expect(await inbox.bodies.first?.workouts.first?.startTime == "09:59")
+    }
+
+    @Test func theTwinOfAWorkoutTakesItsPlace() async throws {
+        await addHistory(1)
+        let copy = UUID()
+        let original = UUID()
+        func add(_ id: UUID, _ source: String, _ heartRate: Double?) async {
+            await health.add(
+                WorkoutSample(
+                    id: id, sport: .run, start: at("2026-10-01 08:00"), end: at("2026-10-01 09:00"), activeSeconds: 0,
+                    avgHeartRate: heartRate, source: source))
+        }
+        await add(copy, "app", nil)
+        _ = await sync()
+        await inbox.clear()
+        // The better one comes later and replaces it.
+        await add(original, "watch", 150)
+        _ = await sync()
+        #expect(await inbox.bodies.flatMap(\.workouts).map(\.id) == [original.uuidString])
+        #expect(await inbox.bodies.flatMap(\.deletedWorkoutIds) == [copy.uuidString])
+        await inbox.clear()
+        await health.delete(.workouts, original)
+        _ = await sync()
+        #expect(await inbox.bodies.flatMap(\.workouts).map(\.id) == [copy.uuidString])
+        #expect(await inbox.bodies.flatMap(\.deletedWorkoutIds) == [original.uuidString])
+    }
+
+    @Test func aQuietDayIsReportedOnce() async throws {
+        await addHistory(1)
+        _ = await sync()
+        await inbox.clear()
+        let nextDay = Self.engine(health, folder, now: "2026-12-30 12:00")
+        #expect(await sync(nextDay) == .done)
+        #expect(await sync(nextDay) == .done)
+        #expect(await inbox.bodies == [HealthSyncBody()])
     }
 
     @Test func nothingIsSentWithoutData() async throws {

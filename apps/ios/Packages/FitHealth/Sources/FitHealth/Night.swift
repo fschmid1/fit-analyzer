@@ -72,13 +72,13 @@ struct Night: Equatable, Sendable {
             ? SleepStages(
                 awakeMinutes: minutes(total(awake)), lightMinutes: minutes(.core), deepMinutes: minutes(.deep),
                 remMinutes: minutes(.rem)) : nil
+        let sleep = HealthSyncSleep(
+            durationMinutes: minutes(duration), inBedMinutes: inBedSeconds.map(minutes), stages: stages,
+            start: Timestamp(first.start), end: Timestamp(last.end))
+        guard let sleep = sleep.plausible else { return nil }
         return (
             Night(
-                day: CalendarDay.string(last.end, in: zone),
-                sleep: HealthSyncSleep(
-                    durationMinutes: minutes(duration), inBedMinutes: inBedSeconds.map(minutes), stages: stages,
-                    start: Timestamp(first.start), end: Timestamp(last.end)),
-                end: last.end,
+                day: CalendarDay.string(last.end, in: zone), sleep: sleep, end: last.end,
                 asleep: merged(asleep.map { DateInterval(start: $0.start, end: $0.end) }, gap: shortBreak)),
             duration
         )

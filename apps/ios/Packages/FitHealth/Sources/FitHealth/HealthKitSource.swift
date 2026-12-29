@@ -160,7 +160,8 @@ public struct HealthKitSource: HealthSource {
                     // HealthKit has taken the pauses out.
                     activeSeconds: workout.duration, distanceMeters: distance(workout),
                     avgHeartRate: heart?.averageQuantity()?.doubleValue(for: unit),
-                    maxHeartRate: heart?.maximumQuantity()?.doubleValue(for: unit), zone: workout.zone))
+                    maxHeartRate: heart?.maximumQuantity()?.doubleValue(for: unit),
+                    source: workout.sourceRevision.source.bundleIdentifier, zone: workout.zone))
         }
         return result
     }
