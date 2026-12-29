@@ -4,6 +4,8 @@ export interface ModelEntry {
 	id: string;
 	name: string;
 	provider: Provider;
+	/** Whether the model reads images; absent when unknown. */
+	vision?: boolean;
 }
 
 export const AVAILABLE_MODELS = [

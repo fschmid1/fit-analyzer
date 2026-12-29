@@ -7,8 +7,13 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     TARGETED_DEVICE_FAMILY: "1"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
+    MARKETING_VERSION: "0.2.0"
+    CURRENT_PROJECT_VERSION: "2"
+packages:
+  FitAPI:
+    path: Packages/FitAPI
+  FitStore:
+    path: Packages/FitStore
 targets:
   FitAnalyzer:
     type: application
@@ -21,6 +26,8 @@ targets:
         CODE_SIGN_ENTITLEMENTS: FitAnalyzer/FitAnalyzer.entitlements
     dependencies:
       - target: Widgets
+      - package: FitAPI
+      - package: FitStore
   Widgets:
     type: app-extension
     platform: iOS
@@ -30,8 +37,21 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.fitanalyzer.ios.widgets
         INFOPLIST_FILE: Widgets/Info.plist
         CODE_SIGN_ENTITLEMENTS: Widgets/Widgets.entitlements
+  FitAnalyzerTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [FitAnalyzerTests]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.fitanalyzer.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: FitAnalyzer
 schemes:
   FitAnalyzer:
     build:
       targets:
         FitAnalyzer: all
+        FitAnalyzerTests: [test]
+    test:
+      targets: [FitAnalyzerTests]

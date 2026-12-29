@@ -103,6 +103,12 @@ Exit criteria: authenticated request succeeds from the phone; HealthKit and widg
 - **Server change.** `POST /api/activities/fit` accepting raw FIT bytes, parsing with the shared parser and going through the existing importer (`apps/server/src/lib/activityImporter.ts`).
 - **App shell.** Tab bar (Activities, Plan, Coach, Inbox, More), deep-link router for `fitanalyzer://`.
 
+What building it showed, for the later phases:
+
+- A FIT upload always becomes its own row, so the app must not repeat one whose outcome it does not know.
+- The server has no route that only attaches to a running analysis: posting to analyze after the run ended starts a new one. Phase 2 needs an attach-only route, or must accept that small race.
+- CI runs on Linux. It checks the server side of the contract fixtures; the Swift tests run only on a Mac, with `apps/ios/scripts/test.sh`.
+
 ## Phase 2: feature parity with the web app
 
 | Area | Web source | Native approach |
@@ -117,7 +123,7 @@ Exit criteria: authenticated request succeeds from the phone; HealthKit and widg
 | Training plan | `TrainingPlanPage.tsx`, `PlanWeekCalendar.tsx` | Week view with planned workouts and matched activities |
 | Stats, zones, events | `StatsPage.tsx`, `ZonesCard.tsx`, `EventsPage.tsx` | Swift Charts; event route map |
 | Settings | `pages/settings/*` | Native forms for profile, zones, coach model, verbosity, instructions, proactive coach, push policy |
-| Integrations | `StravaConnect.tsx`, `GoogleCalendarConnect.tsx`, `IntervalsIcuConnect.tsx`, `WahooConnect.tsx`, `IgpsportConnect.tsx` | Status shown natively; OAuth connect opens the existing web flow in an in-app browser sheet |
+| Integrations | `StravaConnect.tsx`, `GoogleCalendarConnect.tsx`, `IntervalsIcuConnect.tsx`, `WahooConnect.tsx`, `IgpsportConnect.tsx` | Status shown natively; OAuth connect opens the existing web flow in an in-app browser sheet, on the web hostname behind Authentik, because a browser cannot send the app's Bearer token |
 
 Order: history and detail first, then coach chat, then inbox and plan, then the rest.
 

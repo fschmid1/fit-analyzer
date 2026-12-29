@@ -1,4 +1,9 @@
-import type { StravaClubEvent } from "@fit-analyzer/shared";
+import type {
+	RouteGpxResponse,
+	StravaClubEvent,
+	StravaEventsPage,
+	StravaStatus,
+} from "@fit-analyzer/shared";
 import { type Context, Hono } from "hono";
 import { env } from "../env.js";
 import { StravaApiError } from "../lib/stravaImportAdapter.js";
@@ -82,7 +87,9 @@ strava.get("/status", (c) => {
 	const userId = getUserId(c);
 
 	const token = stravaTokenStore.get(userId);
-	if (!token) return c.json({ connected: false });
+	if (!token) {
+		return c.json({ connected: false } satisfies StravaStatus);
+	}
 
 	return c.json({
 		connected: true,
@@ -90,7 +97,7 @@ strava.get("/status", (c) => {
 		scope: token.scope,
 		/** True when the token may write activity descriptions. */
 		canWrite: hasStravaWriteScope(token.scope),
-	});
+	} satisfies StravaStatus);
 });
 
 /** POST /api/strava/sync — import ride activities. Pass daysBack=all for all time. */
@@ -263,7 +270,7 @@ function paginateEvents(
 	allEvents: StravaClubEvent[],
 	page: number,
 	perPage: number,
-) {
+): StravaEventsPage {
 	const total = allEvents.length;
 	const start = (page - 1) * perPage;
 	const pageItems = allEvents.slice(start, start + perPage);
@@ -344,7 +351,7 @@ strava.get("/routes/:id/gpx", async (c) => {
 	}
 
 	const gpx = await gpxRes.text();
-	const coords: ([number, number] | [number, number, number])[] = [];
+	const coords: RouteGpxResponse["coordinates"] = [];
 	const trkptBlockRegex = /<trkpt\b([^>]*)>([\s\S]*?)<\/trkpt>/g;
 	let match: RegExpExecArray | null;
 	for (;;) {
@@ -365,7 +372,7 @@ strava.get("/routes/:id/gpx", async (c) => {
 		}
 	}
 
-	return c.json({ coordinates: coords, gpx });
+	return c.json({ coordinates: coords, gpx } satisfies RouteGpxResponse);
 });
 
 // ─── Webhook ──────────────────────────────────────────────────────────────────

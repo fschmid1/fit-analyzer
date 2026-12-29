@@ -1,3 +1,4 @@
+import type { SyncResult, WahooStatus } from "@fit-analyzer/shared";
 import { Hono } from "hono";
 import { db } from "../db.js";
 import { env } from "../env.js";
@@ -106,14 +107,16 @@ wahoo.get("/status", (c) => {
 	const userId = getUserId(c);
 
 	const token = wahooTokenStore.get(userId);
-	if (!token) return c.json({ connected: false });
+	if (!token) {
+		return c.json({ connected: false } satisfies WahooStatus);
+	}
 
 	return c.json({
 		connected: true,
 		wahooUserId: token.providerUserId,
 		scope: token.scope,
 		webhookEnabled: isWahooWebhookEnabled(userId),
-	});
+	} satisfies WahooStatus);
 });
 
 /** POST /api/wahoo/sync — import biking workouts. Pass daysBack=all for all time. */
@@ -205,7 +208,7 @@ wahoo.post("/sync", async (c) => {
 		page++;
 	}
 
-	return c.json({ imported, updated, skipped });
+	return c.json({ imported, updated, skipped } satisfies SyncResult);
 });
 
 // ─── Webhook ──────────────────────────────────────────────────────────────────

@@ -229,3 +229,18 @@ export {
 	planWeekFor,
 } from "./planWeek.js";
 export type { PlanWeek } from "./planWeek.js";
+export type {
+	UserInfo,
+	UserSettingsResponse,
+	AthleteEstimatesResponse,
+	StatsResponse,
+	StravaStatus,
+	SyncResult,
+	StravaEventsPage,
+	WahooStatus,
+	HaeStatus,
+	ProfileChangesResponse,
+	UserSettingsPatch,
+	IntervalsIcuSyncResult,
+	RouteGpxResponse,
+} from "./responses.js";

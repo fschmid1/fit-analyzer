@@ -1,3 +1,4 @@
+import type { HaeStatus } from "@fit-analyzer/shared";
 import { Hono } from "hono";
 import {
 	getUserIdByHaeToken,
@@ -103,7 +104,7 @@ healthAutoExport.get("/status", (c) => {
 		configured,
 		lastSyncAt,
 		healthSource: getHealthSource(userId),
-	});
+	} satisfies HaeStatus);
 });
 
 // ─── POST /api/health-auto-export/generate-key ──────────────────────────────

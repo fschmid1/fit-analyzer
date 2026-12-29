@@ -1,0 +1,35 @@
+{
+	"threadId": "thread-1",
+	"streamId": "stream-1",
+	"messages": [
+		{
+			"id": "message-1",
+			"role": "user",
+			"createdAt": "2026-03-14T10:00:00.000Z",
+			"parts": [
+				{
+					"type": "text",
+					"content": "How fresh am I?"
+				},
+				{
+					"type": "image",
+					"source": {
+						"type": "url",
+						"value": "/api/trainer/attachments/attachment-1"
+					},
+					"metadata": {
+						"attachment": {
+							"id": "attachment-1",
+							"kind": "image",
+							"name": "power.png",
+							"bytes": 4,
+							"width": 1600,
+							"height": 900,
+							"mediaType": "image/png"
+						}
+					}
+				}
+			]
+		}
+	]
+}

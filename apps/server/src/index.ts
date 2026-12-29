@@ -1,23 +1,8 @@
 import { Hono } from "hono";
 import { serveStatic } from "hono/bun";
 import { logger } from "hono/logger";
+import { api } from "./api.js";
 import { env } from "./env.js";
-import { activities } from "./routes/activities.js";
-import { coach } from "./routes/coach.js";
-import { attachments } from "./routes/attachments.js";
-import { health } from "./routes/health.js";
-import { healthAutoExport } from "./routes/healthAutoExport.js";
-import { heatmap } from "./routes/heatmap.js";
-import { me } from "./routes/me.js";
-import { strava } from "./routes/strava.js";
-import { trainer } from "./routes/trainer.js";
-import { trainingState } from "./routes/trainingState.js";
-import { wahoo } from "./routes/wahoo.js";
-import { google } from "./routes/google.js";
-import { igpsport } from "./routes/igpsport.js";
-import { intervalsIcu } from "./routes/intervalsIcu.js";
-import { plan } from "./routes/plan.js";
-import { sessions } from "./routes/sessions.js";
 import { initTools } from "./lib/tools/init.js";
 import {
 	runPlanRefreshTick,
@@ -93,23 +78,7 @@ const app = new Hono();
 // Request logging
 app.use("*", logger());
 
-// API routes
-app.route("/api/activities", activities);
-app.route("/api/coach", coach);
-app.route("/api/trainer/attachments", attachments);
-app.route("/api/health", health);
-app.route("/api/health-auto-export", healthAutoExport);
-app.route("/api/heatmap", heatmap);
-app.route("/api/me", me);
-app.route("/api/strava", strava);
-app.route("/api/google", google);
-app.route("/api/igpsport", igpsport);
-app.route("/api/intervals-icu", intervalsIcu);
-app.route("/api/plan", plan);
-app.route("/api/sessions", sessions);
-app.route("/api/trainer", trainer);
-app.route("/api/training-state", trainingState);
-app.route("/api/wahoo", wahoo);
+app.route("/api", api);
 
 // Serve the built frontend static files (in production, ./public contains the web build)
 app.use("/*", serveStatic({ root: "./public" }));

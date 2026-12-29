@@ -1,4 +1,4 @@
-import type { HealthData } from "@fit-analyzer/shared";
+import type { HealthData, HealthSource } from "@fit-analyzer/shared";
 import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
 import { getHaeHealthContext } from "./haeClient.js";
@@ -11,12 +11,13 @@ import { getRawHealthContext } from "./owClient.js";
  * resolve here, so they always talk about the same numbers.
  */
 
-const getHealthSourceStmt = db.prepare<{ health_source: string }, [string]>(
-	"SELECT health_source FROM user_settings WHERE user_id = ?",
-);
+const getHealthSourceStmt = db.prepare<
+	{ health_source: HealthSource },
+	[string]
+>("SELECT health_source FROM user_settings WHERE user_id = ?");
 
 /** The athlete's setting: a source, or "auto". */
-export function getHealthSource(userId: string): string {
+export function getHealthSource(userId: string): HealthSource {
 	return getHealthSourceStmt.get(userId)?.health_source ?? "openwearables";
 }
 
