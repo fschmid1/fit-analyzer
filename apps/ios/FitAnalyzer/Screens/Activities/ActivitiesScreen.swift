@@ -174,7 +174,7 @@ private struct MonthHeader: View {
     }
 
     private var title: some View {
-        Text(month.title()).font(.headline).foregroundStyle(.primary)
+        Text(month.title()).font(.headline).foregroundStyle(Color.primary)
     }
 
     private var totals: some View {
@@ -185,7 +185,7 @@ private struct MonthHeader: View {
             ].compactMap { $0 }.joined(separator: " · ")
         )
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.secondary)
     }
 }
 

@@ -67,7 +67,7 @@ struct UploadButton: View {
             if upload.isRunning {
                 ProgressView()
             } else {
-                Label("Upload FIT file", systemImage: "square.and.arrow.up")
+                Label("Upload FIT file", systemImage: "plus")
             }
         }
         .disabled(upload.isRunning)
