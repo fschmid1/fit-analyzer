@@ -30,7 +30,9 @@ extension AppModel {
     /// Every feature there is. Tests leave them out.
     static func makeFeatures(_ app: AppModel) -> [any AccountFeature] {
         [
-            CheckinNotifications(app)
+            CheckinNotifications(app),
+            WidgetFeature(app),
+            RunActivities(app),
         ]
     }
 

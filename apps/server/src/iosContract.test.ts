@@ -604,6 +604,7 @@ describe("iOS contract", () => {
 			"/health/sync",
 			typeExamples.HealthSyncBody[0],
 		);
+		await record("Today.get", "GET", "/today");
 		await record("Sessions.list", "GET", "/sessions");
 		await record("TrainingState.notes", "GET", "/training-state/notes");
 		const created = await record(

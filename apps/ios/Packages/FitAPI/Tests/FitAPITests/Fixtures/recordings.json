@@ -1647,6 +1647,49 @@
 		"responseText": null
 	},
 	{
+		"name": "Today.get",
+		"method": "GET",
+		"path": "/api/today",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"date": "2026-03-14",
+			"timezone": "Europe/Berlin",
+			"plan": {
+				"status": "not_connected",
+				"workouts": [],
+				"tomorrow": []
+			},
+			"load": {
+				"ctl": 0.9,
+				"atl": 3.6,
+				"tsb": -2.7,
+				"form": "balanced"
+			},
+			"readiness": {
+				"asOf": "2026-03-14",
+				"rhr": {
+					"current": 48,
+					"trend7d": 48,
+					"status": "normal"
+				},
+				"hrv": {
+					"current": 72,
+					"trend7d": 72,
+					"status": "normal"
+				},
+				"sleep": {
+					"date": "2026-03-14",
+					"durationMinutes": 435,
+					"avgDurationMinutes7d": 435
+				}
+			},
+			"unreadCheckins": 0
+		},
+		"responseText": null
+	},
+	{
 		"name": "Sessions.list",
 		"method": "GET",
 		"path": "/api/sessions",

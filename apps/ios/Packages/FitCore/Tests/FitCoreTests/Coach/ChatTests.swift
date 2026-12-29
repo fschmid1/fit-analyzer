@@ -136,6 +136,19 @@ private func page(_ ids: [String], next: String? = nil, total: Int) -> TrainerCh
         #expect(TrainerMessage(reply)?.id == "m")
     }
 
+    @Test func saysInPlainWordsWhatTheCoachDoes() {
+        var reply = CoachReply()
+        #expect(reply.step == "Thinking")
+        reply.apply(.text(messageId: "m", delta: "Let me"))
+        #expect(reply.step == "Writing")
+        reply.apply(.toolCallStarted(id: "1", name: "training_load"))
+        #expect(reply.step == "Looking at your training load")
+        reply.apply(.toolCallStarted(id: "2", name: "brand_new"))
+        #expect(reply.step == "Working")
+        reply.apply(.toolCallStarted(id: "3", name: "record_training_note"))
+        #expect(reply.step == "Working")
+    }
+
     @Test func showsRunningToolsAndHidesSilentOnes() {
         var reply = CoachReply()
         reply.apply(.toolCallStarted(id: "1", name: "power_curve"))

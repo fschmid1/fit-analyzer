@@ -102,6 +102,16 @@ export type {
 } from "./healthSync.js";
 
 export type {
+	TodayLoad,
+	TodayPlan,
+	TodayPlanStatus,
+	TodayReadiness,
+	TodayResponse,
+	TodaySleep,
+	TodayWorkout,
+} from "./today.js";
+
+export type {
 	CheckinKind,
 	CheckinStatus,
 	CheckinPushStatus,

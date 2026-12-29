@@ -105,6 +105,11 @@
 		"standard",
 		"detailed"
 	],
+	"TodayPlanStatus": [
+		"ready",
+		"not_connected",
+		"unavailable"
+	],
 	"PlannedSport": [
 		"Ride",
 		"VirtualRide",

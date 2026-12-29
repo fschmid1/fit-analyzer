@@ -14,6 +14,7 @@ import { igpsport } from "./routes/igpsport.js";
 import { intervalsIcu } from "./routes/intervalsIcu.js";
 import { plan } from "./routes/plan.js";
 import { sessions } from "./routes/sessions.js";
+import { today } from "./routes/today.js";
 
 /**
  * Every API route, mounted under /api on both listeners. The iOS contract test
@@ -33,6 +34,7 @@ api.route("/igpsport", igpsport);
 api.route("/intervals-icu", intervalsIcu);
 api.route("/plan", plan);
 api.route("/sessions", sessions);
+api.route("/today", today);
 api.route("/trainer", trainer);
 api.route("/training-state", trainingState);
 api.route("/wahoo", wahoo);

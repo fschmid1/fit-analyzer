@@ -157,6 +157,7 @@ extension AppModel {
         guard call.status == .done, call.result?.error == nil else { return }
         switch call.name {
         case "update_profile", "set_zones", "reset_zones": profileChanged()
+        case "sync_training_plan", "remove_planned_workouts": planChanged()
         case "highlight_chart":
             if case .highlight(let highlight) = ToolDisplay(call) { highlights.add(highlight) }
         default: break

@@ -41,6 +41,8 @@ import type {
 	StravaEventsPage,
 	StravaStatus,
 	SyncResult,
+	TodayPlanStatus,
+	TodayResponse,
 	TrainerAttachment,
 	TrainerChatHistory,
 	TrainerMessage,
@@ -290,6 +292,7 @@ type TypeExamples = {
 	IgpsportStatus: Cases<IgpsportStatus>;
 	IgpsportSyncResult: Cases<IgpsportSyncResult>;
 	TrainingPlanResponse: Cases<TrainingPlanResponse>;
+	TodayResponse: Cases<TodayResponse>;
 	UserInfo: Cases<UserInfo>;
 	UserSettingsResponse: Cases<UserSettingsResponse>;
 	AthleteEstimatesResponse: Cases<AthleteEstimatesResponse>;
@@ -947,6 +950,68 @@ export const typeExamples: TypeExamples = {
 			errors: [],
 		},
 	],
+	TodayResponse: [
+		{
+			date: "2026-03-14",
+			timezone: "Europe/Berlin",
+			plan: {
+				status: "ready",
+				workouts: [
+					{
+						id: "workout-1",
+						title: "Threshold",
+						sport: "Ride",
+						startTime: "17:00",
+						durationMinutes: 90,
+						target: "4 × 8 min @ 247–273 W",
+					},
+				],
+				tomorrow: [
+					{
+						id: "workout-2",
+						title: "Yoga",
+						sport: "Yoga",
+						startTime: "07:30",
+						durationMinutes: 30,
+						target: "30 min @ 60% LTHR",
+					},
+				],
+			},
+			load: { ctl: 52.4, atl: 61.2, tsb: -8.8, form: "balanced" },
+			readiness: {
+				asOf: "2026-03-14",
+				rhr: { current: 48, trend7d: 47, status: "normal" },
+				hrv: { current: 62, trend7d: 71, status: "lower" },
+				sleep: {
+					date: "2026-03-14",
+					durationMinutes: 452,
+					avgDurationMinutes7d: 431.5,
+				},
+			},
+			unreadCheckins: 2,
+		},
+		{
+			date: "2026-03-14",
+			timezone: null,
+			plan: {
+				status: "not_connected",
+				workouts: [
+					{
+						id: "workout-3",
+						title: "Strength",
+						sport: "WeightTraining",
+						startTime: "17:00",
+						durationMinutes: 45,
+						target: null,
+					},
+				],
+				tomorrow: [],
+			},
+			load: null,
+			readiness: null,
+			unreadCheckins: 0,
+		},
+	],
 	TrainingPlanResponse: [
 		{
 			connected: true,
@@ -1293,6 +1358,11 @@ export const enumValues: Record<string, string[]> = {
 		concise: true,
 		standard: true,
 		detailed: true,
+	}),
+	TodayPlanStatus: all<TodayPlanStatus>({
+		ready: true,
+		not_connected: true,
+		unavailable: true,
 	}),
 	PlannedSport: all<PlannedSport>({
 		Ride: true,

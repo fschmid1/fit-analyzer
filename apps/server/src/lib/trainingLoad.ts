@@ -5,6 +5,9 @@ import { rideMetricsRepo, type RideMetricsRow } from "./rideMetrics.js";
 import { todayInTrainingTimezone } from "./trainingToday.js";
 import { resolveFtp, type ResolvedFtp } from "./zonesService.js";
 
+/** The window the coach and the Today summary look at. */
+export const DEFAULT_LOAD_DAYS = 42;
+
 const CTL_DAYS = 42;
 const ATL_DAYS = 7;
 
@@ -42,6 +45,13 @@ export interface TrainingLoad {
 	/** Sessions in the window that no source gave a load for. */
 	sessionsWithoutLoad: number;
 	current: { ctl: number; atl: number; tsb: number; form: string };
+}
+
+/** False when the figures are all zero for want of anything to compute with. */
+export function hasTrainingLoad(
+	load: Pick<TrainingLoad, "ftp" | "crossTrainingSessions">,
+): boolean {
+	return load.ftp != null || load.crossTrainingSessions > 0;
 }
 
 /** Training Stress Score of one ride, or null when it carries no power. */

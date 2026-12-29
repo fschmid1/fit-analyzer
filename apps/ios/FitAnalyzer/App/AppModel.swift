@@ -61,6 +61,10 @@ final class AppModel {
     /// it, so that whatever depends on them loads again.
     private(set) var profileChanges = 0
 
+    /// Goes up when the coach changed the plan, which the cached one does not
+    /// have yet.
+    @ObservationIgnored private(set) var planChanges = 0
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let tokenStorage: any TokenStorage
     @ObservationIgnored private let makeURLSession: () -> URLSession
@@ -145,6 +149,7 @@ final class AppModel {
     }
 
     func profileChanged() { profileChanges += 1 }
+    func planChanged() { planChanges += 1 }
 
     func refreshUnreadCheckins() async {
         guard let connection else { return }

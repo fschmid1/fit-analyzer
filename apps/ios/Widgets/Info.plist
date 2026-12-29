@@ -21,7 +21,7 @@
 	<key>AppIdentifierPrefix</key>
 	<string>$(AppIdentifierPrefix)</string>
 	<key>CFBundleDisplayName</key>
-	<string>FIT Probe</string>
+	<string>FIT Analyzer</string>
 	<key>NSExtension</key>
 	<dict>
 		<key>NSExtensionPointIdentifier</key>
