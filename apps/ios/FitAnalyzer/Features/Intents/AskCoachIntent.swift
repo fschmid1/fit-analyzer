@@ -8,7 +8,7 @@ import Foundation
 struct AskCoachIntent: AppIntent {
     static let title: LocalizedStringResource = "Ask coach"
     static let description = IntentDescription(
-        "Opens a new chat with your coach and sends your question. Without a question, it opens the chat for you to write.")
+        "Opens a new chat with your coach and sends your question. Without one, the chat opens for you to write.")
     static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
     /// An answer takes the coach a while.
     static let openAppWhenRun = true

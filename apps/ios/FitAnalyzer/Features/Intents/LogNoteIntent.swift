@@ -25,11 +25,14 @@ struct LogNoteIntent: AppIntent {
     static let description = IntentDescription("Saves a note that the coach reads when it plans and answers.")
     static let authenticationPolicy = IntentAuthenticationPolicy.requiresAuthentication
 
-    @Parameter(title: "Note", inputOptions: .init(capitalizationType: .sentences), requestValueDialog: "What should the coach know?")
+    @Parameter(
+        title: "Note", inputOptions: .init(capitalizationType: .sentences),
+        requestValueDialog: "What should the coach know?")
     var text: String
     @Parameter(title: "Kind", default: .feedback)
     var kind: NoteKind
-    @Parameter(title: "Until", description: "The last day the coach reads the note. Empty: until you delete it.", kind: .date)
+    @Parameter(
+        title: "Until", description: "The last day the coach reads the note. Empty: until you delete it.", kind: .date)
     var until: Date?
 
     static var parameterSummary: some ParameterSummary {
@@ -47,7 +50,9 @@ struct LogNoteIntent: AppIntent {
         return .result(dialog: "Saved for the coach, until \(until.formatted(date: .abbreviated, time: .omitted)).")
     }
 
-    static func save(_ text: String, _ kind: NoteKind, until: Date?, in library: FitLibrary, now: Date = .now) async throws {
+    static func save(
+        _ text: String, _ kind: NoteKind, until: Date?, in library: FitLibrary, now: Date = .now
+    ) async throws {
         let day = until.map { CalendarDay.string($0) }
         if let day, day < CalendarDay.string(now) {
             throw IntentProblem("The note was not saved: its last day is already over.")

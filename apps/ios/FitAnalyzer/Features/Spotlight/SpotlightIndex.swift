@@ -21,7 +21,7 @@ final class SpotlightIndex: AccountFeature {
         limit: Duration = .seconds(10)
     ) {
         writer = Writer(index: index, file: file, limit: limit)
-        if writer.isForgotten { job = Task { [writer] in await writer.clear() } }
+        job = Task { [writer] in await writer.finishClearing() }
     }
 
     /// For tests.
@@ -78,7 +78,10 @@ final class SpotlightIndex: AccountFeature {
         /// For one call to the index.
         let limit: Duration
 
-        var isForgotten: Bool { load()?.isForgotten == true }
+        /// Does what is left of the last sign-out.
+        nonisolated func finishClearing() async {
+            if load()?.isForgotten == true { await clear() }
+        }
 
         nonisolated func write(_ log: TrainingLog, now: Date) async {
             do {
@@ -87,7 +90,8 @@ final class SpotlightIndex: AccountFeature {
                     known = Known(entries: known.entries.mapValues { _ in "" }, builtAt: now)
                 }
                 let wanted = [SearchEntry](log).map { (id: $0.id, fingerprint: $0.fingerprint, entry: $0) }
-                let fingerprints = Dictionary(wanted.map { ($0.id, $0.fingerprint) }, uniquingKeysWith: { _, last in last })
+                let fingerprints = Dictionary(
+                    wanted.map { ($0.id, $0.fingerprint) }, uniquingKeysWith: { _, last in last })
                 let changes = IndexChanges(from: known.entries, to: wanted)
                 if changes.isEmpty { return }
 

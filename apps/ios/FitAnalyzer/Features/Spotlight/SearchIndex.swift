@@ -50,7 +50,8 @@ struct SystemSearchIndex: SearchIndex {
                 attributes.contentDescription = entry.detail
                 attributes.keywords = ["ride", "cycling", "bike", entry.day]
                 attributes.contentCreationDate = PlanDay.date(entry.day)
-                let item = CSSearchableItem(uniqueIdentifier: entry.id, domainIdentifier: "rides", attributeSet: attributes)
+                let item = CSSearchableItem(
+                    uniqueIdentifier: entry.id, domainIdentifier: "rides", attributeSet: attributes)
                 // The log keeps rides for good, and so does the index.
                 item.expirationDate = .distantFuture
                 return item

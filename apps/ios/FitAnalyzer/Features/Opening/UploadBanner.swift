@@ -27,7 +27,8 @@ struct UploadBanner: View {
         Label {
             Text(message.text)
         } icon: {
-            Image(systemName: message.icon).foregroundStyle(message.isWarning ? Color(uiColor: ChartColor.orange) : .accentColor)
+            Image(systemName: message.icon)
+                .foregroundStyle(message.isWarning ? Color(uiColor: ChartColor.orange) : .accentColor)
         }
         .font(.footnote)
         if message.kind == .sending {
@@ -65,8 +66,10 @@ struct UploadBanner: View {
     }
 
     @ViewBuilder private func button(_ title: String, isMain: Bool = false, action: @escaping () -> Void) -> some View {
-        let button = Button(action: action) { Text(title).font(.footnote.weight(.semibold)).frame(minWidth: 28, minHeight: 32) }
-            .frame(minHeight: 44)
+        let button = Button(action: action) {
+            Text(title).font(.footnote.weight(.semibold)).frame(minWidth: 28, minHeight: 32)
+        }
+        .frame(minHeight: 44)
         if isMain { button.buttonStyle(.borderedProminent) } else { button.buttonStyle(.bordered) }
     }
 }
@@ -128,7 +131,8 @@ extension RideUploads {
         }
         if let current {
             let more = queued.count
-            return UploadMessage(kind: .sending, text: "Uploading “\(current.name)”" + (more > 0 ? ", \(more) more" : ""))
+            return UploadMessage(
+                kind: .sending, text: "Uploading “\(current.name)”" + (more > 0 ? ", \(more) more" : ""))
         }
         if app.state == .expired, !queued.isEmpty {
             return UploadMessage(
@@ -136,7 +140,8 @@ extension RideUploads {
         }
         if !stored.isEmpty {
             return UploadMessage(
-                kind: .stored(stored), text: stored.count == 1 ? "The ride was uploaded." : "\(stored.count) rides were uploaded.")
+                kind: .stored(stored),
+                text: stored.count == 1 ? "The ride was uploaded." : "\(stored.count) rides were uploaded.")
         }
         return nil
     }
