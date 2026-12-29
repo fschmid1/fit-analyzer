@@ -128,8 +128,9 @@ private func step(_ kind: WorkoutStepKind, _ minutes: Double) -> WorkoutStep {
     @Test func describesAStep() {
         let target = WorkoutTarget(metric: .power, pct: 100, range: WorkoutTargetRange(low: 95, high: 105))
         let step = WorkoutStep(kind: .interval, durationMinutes: 8, target: target)
-        #expect(step.summary(ftp: 260) == "8 min @ 95–105% FTP (247–273 W) (Interval)")
-        #expect(step.summary(ftp: nil) == "8 min @ 95–105% FTP (Interval)")
-        #expect(WorkoutStep(kind: .free, durationMinutes: 2.5).summary(ftp: 260) == "2.5 min (Free)")
+        #expect(step.summary(ftp: 260) == "8 min @ 95–105% FTP (247–273 W)")
+        #expect(step.summary(ftp: nil) == "8 min @ 95–105% FTP")
+        let free = WorkoutStep(kind: .free, durationMinutes: 2.5, note: "spin easy")
+        #expect(free.summary(ftp: 260) == "2.5 min, Free, spin easy")
     }
 }

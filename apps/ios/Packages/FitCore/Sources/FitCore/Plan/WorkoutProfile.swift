@@ -41,14 +41,17 @@ extension WorkoutStep {
     /// "8 min".
     public var durationLabel: String { "\(jsNumber(durationMinutes)) min" }
 
-    /// "8 min @ 95–105% FTP (247–273 W) (Interval)".
+    /// "4 min @ 50% FTP (130 W), Recovery, spin easy". The kind of an interval
+    /// is left out: it is also what the server says when it does not know.
     public func summary(ftp: Double?) -> String {
         var text = durationLabel
         if let target {
             text += " @ \(target.label)"
             if let watts = target.watts(ftp: ftp) { text += " (\(watts))" }
         }
-        return "\(text) (\(kind.label))"
+        if kind != .interval { text += ", \(kind.label)" }
+        if let note { text += ", \(note)" }
+        return text
     }
 }
 
