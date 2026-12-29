@@ -78,20 +78,31 @@ async function inTime<T>(
 	}
 }
 
-/** The step the workout is about: the interval block with the most minutes. */
+/**
+ * What the workout is about: its repeated set, or else the step that loads the
+ * most, which is minutes times intensity squared. The kind of a step only helps
+ * to rule some out, because intervals.icu gives them all back as intervals.
+ */
 export function mainEffort(
 	steps: WorkoutStepItem[],
 	ftp: number | null,
 ): string | null {
 	let best: { step: WorkoutStep; repeat: number } | null = null;
-	const minutes = (effort: { step: WorkoutStep; repeat: number }) =>
-		effort.repeat * effort.step.durationMinutes;
+	let bestRank = [0, 0];
 	for (const item of steps) {
-		const repeat = isWorkoutRepeat(item) ? item.repeat : 1;
-		for (const step of isWorkoutRepeat(item) ? item.steps : [item]) {
+		const isSet = isWorkoutRepeat(item);
+		const repeat = isSet ? item.repeat : 1;
+		for (const step of isSet ? item.steps : [item]) {
 			if (step.kind !== "interval" || !step.target) continue;
-			const effort = { step, repeat };
-			if (!best || minutes(effort) > minutes(best)) best = effort;
+			const load = repeat * step.durationMinutes * step.target.pct ** 2;
+			const rank = [isSet ? 1 : 0, load];
+			if (
+				rank[0] > bestRank[0] ||
+				(rank[0] === bestRank[0] && rank[1] > bestRank[1])
+			) {
+				best = { step, repeat };
+				bestRank = rank;
+			}
 		}
 	}
 	if (!best) return null;

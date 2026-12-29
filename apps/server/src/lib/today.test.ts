@@ -174,7 +174,18 @@ describe("mainEffort", () => {
 		step(20, 65),
 	];
 
-	it("names the block with the most interval minutes", () => {
+	it("prefers a set to a longer easy step, and work to recovery", () => {
+		const asReadBack: WorkoutStepItem[] = [
+			step(60, 65),
+			{ repeat: 6, steps: [step(1, 130), step(3, 50)] },
+		];
+		expect(mainEffort(asReadBack, 200)).toBe("6 × 1 min @ 260 W");
+		expect(mainEffort([step(30, 55), step(20, 90)], 200)).toBe(
+			"20 min @ 180 W",
+		);
+	});
+
+	it("names the repeated set", () => {
 		expect(mainEffort(intervals, 250)).toBe("4 × 8 min @ 250 W");
 		expect(mainEffort(intervals, null)).toBe("4 × 8 min @ 100% FTP");
 	});
