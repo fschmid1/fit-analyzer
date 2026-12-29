@@ -33,6 +33,9 @@ struct TrackMap: UIViewRepresentable {
     /// Follows the chart's scrubber.
     var cursor: GeoPoint?
     var isInteractive = true
+    /// Draws the lines once as a picture instead of again in every frame. Keeps
+    /// hundreds of lines smooth to pan; they take a moment to sharpen on zoom.
+    var isRasterized = false
 
     func makeCoordinator() -> Coordinator { Coordinator() }
 
@@ -63,7 +66,13 @@ struct TrackMap: UIViewRepresentable {
         func update(_ map: FittingMapView, to next: TrackMap) {
             if shown?.lines != next.lines {
                 remove(lineOverlays, from: map)
-                lineOverlays = next.lines.map { add($0, to: map, level: .aboveRoads) }
+                if next.isRasterized {
+                    let picture = LinePicture(next.lines)
+                    lineOverlays = picture.map { [$0] } ?? []
+                    map.addOverlays(lineOverlays, level: .aboveRoads)
+                } else {
+                    lineOverlays = next.lines.map { add($0, to: map, level: .aboveRoads) }
+                }
                 fit(map, next.lines, next.pins)
             }
             if shown?.selection != next.selection {
@@ -116,6 +125,7 @@ struct TrackMap: UIViewRepresentable {
         }
 
         func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
+            if let picture = overlay as? LinePicture { return LinePictureRenderer(picture) }
             guard let polyline = overlay as? MKMultiPolyline else { return MKOverlayRenderer(overlay: overlay) }
             let renderer = MKMultiPolylineRenderer(multiPolyline: polyline)
             let style = styles[ObjectIdentifier(overlay)]
@@ -153,6 +163,67 @@ struct TrackMap: UIViewRepresentable {
             context.cgContext.fillEllipse(in: CGRect(x: 0, y: 0, width: 18, height: 18))
             UIColor.label.resolvedColor(with: UITraitCollection(userInterfaceStyle: .light)).setFill()
             context.cgContext.fillEllipse(in: CGRect(x: 3, y: 3, width: 12, height: 12))
+        }
+    }
+}
+
+/// Many lines as one overlay.
+private final class LinePicture: NSObject, MKOverlay {
+    struct Stroke {
+        let path: CGPath
+        let color: CGColor
+        let width: CGFloat
+    }
+
+    /// In map points from the origin of `boundingMapRect`.
+    let strokes: [Stroke]
+    let boundingMapRect: MKMapRect
+    let coordinate: CLLocationCoordinate2D
+
+    /// Nil without a line to draw.
+    init?(_ lines: [MapLine]) {
+        let lines = lines.map { line in
+            (line, line.segments.filter { $0.count > 1 }.map { $0.map { MKMapPoint($0.coordinate) } })
+        }
+        let points = lines.lazy.flatMap(\.1).joined()
+        guard let left = points.map(\.x).min(), let right = points.map(\.x).max(),
+            let top = points.map(\.y).min(), let bottom = points.map(\.y).max()
+        else { return nil }
+        // Room for the width of the lines at the edge.
+        boundingMapRect = MKMapRect(x: left, y: top, width: right - left, height: bottom - top)
+            .insetBy(dx: -(right - left) / 20 - 1000, dy: -(bottom - top) / 20 - 1000)
+        coordinate = MKMapPoint(x: boundingMapRect.midX, y: boundingMapRect.midY).coordinate
+        let origin = boundingMapRect.origin
+        strokes = lines.map { line, segments in
+            let path = CGMutablePath()
+            for segment in segments {
+                path.addLines(between: segment.map { CGPoint(x: $0.x - origin.x, y: $0.y - origin.y) })
+            }
+            return Stroke(path: path.copy()!, color: line.color.cgColor, width: line.width)
+        }
+    }
+}
+
+private final class LinePictureRenderer: MKOverlayRenderer {
+    private let strokes: [LinePicture.Stroke]
+
+    init(_ picture: LinePicture) {
+        strokes = picture.strokes
+        super.init(overlay: picture)
+    }
+
+    /// MapKit calls this per tile, from its own threads.
+    override func draw(_ mapRect: MKMapRect, zoomScale: MKZoomScale, in context: CGContext) {
+        let tile = rect(for: mapRect)
+        context.setLineCap(.round)
+        context.setLineJoin(.round)
+        for stroke in strokes {
+            let width = stroke.width / zoomScale
+            guard stroke.path.boundingBox.insetBy(dx: -width, dy: -width).intersects(tile) else { continue }
+            context.setStrokeColor(stroke.color)
+            context.setLineWidth(width)
+            context.addPath(stroke.path)
+            context.strokePath()
         }
     }
 }

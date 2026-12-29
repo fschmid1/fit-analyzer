@@ -33,9 +33,10 @@ private struct HeatmapView: View {
     @State private var lines: [MapLine] = []
 
     var body: some View {
-        TrackMap(lines: lines)
-            .ignoresSafeArea(edges: .horizontal)
-            .overlay(alignment: .bottomLeading) {
+        TrackMap(lines: lines, isRasterized: true)
+            .ignoresSafeArea(edges: [.horizontal, .bottom])
+            // At the top: Apple's attribution at the bottom must stay readable.
+            .overlay(alignment: .topLeading) {
                 Text(summary)
                     .font(.footnote)
                     .padding(.horizontal, 10)
