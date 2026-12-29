@@ -57,7 +57,7 @@ The coach's structured report on one Activity, with its fixed sections. Its stat
 _Avoid_: ride summary, ride report, AI analysis, review (the summary is the recorded data, not the coach's reading of it)
 
 **Cross-training session**:
-A completed non-ride training session — strength, run, swim, yoga — the server imports from intervals.icu as a summary: date, sport, duration, heart rate, training load, kilograms lifted, notes and tags. Never records, never charted. Distinct from an **Activity**, which is a ride, and from a **Planned workout**, which is prescribed.
+A completed non-ride training session — strength, run, swim, yoga — the server imports from intervals.icu, or receives from Apple Health through the iOS app, as a summary: date, sport, duration, heart rate, and from intervals.icu also training load, kilograms lifted, notes and tags. Never records, never charted. Distinct from an **Activity**, which is a ride, and from a **Planned workout**, which is prescribed.
 _Avoid_: activity, workout, gym log
 
 **Interval**:
@@ -107,6 +107,14 @@ _Avoid_: calendar (the athlete's personal calendars are not plan targets), desti
 **IntervalsIcu**:
 The external training platform (intervals.icu) that an athlete may connect as a **Plan target** and as a source of completed training: rides become **Activities**, every other completed activity becomes a **Cross-training session**. Written "intervals.icu" in UI copy and `IntervalsIcu` in code; never bare "Intervals", which means detected effort blocks.
 _Avoid_: Intervals, ICU, intervals
+
+**Apple Health**:
+The health data on the athlete's iPhone, and the only source of sleep, resting heart rate, HRV and weight. The iOS app reads it; the server and the web app never talk to Apple.
+_Avoid_: HealthKit (the iOS interface to it), health provider, wearable
+
+**Health sync**:
+One upload from the iOS app: days summarised on the phone, finished workouts except rides, and the ids of deleted workouts. The server takes all of it or none.
+_Avoid_: health import, webhook, export
 
 **Primary plan target**:
 The plan target the coach reads back and whose athlete edits are honoured: IntervalsIcu when connected, otherwise the Training calendar. When the primary is disconnected, the next connected target becomes primary.

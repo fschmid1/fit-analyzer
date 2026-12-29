@@ -4,6 +4,7 @@ import {
 	isStravaSourced,
 } from "./intervalsIcuImportAdapter.js";
 import type { CrossTrainingSessionInput } from "./crossTrainingSessionRepo.js";
+import { sportName } from "./sportNames.js";
 
 /**
  * Turn one intervals.icu activity that is not a ride into a cross-training
@@ -16,19 +17,6 @@ import type { CrossTrainingSessionInput } from "./crossTrainingSessionRepo.js";
  * intervals.icu serves only a stub, and Strava's terms forbid re-downloading
  * their data through a third party.
  */
-
-const SPORT_LABELS: Record<string, string> = {
-	WeightTraining: "Strength training",
-	Crossfit: "CrossFit",
-	Run: "Run",
-	Swim: "Swim",
-	Rowing: "Row",
-	Yoga: "Yoga",
-	Walk: "Walk",
-	Hike: "Hike",
-	VirtualRide: "Virtual ride",
-	Workout: "Workout",
-};
 
 function round1(value: number | null | undefined): number | null {
 	return typeof value === "number" && Number.isFinite(value)
@@ -87,7 +75,7 @@ export function intervalsIcuSessionFromActivity(
 			date,
 			startTime,
 			sport,
-			name: activity.name?.trim() || SPORT_LABELS[sport] || sport,
+			name: activity.name?.trim() || sportName(sport),
 			durationSeconds,
 			elapsedSeconds,
 			distanceKm,

@@ -114,7 +114,8 @@ history import ─┘        │
 - **Every other completed activity** becomes a Cross-training session: the
   summary intervals.icu reports (including the athlete's notes and tags), no
   streams. `cross_training_sessions` is a separate
-  table on purpose (ADR-0006); rides keep their single meaning.
+  table on purpose (ADR-0006); rides keep their single meaning. Apple Health
+  workouts land there too; one that is also here shows as this one (ADR-0013).
 - `date` comes from `start_date_local`; the start instant comes from
   `start_date` (UTC), or else from `start_date_local` in the activity's
   `timezone`, or else in the training timezone.

@@ -73,12 +73,16 @@ The values derived once from an Activity's per-second records — peak powers, n
 _Avoid_: summary (that is what the importer stored), cache
 
 **Training load**:
-Daily TSS from rides plus the load intervals.icu reports for cross-training sessions, and the fitness (CTL), fatigue (ATL) and form (TSB) averages over it. Measured against the athlete's own FTP, or the estimate when none is set.
+Daily TSS from rides plus the load intervals.icu reports for cross-training sessions (Apple Health workouts have none and are left out), and the fitness (CTL), fatigue (ATL) and form (TSB) averages over it. Measured against the athlete's own FTP, or the estimate when none is set.
 _Avoid_: training stress, volume
 
 **Cross-training session**:
-A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu as a summary: date, sport, duration, heart rate, training load, kilograms lifted, notes and tags. The coach reads it as load and scheduling context and never analyses it like an **Activity**, which is a recorded ride. Distinct from a **Planned workout**, which is prescribed.
+A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu or **Apple Health** as a summary: date, sport, duration, heart rate, and from intervals.icu also training load, kilograms lifted, notes and tags. A workout known from both shows once, as the intervals.icu one. The coach reads it as load and scheduling context and never analyses it like an **Activity**, which is a recorded ride. Distinct from a **Planned workout**, which is prescribed.
 _Avoid_: activity, workout, gym log, session (bare "session" is ambiguous)
+
+**Health sync**:
+An upload from the iOS app with what **Apple Health** holds: summarised days and finished non-ride workouts. Checked whole and stored whole. When it brings today's sleep, resting heart rate or HRV it can set off a readiness check-in, and its time tells whether a missing workout means anything.
+_Avoid_: health import, webhook, polling
 
 **Managed description block**:
 The plain-text block between `[fit-analyzer]` markers that the app writes into a Strava activity description. The athlete's and the uploader's text around it is never touched; a block the athlete edited is skipped unless they force a replace.
@@ -172,4 +176,4 @@ _Avoid_: replan, reschedule
 
 **Refresh watermark**:
 The per-user marker of the Plan week most recently refreshed, which keeps Plan refresh idempotent across ticks and self-heals missed runs. It records when a refresh happened, not what the plan contains — the calendar remains the plan.
-_Avoid_: plan version, last sync (that name belongs to health integrations)
+_Avoid_: plan version, last sync (that name belongs to **Health sync**)

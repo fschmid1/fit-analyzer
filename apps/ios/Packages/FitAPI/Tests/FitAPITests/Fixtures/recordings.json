@@ -46,9 +46,6 @@
 			"coachInstructions": "",
 			"coachOnboarded": false,
 			"favoriteModels": [],
-			"openwearables": {
-				"owUserId": null
-			},
 			"planRefresh": {
 				"enabled": false,
 				"refreshedWeek": null,
@@ -67,12 +64,6 @@
 				"quietStart": "22:00",
 				"quietEnd": "07:00",
 				"maxPushesPerDay": 3
-			},
-			"healthAutoExport": {
-				"apiKey": null,
-				"configured": false,
-				"healthSource": "openwearables",
-				"lastSyncAt": null
 			},
 			"athleteProfile": {
 				"ftp": 256,
@@ -111,9 +102,6 @@
 			"coachInstructions": "",
 			"coachOnboarded": false,
 			"favoriteModels": [],
-			"openwearables": {
-				"owUserId": null
-			},
 			"planRefresh": {
 				"enabled": false,
 				"refreshedWeek": null,
@@ -132,12 +120,6 @@
 				"quietStart": "22:00",
 				"quietEnd": "07:00",
 				"maxPushesPerDay": 3
-			},
-			"healthAutoExport": {
-				"apiKey": null,
-				"configured": false,
-				"healthSource": "openwearables",
-				"lastSyncAt": null
 			},
 			"athleteProfile": {
 				"ftp": 256,
@@ -1215,7 +1197,6 @@
 				"peak20minPower": null,
 				"totalWork": 725
 			},
-			"sourceUsed": null,
 			"lastSyncAt": null,
 			"history": [],
 			"estimatedFtp": null,
@@ -1595,6 +1576,74 @@
 		"responseText": null
 	},
 	{
+		"name": "Health.syncStatus",
+		"method": "GET",
+		"path": "/api/health/sync",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"lastSyncAt": null,
+			"newestDate": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "Health.sync",
+		"method": "POST",
+		"path": "/api/health/sync",
+		"requestBody": {
+			"days": [
+				{
+					"date": "2026-03-14",
+					"restingHeartRate": 52,
+					"sleepHeartRate": 48.4,
+					"morningHeartRate": 46,
+					"hrvMs": 71.5,
+					"respiratoryRate": 14.2,
+					"spo2": 97.5,
+					"temperatureC": 35.9,
+					"weightKg": 71.4,
+					"sleep": {
+						"durationMinutes": 435,
+						"inBedMinutes": 470.5,
+						"stages": {
+							"awakeMinutes": 20,
+							"lightMinutes": 240.5,
+							"deepMinutes": 80,
+							"remMinutes": 95
+						},
+						"start": "2026-03-13T22:10:00.000Z",
+						"end": "2026-03-14T06:00:30.000Z"
+					}
+				}
+			],
+			"workouts": [
+				{
+					"id": "00000000-0000-4000-8000-000000000009",
+					"sport": "Run",
+					"date": "2026-03-13",
+					"startTime": "18:15",
+					"durationSeconds": 1800.5,
+					"elapsedSeconds": 1900,
+					"distanceKm": 5.25,
+					"avgHeartRate": 151,
+					"maxHeartRate": 172
+				}
+			],
+			"deletedWorkoutIds": [
+				"00000000-0000-4000-8000-000000000010"
+			]
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"lastSyncAt": "2026-03-14T10:00:00.000Z",
+			"newestDate": "2026-03-14"
+		},
+		"responseText": null
+	},
+	{
 		"name": "Sessions.list",
 		"method": "GET",
 		"path": "/api/sessions",
@@ -1604,7 +1653,25 @@
 		"responseBody": {
 			"sessions": [
 				{
-					"id": "00000000-0000-4000-8000-000000000009",
+					"id": "00000000-0000-4000-8000-000000000011",
+					"date": "2026-03-13",
+					"startTime": "18:15",
+					"sport": "Run",
+					"name": "Run",
+					"durationSeconds": 1801,
+					"elapsedSeconds": 1900,
+					"distanceKm": 5.3,
+					"avgHeartRate": 151,
+					"maxHeartRate": 172,
+					"trainingLoad": null,
+					"kgLifted": null,
+					"description": null,
+					"tags": [],
+					"source": "apple-health",
+					"createdAt": "2026-03-14 10:00:00"
+				},
+				{
+					"id": "00000000-0000-4000-8000-000000000012",
 					"date": "2026-03-11",
 					"startTime": "18:15",
 					"sport": "WeightTraining",
@@ -1637,7 +1704,7 @@
 		"responseBody": {
 			"notes": [
 				{
-					"id": "00000000-0000-4000-8000-000000000010",
+					"id": "00000000-0000-4000-8000-000000000013",
 					"type": "feedback",
 					"text": "Legs were heavy.",
 					"untilDate": "2026-03-21",
@@ -1664,7 +1731,7 @@
 		"status": 201,
 		"responseBody": {
 			"note": {
-				"id": "00000000-0000-4000-8000-000000000011",
+				"id": "00000000-0000-4000-8000-000000000014",
 				"type": "constraint",
 				"text": "No riding on Mondays.",
 				"untilDate": "2026-04-01",
@@ -1680,7 +1747,7 @@
 	{
 		"name": "TrainingState.updateNote",
 		"method": "PATCH",
-		"path": "/api/training-state/notes/00000000-0000-4000-8000-000000000011",
+		"path": "/api/training-state/notes/00000000-0000-4000-8000-000000000014",
 		"requestBody": {
 			"text": "No riding on Tuesdays.",
 			"untilDate": null
@@ -1689,7 +1756,7 @@
 		"status": 200,
 		"responseBody": {
 			"note": {
-				"id": "00000000-0000-4000-8000-000000000011",
+				"id": "00000000-0000-4000-8000-000000000014",
 				"type": "constraint",
 				"text": "No riding on Tuesdays.",
 				"untilDate": null,
@@ -1705,7 +1772,7 @@
 	{
 		"name": "TrainingState.deleteNote",
 		"method": "DELETE",
-		"path": "/api/training-state/notes/00000000-0000-4000-8000-000000000011",
+		"path": "/api/training-state/notes/00000000-0000-4000-8000-000000000014",
 		"requestBody": null,
 		"requestContentType": null,
 		"status": 200,
@@ -1724,7 +1791,7 @@
 		"responseBody": {
 			"entries": [
 				{
-					"id": "00000000-0000-4000-8000-000000000012",
+					"id": "00000000-0000-4000-8000-000000000015",
 					"weekKey": "2026-W11",
 					"weekStart": "2026-03-09",
 					"summary": "Three rides.",
@@ -1846,44 +1913,6 @@
 			"credentialsValid": null,
 			"lastSyncAt": null,
 			"lastError": null
-		},
-		"responseText": null
-	},
-	{
-		"name": "HealthAutoExport.generateKey",
-		"method": "POST",
-		"path": "/api/health-auto-export/generate-key",
-		"requestBody": null,
-		"requestContentType": null,
-		"status": 200,
-		"responseBody": {
-			"apiKey": "test-api-key"
-		},
-		"responseText": null
-	},
-	{
-		"name": "HealthAutoExport.status",
-		"method": "GET",
-		"path": "/api/health-auto-export/status",
-		"requestBody": null,
-		"requestContentType": null,
-		"status": 200,
-		"responseBody": {
-			"configured": true,
-			"lastSyncAt": null,
-			"healthSource": "openwearables"
-		},
-		"responseText": null
-	},
-	{
-		"name": "HealthAutoExport.clear",
-		"method": "DELETE",
-		"path": "/api/health-auto-export",
-		"requestBody": null,
-		"requestContentType": null,
-		"status": 200,
-		"responseBody": {
-			"ok": true
 		},
 		"responseText": null
 	}

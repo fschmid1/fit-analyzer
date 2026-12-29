@@ -101,7 +101,7 @@ interface HarnessOptions {
 	healthFormatted?: string;
 	resolveHealth?: ProactiveRunnerDeps["resolveHealth"];
 	topic?: string;
-	intervalsConnected?: boolean;
+	sessionsKnown?: boolean;
 }
 
 function harness(options: HarnessOptions = {}) {
@@ -133,7 +133,7 @@ function harness(options: HarnessOptions = {}) {
 		hasHealth: () => options.hasHealth ?? true,
 		resolveHealth:
 			options.resolveHealth ??
-			(async () => ({
+			(() => ({
 				context:
 					options.hasHealth === false
 						? null
@@ -147,7 +147,6 @@ function harness(options: HarnessOptions = {}) {
 								sleep: null,
 								bodyComposition: null,
 							},
-				sourceLabel: "OpenWearables",
 				formatted: options.healthFormatted ?? "- Last Night's Sleep: 7h 00m",
 				newestRelevantDate: "2026-12-16",
 			})),
@@ -155,7 +154,7 @@ function harness(options: HarnessOptions = {}) {
 			rideKey === "strava:1" ? (activities[0] ?? null) : null,
 		loadActivitiesInWindow: () => activities,
 		loadSessionsInWindow: () => [],
-		isIntervalsIcuConnected: () => options.intervalsConnected ?? false,
+		areSessionsKnown: () => options.sessionsKnown ?? false,
 		getTools: () =>
 			[
 				{
@@ -567,7 +566,7 @@ describe("proactiveRunner", () => {
 				};
 			},
 			hasHealth: () => true,
-			resolveHealth: async () => ({
+			resolveHealth: () => ({
 				context: {
 					rhr: null,
 					hrv: null,
@@ -578,14 +577,13 @@ describe("proactiveRunner", () => {
 					sleep: null,
 					bodyComposition: null,
 				},
-				sourceLabel: "OpenWearables",
 				formatted: "health",
 				newestRelevantDate: null,
 			}),
 			loadActivityByRideKey: async () => null,
 			loadActivitiesInWindow: () => [],
 			loadSessionsInWindow: () => [],
-			isIntervalsIcuConnected: () => true,
+			areSessionsKnown: () => true,
 			getTools: () => [],
 			buildSystemPrompt: () => "system",
 			runCoach: async (runOptions) => {
@@ -625,7 +623,7 @@ describe("proactiveRunner", () => {
 				},
 			},
 			hasHealth: true,
-			resolveHealth: async () => ({
+			resolveHealth: () => ({
 				context: {
 					rhr: null,
 					hrv: null,
@@ -636,7 +634,6 @@ describe("proactiveRunner", () => {
 					sleep: null,
 					bodyComposition: null,
 				},
-				sourceLabel: "Health Auto Export",
 				formatted: "stale health",
 				newestRelevantDate: "2026-12-15",
 			}),

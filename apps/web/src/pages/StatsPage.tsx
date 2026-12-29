@@ -16,7 +16,6 @@ import {
 	Smartphone,
 	Thermometer,
 	TrendingUp,
-	Watch,
 	Wind,
 	Zap,
 } from "lucide-react";
@@ -335,30 +334,17 @@ export function StatsPage() {
 					<Section
 						label="Health"
 						meta={
-							data.sourceUsed && (
-								<div className="flex items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[#101114] px-2 py-1 text-[#9ca1ab]">
-									{data.sourceUsed === "health_auto_export" ? (
-										<>
-											<Smartphone className="h-3 w-3 text-emerald-400" />
-											<span className="text-[10px] font-medium text-emerald-400">
-												HAE
-											</span>
-										</>
-									) : (
-										<>
-											<Watch className="h-3 w-3 text-[#6aa6ff]" />
-											<span className="text-[10px] font-medium text-[#6aa6ff]">
-												OW
-											</span>
-										</>
-									)}
-									{data.lastSyncAt && (
-										<span className="text-[10px] text-[#6f747e]">
-											· {utcToLocaleString(data.lastSyncAt)}
-										</span>
-									)}
-								</div>
-							)
+							<div className="flex items-center gap-1.5 rounded-md border border-[rgba(255,255,255,0.10)] bg-[#101114] px-2 py-1 text-[10px]">
+								<Smartphone className="h-3 w-3 text-emerald-400" />
+								<span className="font-medium text-emerald-400">
+									Apple Health
+								</span>
+								{data.lastSyncAt && (
+									<span className="text-[#6f747e]">
+										· {utcToLocaleString(data.lastSyncAt)}
+									</span>
+								)}
+							</div>
 						}
 					>
 						<div className="flex flex-col gap-4">

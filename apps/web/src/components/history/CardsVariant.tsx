@@ -17,6 +17,7 @@ import {
 	formatDuration,
 	formatShortDate,
 	formatWeekdayShort,
+	sessionSource,
 } from "./historyUtils";
 
 interface CardsVariantProps {
@@ -194,7 +195,9 @@ function HistoryCard({
 						<ArrowUpRight className="h-3.5 w-3.5 text-[#6aa6ff] transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
 					</>
 				) : (
-					<span className="text-[#6f747e]">Read-only · intervals.icu</span>
+					<span className="text-[#6f747e]">
+						Read-only · {sessionSource(entry.session)}
+					</span>
 				)}
 			</div>
 		</>

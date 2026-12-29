@@ -119,7 +119,7 @@ export function createTestDb(): Database {
 		CREATE TABLE user_settings (
 			user_id TEXT PRIMARY KEY,
 			training_timezone TEXT,
-			health_source TEXT NOT NULL DEFAULT 'openwearables',
+			apple_health_last_sync_at TEXT,
 			proactive_enabled INTEGER NOT NULL DEFAULT 0,
 			proactive_kinds TEXT NOT NULL DEFAULT '{"rideDebrief":true,"readiness":true,"missedWorkout":true}',
 			proactive_push INTEGER NOT NULL DEFAULT 1,
@@ -129,6 +129,14 @@ export function createTestDb(): Database {
 			proactive_missed_check_date TEXT,
 			proactive_processed_date TEXT,
 			proactive_processed_count INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE TABLE health_daily_history (
+			user_id TEXT NOT NULL,
+			source TEXT NOT NULL,
+			date TEXT NOT NULL,
+			data TEXT NOT NULL,
+			updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+			PRIMARY KEY (user_id, source, date)
 		);
 		CREATE TABLE google_tokens (
 			user_id TEXT PRIMARY KEY,
