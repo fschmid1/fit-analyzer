@@ -2,47 +2,6 @@ import FitAPI
 import FitStore
 import SwiftUI
 
-struct ActivitiesScreen: View {
-    let library: FitLibrary
-
-    var body: some View {
-        CachedScreen(
-            source: ScreenSource {
-                await library.cached(.activities)
-            } refresh: {
-                try await library.refreshActivities()
-            },
-            empty: { $0.isEmpty ? EmptyNote(title: "No activities yet", icon: "bicycle") : nil }
-        ) { activities in
-            List(activities) { activity in
-                NavigationLink(value: Route.activity(activity.id)) { ActivityRow(activity: activity) }
-            }
-        }
-        .navigationTitle("Activities")
-    }
-}
-
-private struct ActivityRow: View {
-    let activity: ActivityListItem
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(formatDay(activity.date)).font(.headline)
-            Text(details).font(.subheadline).foregroundStyle(.secondary)
-        }
-    }
-
-    private var details: String {
-        let summary = activity.summary
-        return [
-            formatDuration(seconds: summary.totalTimerTime),
-            summary.totalDistanceKm.map(formatDistance),
-            summary.avgPower.map { "\(Int($0.rounded())) W" },
-            summary.locationCity,
-        ].compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
 /// The summary only. Charts, map and analysis are Phase 2.
 struct ActivityScreen: View {
     let library: FitLibrary

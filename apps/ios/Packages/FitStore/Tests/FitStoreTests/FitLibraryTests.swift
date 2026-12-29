@@ -126,4 +126,43 @@ struct FitLibraryTests {
         }
         #expect(await library.cached(.activities)?.value.isEmpty == true)
     }
+
+    private func ride(_ id: String) -> String {
+        #"{"id":"\#(id)","date":"2026-12-29","summary":{"date":"2026-12-29","totalTimerTime":60},"createdAt":"x"}"#
+    }
+
+    private let session = """
+        {"id":"s","date":"2026-12-28","sport":"Run","name":"","durationSeconds":60,"tags":[],"source":"GARMIN",
+         "createdAt":"x"}
+        """
+
+    @Test func sessionsStayWhenOnlyTheirRefreshFails() async throws {
+        let rides = "GET /api/activities"
+        let (client, set) = try StubServer.client([
+            rides: (200, #"{"activities":[\#(ride("a"))]}"#), "GET /api/sessions": (200, #"{"sessions":[\#(session)]}"#),
+        ])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        #expect(await library.cachedLog() == nil)
+        #expect(try await library.refreshLog().value.sessions.map(\.id) == ["s"])
+
+        set([rides: (200, #"{"activities":[]}"#), "GET /api/sessions": (502, #"{"error":"down"}"#)])
+        let log = try await library.refreshLog().value
+        #expect(log.activities.isEmpty)
+        #expect(log.sessions.map(\.id) == ["s"])
+        #expect(await library.cachedLog()?.value == log)
+    }
+
+    @Test func deletingForgetsTheRideOnlyWhenTheServerDid() async throws {
+        let list = "GET /api/activities"
+        let rides = #"{"activities":[\#(ride("a")),\#(ride("b"))]}"#
+        let (client, _) = try StubServer.client([
+            list: (200, rides), "DELETE /api/activities/a": (404, #"{"error":"Activity not found"}"#),
+        ])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        _ = try await library.refreshActivities()
+        await #expect(throws: URLError.self) { try await library.deleteActivity("b") }
+        try await library.deleteActivity("a")
+        #expect(await library.cached(.activities)?.value.map(\.id) == ["b"])
+        set([:])
+    }
 }

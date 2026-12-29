@@ -1,7 +1,39 @@
 import FitAPI
 import Foundation
 
+extension CacheKey where Value == [CrossTrainingSession] {
+    public static var sessions: Self { Self(name: "sessions", isDetail: false) }
+}
+
+/// Everything the history is made of.
+public struct TrainingLog: Sendable, Equatable {
+    public var activities: [ActivityListItem]
+    public var sessions: [CrossTrainingSession]
+
+    public init(activities: [ActivityListItem], sessions: [CrossTrainingSession]) {
+        self.activities = activities
+        self.sessions = sessions
+    }
+}
+
 extension FitLibrary {
+    public func cachedLog() async -> Cached<TrainingLog>? {
+        guard let activities = await cached(.activities) else { return nil }
+        let sessions = await cached(.sessions)?.value ?? []
+        return Cached(value: TrainingLog(activities: activities.value, sessions: sessions), updatedAt: activities.updatedAt)
+    }
+
+    /// The sessions come from another provider and only add to the rides, so
+    /// the last known ones do when they cannot be refreshed.
+    public func refreshLog() async throws -> Cached<TrainingLog> {
+        async let sessions = try? refresh(.sessions, API.Sessions.list()) { $0.sessions }
+        let activities = try await refreshActivities()
+        var known = await sessions?.value
+        if known == nil { known = await cached(.sessions)?.value }
+        return Cached(
+            value: TrainingLog(activities: activities.value, sessions: known ?? []), updatedAt: activities.updatedAt)
+    }
+
     public func refreshActivities() async throws -> Cached<[ActivityListItem]> {
         try await refresh(.activities, API.Activities.list()) { $0.activities }
     }
@@ -11,9 +43,28 @@ extension FitLibrary {
         do {
             return try await refresh(.activity(id), API.Activities.get(id)) { $0 }
         } catch let error as APIError where error.status == 404 {
-            await store.remove(.activity(id))
-            await store.update(.activities, epoch: epoch) { $0.removeAll { $0.id == id } }
+            await forgetActivity(id, epoch: epoch)
             throw error
         }
+    }
+
+    /// Uploads a .fit file and answers with the id of its ride. Never repeat it
+    /// when the answer got lost: every upload becomes a ride of its own.
+    public func uploadFit(_ data: Data) async throws -> String {
+        try await client.send(API.Activities.uploadFit(data)).id
+    }
+
+    /// Deletes a ride. One that is already gone is fine.
+    public func deleteActivity(_ id: String) async throws {
+        let epoch = await store.epoch
+        do {
+            _ = try await client.send(API.Activities.delete(id))
+        } catch let error as APIError where error.status == 404 {}
+        await forgetActivity(id, epoch: epoch)
+    }
+
+    private func forgetActivity(_ id: String, epoch: Int) async {
+        await store.remove(.activity(id))
+        await store.update(.activities, epoch: epoch) { $0.removeAll { $0.id == id } }
     }
 }
