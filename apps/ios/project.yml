@@ -28,6 +28,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: app.fitanalyzer.ios
         INFOPLIST_FILE: FitAnalyzer/Info.plist
         CODE_SIGN_ENTITLEMENTS: FitAnalyzer/FitAnalyzer.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
     dependencies:
       - target: Widgets
       - package: FitAPI
