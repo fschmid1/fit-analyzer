@@ -77,8 +77,20 @@ private struct PlanContent: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var refreshes: [PlanRefreshLogEntry] = []
     @State private var rides: [ActivityListItem] = []
-    @State private var readiness: CoachCheckin?
+    @State private var readiness: Readiness?
     @State private var hasShownFocus = false
+
+    /// What the coach said about a day, which is over once the plan has another
+    /// today.
+    private struct Readiness {
+        let day: String
+        let checkin: CoachCheckin?
+    }
+
+    private struct ReadinessWatch: Hashable {
+        let isActive: Bool
+        let day: String?
+    }
 
     var body: some View {
         let weeks = PlanWeek.group(plan.workouts)
@@ -90,7 +102,9 @@ private struct PlanContent: View {
                 } else if let shown = weeks.shown(selected: week, today: plan.today) {
                     WeekSection(
                         weeks: weeks, week: shown, today: plan.today, focus: focus, rides: rides, selection: $week)
-                    if let readiness { Section { InlineCheckin(checkin: readiness) } }
+                    if let readiness, readiness.day == plan.today, let checkin = readiness.checkin {
+                        Section { InlineCheckin(checkin: checkin) }
+                    }
                     if let summary = refreshes.first(where: { $0.weekKey == shown.key }) {
                         Section { RefreshLogEntry(entry: summary, title: "Coach's summary of the week") }
                     }
@@ -130,7 +144,7 @@ private struct PlanContent: View {
             Button("Refresh now", action: replan).disabled(!plan.connected || replanning == .running)
         }
         .task { await loadCompanions() }
-        .task(id: scenePhase) { await watchReadiness() }
+        .task(id: ReadinessWatch(isActive: scenePhase == .active, day: plan.today)) { await watchReadiness() }
     }
 
     @ViewBuilder private var status: some View {
@@ -190,7 +204,9 @@ private struct PlanContent: View {
         while !Task.isCancelled {
             do {
                 // Nil, too: it may have been dismissed.
-                readiness = try await library.newestCheckin(CheckinQuery(kind: .readiness, date: today))
+                let checkin = try await library.newestCheckin(CheckinQuery(kind: .readiness, date: today))
+                guard !Task.isCancelled else { return }
+                readiness = Readiness(day: today, checkin: checkin)
             } catch {
                 // What is shown stays, and the next round tries again.
             }

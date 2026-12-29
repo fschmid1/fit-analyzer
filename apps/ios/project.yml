@@ -43,7 +43,8 @@ targets:
   FitAnalyzerTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [FitAnalyzerTests]
+    # The package's server stands in for the real one here, too.
+    sources: [FitAnalyzerTests, Packages/FitAPI/Tests/FitAPITests/StubServer.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.fitanalyzer.ios.tests
