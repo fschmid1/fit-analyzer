@@ -68,7 +68,7 @@ struct SettingsScreen: View {
             Section("Maintenance") { rows(SettingsPage.upkeep[...]) }
             Section("This iPhone") {
                 NavigationLink(value: Route.more(.appLock)) {
-                    IconRow(title: "App lock", detail: "Face ID or passcode to open the app", icon: "lock")
+                    IconRow(title: "App lock", detail: "Ask who opens the app", icon: "lock")
                 }
             }
         }
