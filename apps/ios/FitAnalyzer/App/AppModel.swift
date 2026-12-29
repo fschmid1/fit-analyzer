@@ -82,8 +82,13 @@ final class AppModel {
     func profileChanged() { profileChanges += 1 }
 
     func refreshUnreadCheckins() async {
-        guard let count = try? await connection?.library.unreadCheckinCount() else { return }
-        unreadCheckins = count
+        guard let library = connection?.library else { return }
+        if let count = try? await library.unreadCheckinCount() {
+            unreadCheckins = count
+        } else if let cached = await library.cached(.checkins) {
+            // Offline, what was known last.
+            unreadCheckins = cached.value.unreadCount
+        }
     }
 
     /// `authenticate` shows the login page and returns the callback URL.

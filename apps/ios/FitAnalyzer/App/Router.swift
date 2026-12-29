@@ -1,3 +1,4 @@
+import FitAPI
 import Observation
 
 enum AppTab: Hashable, CaseIterable {
@@ -9,6 +10,8 @@ enum Route: Hashable {
     case activity(String)
     case thread(String)
     case checkin(String)
+    case workout(PlanWorkout)
+    case trainingState
     case more(MoreRoute)
     case diagnostics
 }
@@ -47,6 +50,9 @@ final class Router {
 
     /// Opens a screen on top of the current one.
     func push(_ route: Route) { paths[tab, default: []].append(route) }
+
+    /// Opens a screen of the More tab, such as the settings something needs.
+    func openMore(_ route: MoreRoute) { show(.more, [.more(route)]) }
 
     /// Starts a chat with the coach about `draft`.
     func discuss(_ draft: String) {
