@@ -10,9 +10,12 @@ import {
 	type CoachModelSettings,
 	type CheckinKind,
 	type CoachVerbosity,
+	type ConnectIgpsportBody,
 	type ConnectIntervalsIcuBody,
 	type CrossTrainingSession,
 	type GoogleCalendarStatus,
+	type IgpsportStatus,
+	type IgpsportSyncResult,
 	type IntervalsIcuStatus,
 	type HealthData,
 	type HealthHistoryEntry,
@@ -869,6 +872,38 @@ export async function syncIntervalsIcuNow(): Promise<{
 	errors: string[];
 }> {
 	return request("/intervals-icu/sync", { method: "POST" }, "Sync failed");
+}
+
+// ─── iGPSPORT ────────────────────────────────────────────────────────────────
+
+export async function fetchIgpsportStatus(): Promise<IgpsportStatus> {
+	return request(
+		"/igpsport/status",
+		{ cache: "no-store" },
+		"Failed to load iGPSPORT status",
+	);
+}
+
+export async function connectIgpsport(
+	input: ConnectIgpsportBody,
+): Promise<IgpsportStatus> {
+	return request(
+		"/igpsport/connect",
+		jsonInit("POST", input),
+		"Failed to connect iGPSPORT",
+	);
+}
+
+export async function disconnectIgpsport(): Promise<void> {
+	await request(
+		"/igpsport/disconnect",
+		{ method: "DELETE" },
+		"Failed to disconnect",
+	);
+}
+
+export async function syncIgpsportNow(): Promise<IgpsportSyncResult> {
+	return request("/igpsport/sync", { method: "POST" }, "Sync failed");
 }
 
 // ─── Training plan ────────────────────────────────────────────────────────────

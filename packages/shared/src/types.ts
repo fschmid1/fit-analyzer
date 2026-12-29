@@ -870,6 +870,34 @@ export interface StartIntervalsIcuBackfillBody {
 	days: number;
 }
 
+/** iGPSPORT device mirror status. The password is never sent back. */
+export interface IgpsportStatus {
+	connected: boolean;
+	username: string | null;
+	/** False once iGPSPORT rejected the stored sign-in; null when unconnected. */
+	credentialsValid: boolean | null;
+	/** Last clean mirror pass (UTC), for the settings card. */
+	lastSyncAt: string | null;
+	lastError: string | null;
+}
+
+/** POST body for connecting iGPSPORT with the athlete's own sign-in. */
+export interface ConnectIgpsportBody {
+	username: string;
+	password: string;
+}
+
+/** Outcome of one iGPSPORT mirror pass. */
+export interface IgpsportSyncResult {
+	created: number;
+	updated: number;
+	removed: number;
+	unchanged: number;
+	/** Planned rides left out because they have no usable structured steps. */
+	unsupported: string[];
+	errors: string[];
+}
+
 /** The athlete's training timezone, shared by every plan target. */
 export interface TrainingTimezoneResponse {
 	timezone: string | null;

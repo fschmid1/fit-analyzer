@@ -154,6 +154,10 @@ _Avoid_: source of truth, default calendar
 A plan target that receives the plan but is not read back. Re-asserted on every Plan sync; an athlete edit there is reported and then overwritten.
 _Avoid_: mirror, replica, export
 
+**Device mirror**:
+The one-way copy of the coming week's intervals.icu rides into the athlete's iGPSPORT workout library, for the bike computer. It reads the calendar itself, including workouts and edits the athlete made there, and only changes iGPSPORT workouts it created. Not a plan target: the coach neither writes to it nor reads it back (ADR-0012).
+_Avoid_: projection, plan target, export
+
 **Sync key**:
 The deterministic key the server computes for each planned workout and stamps into the calendar event, so Plan sync can recognise its own events across runs without duplicating them.
 _Avoid_: plan id, workout id (there is no stored plan entity)

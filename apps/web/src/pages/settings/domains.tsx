@@ -40,6 +40,12 @@ export const SETTINGS_DOMAINS: SettingsDomain[] = [
 		group: "Integrations",
 	},
 	{
+		id: "igpsport",
+		name: "iGPSPORT",
+		blurb: "Planned rides from intervals.icu on your bike computer.",
+		group: "Integrations",
+	},
+	{
 		id: "calendar",
 		name: "Training calendar",
 		blurb: "The same plan, projected onto a Google calendar.",

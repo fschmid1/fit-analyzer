@@ -148,10 +148,13 @@ export async function listIntervalsIcuEvents(
 	apiKey: string,
 	oldestDate: string,
 	newestDate: string,
+	/** Add the watts and bpm behind each step target of a `workout_doc`. */
+	options: { resolveTargets?: boolean } = {},
 ): Promise<IntervalsIcuEvent[]> {
 	const params = new URLSearchParams({
 		oldest: oldestDate,
 		newest: newestDate,
+		...(options.resolveTargets ? { resolve: "true" } : {}),
 	});
 	const res = await icuFetch(apiKey, `/api/v1/athlete/0/events?${params}`);
 	return (await res.json()) as IntervalsIcuEvent[];

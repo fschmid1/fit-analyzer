@@ -304,6 +304,33 @@ db.exec(`
   )
 `);
 
+// iGPSPORT device mirror (ADR-0012): the athlete's sign-in plus sync state.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS igpsport_connections (
+    user_id           TEXT PRIMARY KEY,
+    username          TEXT NOT NULL,
+    password          TEXT NOT NULL,
+    credentials_valid INTEGER NOT NULL DEFAULT 1,
+    last_sync_at      TEXT,
+    last_error        TEXT,
+    failures          INTEGER NOT NULL DEFAULT 0,
+    next_attempt_at   INTEGER NOT NULL DEFAULT 0
+  )
+`);
+
+// Which iGPSPORT workout holds which intervals.icu event. Only workouts listed
+// here are ever changed or deleted on iGPSPORT.
+db.exec(`
+  CREATE TABLE IF NOT EXISTS igpsport_workouts (
+    user_id      TEXT NOT NULL,
+    event_id     INTEGER NOT NULL,
+    username     TEXT NOT NULL,
+    workout_id   INTEGER NOT NULL,
+    content_hash TEXT NOT NULL,
+    PRIMARY KEY (user_id, event_id)
+  )
+`);
+
 // Last-write marks for plan events on targets without an event-metadata slot
 // (IntervalsIcu has no extended properties). The mark records when we wrote a
 // sync key; anything newer on the provider counts as an athlete edit. This is

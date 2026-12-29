@@ -48,7 +48,7 @@ const RAIL_NAMES: Partial<Record<SettingsDomainId, string>> = {
 
 /** The one-line detail under each rail entry. */
 function useDomainDetails(): Record<SettingsDomainId, string> {
-	const { strava, wahoo, intervalsIcu, calendar, hae } =
+	const { strava, wahoo, intervalsIcu, igpsport, calendar, hae } =
 		useIntegrationsStatus().statuses;
 	const { data } = useSettings();
 	const waxed = data?.waxedChainReminder;
@@ -67,6 +67,11 @@ function useDomainDetails(): Record<SettingsDomainId, string> {
 		intervalsIcu: intervalsIcu?.connected
 			? intervalsIcu.athleteName ||
 				(intervalsIcu.keyValid === false ? "Key rejected" : "Connected")
+			: "Not connected",
+		igpsport: igpsport?.connected
+			? igpsport.credentialsValid === false
+				? "Sign-in rejected"
+				: (igpsport.username ?? "Connected")
 			: "Not connected",
 		calendar: calendar?.connected
 			? (calendar.timezone ?? "Connected")

@@ -5,6 +5,7 @@ import { CoachModelSettings } from "../components/CoachModelSettings";
 import { CoachVerbositySettings } from "../components/CoachVerbositySettings";
 import { GoogleCalendarConnect } from "../components/GoogleCalendarConnect";
 import { HealthAutoExportSettings } from "../components/HealthAutoExportSettings";
+import { IgpsportConnect } from "../components/IgpsportConnect";
 import { IntervalsIcuConnect } from "../components/IntervalsIcuConnect";
 import { OpenwearablesSettings } from "../components/OpenwearablesSettings";
 import { PlanRefreshSettingsCard } from "../components/PlanRefreshSettingsCard";
@@ -43,6 +44,8 @@ function DomainBody({
 			return <WahooConnect onSynced={onSynced} />;
 		case "intervalsIcu":
 			return <IntervalsIcuConnect onSynced={onSynced} />;
+		case "igpsport":
+			return <IgpsportConnect />;
 		case "calendar":
 			return <GoogleCalendarConnect />;
 		case "openwearables":
