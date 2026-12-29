@@ -1,3 +1,4 @@
+import type { IntervalsIcuSyncResult } from "@fit-analyzer/shared";
 import { db } from "../db.js";
 import { importActivity, isActivityKnown } from "./activityImporter.js";
 import { listIntervalsIcuActivities } from "./intervalsIcuClient.js";
@@ -47,19 +48,7 @@ const BACKFILL_CHUNK_DAYS = 14;
 /** After this many consecutive failed polls the athlete is notified, once. */
 const MAX_POLL_FAILURES = 3;
 
-export interface IntervalsIcuSyncOutcome {
-	/** Rides imported into activities. */
-	imported: number;
-	/** Rides refreshed in place. */
-	updated: number;
-	/** Non-ride sessions imported into cross_training_sessions. */
-	sessionsImported: number;
-	/** Non-ride sessions refreshed in place. */
-	sessionsUpdated: number;
-	skipped: number;
-	failed: number;
-	errors: string[];
-}
+export type IntervalsIcuSyncOutcome = IntervalsIcuSyncResult;
 
 async function notifyPollFailures(
 	userId: string,

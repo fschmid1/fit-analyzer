@@ -6,6 +6,9 @@ import type {
 	UpdateZoneOverridesBody,
 	ZoneOverride,
 	ProfileChangeEntry,
+	ProfileChangesResponse,
+	AthleteEstimatesResponse,
+	UserSettingsResponse,
 } from "@fit-analyzer/shared";
 import {
 	MAX_COACH_INSTRUCTIONS_LENGTH,
@@ -88,7 +91,7 @@ me.get("/athlete-estimates", (c) => {
 			? null
 			: inferLocationFromActivities(userId),
 		...estimates,
-	});
+	} satisfies AthleteEstimatesResponse);
 });
 
 // GET /me/zones — resolved power and heart-rate zones for the current athlete.
@@ -145,7 +148,7 @@ me.get("/profile-changes", (c) => {
 	const userId = getUserId(c);
 
 	const entries: ProfileChangeEntry[] = profileChangesRepo.list(userId, 50);
-	return c.json({ entries });
+	return c.json({ entries } satisfies ProfileChangesResponse);
 });
 
 // GET /me — return the current user info
@@ -181,7 +184,7 @@ const healthSourceStmt = db.prepare<
 	[string]
 >("SELECT health_source FROM user_settings WHERE user_id = ?");
 
-async function readSettings(userId: string) {
+async function readSettings(userId: string): Promise<UserSettingsResponse> {
 	const haeConfigured = hasHaeToken(userId);
 	return {
 		waxedChainReminder: getWaxedChainReminderSettings(userId),

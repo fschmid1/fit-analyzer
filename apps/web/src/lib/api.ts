@@ -1,5 +1,18 @@
 import {
 	AVAILABLE_MODELS,
+	type UserInfo,
+	type UserSettingsResponse,
+	type AthleteEstimatesResponse,
+	type StatsResponse,
+	type StravaStatus,
+	type SyncResult,
+	type StravaEventsPage,
+	type WahooStatus,
+	type HaeStatus,
+	type ProfileChangesResponse,
+	type UserSettingsPatch,
+	type IntervalsIcuSyncResult,
+	type RouteGpxResponse,
 	type ActivityListItem,
 	type ActivityStats,
 	type AnalysisStatus,
@@ -61,6 +74,20 @@ import {
 
 import { randomUUID } from "./randomUUID";
 
+export type {
+	UserInfo,
+	UserSettingsResponse,
+	AthleteEstimatesResponse,
+	StatsResponse,
+	StravaStatus,
+	SyncResult,
+	StravaEventsPage,
+	WahooStatus,
+	HaeStatus,
+	ProfileChangesResponse,
+	UserSettingsPatch,
+};
+
 const API_BASE = "/api";
 
 function jsonInit(method: string, body: unknown): RequestInit {
@@ -93,22 +120,6 @@ async function requestDelete(
 	throw new Error(data.error ?? fallbackError);
 }
 
-/** Fields `PATCH /me/settings` accepts; the server leaves absent ones alone. */
-export type UserSettingsPatch = UpdateAthleteProfileBody & {
-	enabled?: boolean;
-	thresholdKm?: number;
-	ntfyTopic?: string;
-	coachModel?: string;
-	coachVerbosity?: CoachVerbosity;
-	coachInstructions?: string;
-	favoriteModels?: string[];
-	owUserId?: string;
-	healthSource?: HealthSource;
-	planRefreshEnabled?: boolean;
-	proactive?: UpdateProactiveSettingsBody;
-	stravaAutoDescription?: StravaDescriptionMode;
-};
-
 /** Resolves to all settings as stored after the change. */
 export async function updateUserSettings(
 	patch: UserSettingsPatch,
@@ -121,33 +132,6 @@ export async function updateUserSettings(
 	);
 }
 
-export interface UserInfo {
-	username: string;
-	email: string;
-	name: string;
-}
-
-export interface UserSettingsResponse {
-	waxedChainReminder: WaxedChainReminderSettings;
-	coachModel: CoachModelSettings;
-	coachVerbosity: CoachVerbosity;
-	coachInstructions: string;
-	coachOnboarded: boolean;
-	favoriteModels: string[];
-	openwearables: OpenwearablesSettings;
-	planRefresh: PlanRefreshSettings;
-	proactive: ProactiveSettings;
-	healthAutoExport: HealthAutoExportSettings;
-	athleteProfile: AthleteProfile;
-	stravaAutoDescription: StravaDescriptionMode;
-}
-
-export interface AthleteEstimatesResponse {
-	inferredLocation: string | null;
-	estimatedFtp: number | null;
-	estimatedMaxHr: number | null;
-}
-
 export async function fetchCurrentUser(): Promise<UserInfo | null> {
 	try {
 		const res = await fetch(`${API_BASE}/me`);
@@ -156,16 +140,6 @@ export async function fetchCurrentUser(): Promise<UserInfo | null> {
 	} catch {
 		return null;
 	}
-}
-
-export interface StatsResponse {
-	health: HealthData | null;
-	activityStats: ActivityStats;
-	sourceUsed: "openwearables" | "health_auto_export" | null;
-	lastSyncAt: string | null;
-	history: HealthHistoryEntry[];
-	estimatedFtp: number | null;
-	estimatedVo2max: number | null;
 }
 
 export async function fetchStats(
@@ -643,30 +617,12 @@ export async function forkThread(threadId: string): Promise<TrainerThread> {
 
 // ─── Strava ───────────────────────────────────────────────────────────────────
 
-export interface StravaStatus {
-	connected: boolean;
-	athleteId?: number;
-	scope?: string;
-	/** True when the stored token may write activity descriptions. */
-	canWrite?: boolean;
-}
-
 export async function fetchStravaStatus(): Promise<StravaStatus> {
 	return request(
 		"/strava/status",
 		{ cache: "no-store" },
 		"Failed to load Strava status",
 	);
-}
-
-export interface SyncResult {
-	imported: number;
-	updated: number;
-	skipped?: number;
-	/** Rides the provider listed but that could not be imported. */
-	failed?: number;
-	/** True when the provider's rate limit ended the sync early. */
-	rateLimited?: boolean;
 }
 
 export async function syncStravaActivities(
@@ -862,15 +818,7 @@ export async function disconnectIntervalsIcu(): Promise<void> {
 	);
 }
 
-export async function syncIntervalsIcuNow(): Promise<{
-	imported: number;
-	updated: number;
-	sessionsImported: number;
-	sessionsUpdated: number;
-	skipped: number;
-	failed: number;
-	errors: string[];
-}> {
+export async function syncIntervalsIcuNow(): Promise<IntervalsIcuSyncResult> {
 	return request("/intervals-icu/sync", { method: "POST" }, "Sync failed");
 }
 
@@ -980,12 +928,6 @@ export async function fetchRefreshLog(): Promise<PlanRefreshLogEntry[]> {
 	return data.entries ?? [];
 }
 
-export interface StravaEventsPage {
-	events: StravaClubEvent[];
-	hasMore: boolean;
-	total: number;
-}
-
 export async function fetchStravaEvents(
 	page = 1,
 	perPage = 20,
@@ -997,10 +939,9 @@ export async function fetchStravaEvents(
 	);
 }
 
-export async function fetchRouteGpx(routeId: string): Promise<{
-	coordinates: ([number, number] | [number, number, number])[];
-	gpx: string | null;
-}> {
+export async function fetchRouteGpx(
+	routeId: string,
+): Promise<RouteGpxResponse> {
 	return request(
 		`/strava/routes/${routeId}/gpx`,
 		undefined,
@@ -1009,13 +950,6 @@ export async function fetchRouteGpx(routeId: string): Promise<{
 }
 
 // ─── Wahoo ────────────────────────────────────────────────────────────────────
-
-export interface WahooStatus {
-	connected: boolean;
-	wahooUserId?: number | null;
-	scope?: string;
-	webhookEnabled?: boolean | null;
-}
 
 export async function fetchWahooStatus(): Promise<WahooStatus> {
 	return request(
@@ -1216,12 +1150,6 @@ export async function sendProactiveTestNotification(): Promise<void> {
 
 // ─── Health Auto Export ────────────────────────────────────────────────────
 
-export interface HaeStatus {
-	configured: boolean;
-	lastSyncAt?: string | null;
-	healthSource?: HealthSource;
-}
-
 export async function fetchHaeStatus(): Promise<HaeStatus> {
 	return request(
 		"/health-auto-export/status",
@@ -1263,10 +1191,6 @@ export async function resetZoneOverrides(): Promise<ZonesResponse> {
 }
 
 // ─── Profile changelog ─────────────────────────────────────────────────────
-
-export interface ProfileChangesResponse {
-	entries: ProfileChangeEntry[];
-}
 
 export async function fetchProfileChanges(): Promise<ProfileChangeEntry[]> {
 	const data = await request<ProfileChangesResponse>(

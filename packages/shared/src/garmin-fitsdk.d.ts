@@ -30,6 +30,11 @@ declare module "@garmin/fitsdk" {
 		};
 	}
 
+	export class Encoder {
+		writeMesg(mesg: { mesgNum: number } & Record<string, unknown>): this;
+		close(): Uint8Array<ArrayBuffer>;
+	}
+
 	export const Utils: {
 		FIT_EPOCH_MS: number;
 		convertDateTimeToDate(fitTimestamp: number): Date;

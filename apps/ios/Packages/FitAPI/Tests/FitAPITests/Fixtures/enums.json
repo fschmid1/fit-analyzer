@@ -1,0 +1,153 @@
+{
+	"AnalysisStatus": [
+		"idle",
+		"queued",
+		"running",
+		"done",
+		"error"
+	],
+	"StravaDescriptionMode": [
+		"off",
+		"compact",
+		"detailed"
+	],
+	"StravaDescriptionStatus": [
+		"pending",
+		"published",
+		"skipped",
+		"error"
+	],
+	"StravaDescriptionStateStatus": [
+		"pending",
+		"published",
+		"skipped",
+		"error",
+		"idle"
+	],
+	"StravaDescriptionActionResult": [
+		"published",
+		"removed",
+		"unchanged",
+		"not_linked",
+		"not_connected",
+		"scope_missing",
+		"not_found",
+		"athlete_edited",
+		"block_incomplete",
+		"too_long",
+		"error"
+	],
+	"HealthSource": [
+		"openwearables",
+		"health_auto_export",
+		"auto"
+	],
+	"HealthMetricStatus": [
+		"normal",
+		"lower",
+		"higher",
+		"elevated"
+	],
+	"TrainingNoteType": [
+		"constraint",
+		"feedback",
+		"narrative"
+	],
+	"TrainingNoteAuthor": [
+		"coach",
+		"athlete"
+	],
+	"UIToolCallStatus": [
+		"executing",
+		"done",
+		"error"
+	],
+	"PlanTargetId": [
+		"google",
+		"intervalsIcu"
+	],
+	"IntervalsIcuBackfillStatus": [
+		"idle",
+		"running",
+		"done",
+		"error"
+	],
+	"PlanRefreshStatus": [
+		"never",
+		"success",
+		"error"
+	],
+	"ProfileChangeSource": [
+		"manual",
+		"update_profile",
+		"set_zones",
+		"reset_zones"
+	],
+	"CheckinKind": [
+		"ride_debrief",
+		"readiness",
+		"missed_workout"
+	],
+	"CheckinStatus": [
+		"unread",
+		"read",
+		"dismissed"
+	],
+	"CheckinPushStatus": [
+		"none",
+		"pending",
+		"sending",
+		"sent",
+		"skipped",
+		"error"
+	],
+	"CoachVerbosity": [
+		"concise",
+		"standard",
+		"detailed"
+	],
+	"PlannedSport": [
+		"Ride",
+		"VirtualRide",
+		"WeightTraining",
+		"Run",
+		"Swim",
+		"Rowing",
+		"Yoga",
+		"Walk",
+		"Hike",
+		"Crossfit",
+		"Workout"
+	],
+	"WorkoutStepKind": [
+		"warmup",
+		"interval",
+		"recovery",
+		"cooldown",
+		"free"
+	],
+	"WorkoutTargetMetric": [
+		"power",
+		"hr",
+		"pace"
+	],
+	"Provider": [
+		"openrouter",
+		"ollama-cloud"
+	],
+	"TrainerRole": [
+		"user",
+		"assistant"
+	],
+	"FinishReason": [
+		"stop",
+		"length",
+		"content_filter",
+		"tool_calls"
+	],
+	"ZonesSource": [
+		"profile",
+		"estimated",
+		"none"
+	]
+}

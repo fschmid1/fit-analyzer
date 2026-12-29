@@ -1,5 +1,5 @@
 import { Hono } from "hono";
-import type { HealthHistoryEntry } from "@fit-analyzer/shared";
+import type { HealthHistoryEntry, StatsResponse } from "@fit-analyzer/shared";
 import { getOwHistory, getOwLastSync } from "../lib/owClient.js";
 import { getHaeLastSync, getHaeHistory } from "../lib/haeClient.js";
 import { resolveHealth } from "../lib/healthSource.js";
@@ -63,7 +63,7 @@ health.get("/", async (c) => {
 		history,
 		estimatedFtp,
 		estimatedVo2max,
-	});
+	} satisfies StatsResponse);
 });
 
 export { health };

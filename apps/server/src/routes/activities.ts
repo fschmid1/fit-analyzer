@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { db } from "../db.js";
 import type {
 	ActivityListItem,
@@ -18,6 +19,11 @@ import {
 	type RideMetricsRow,
 } from "../lib/rideMetrics.js";
 import { importActivity } from "../lib/activityImporter.js";
+import {
+	InvalidFitError,
+	type StoredRecording,
+	parseFitUpload,
+} from "../lib/fitImport.js";
 import { deleteActivity } from "../lib/activityTombstones.js";
 import { getUserId } from "../lib/getUserId.js";
 import { resolveAnalysisStatus } from "../lib/activityAnalysisRepo.js";
@@ -25,6 +31,9 @@ import { stravaDescriptionPublisher } from "../lib/stravaDescriptionPublisher.js
 import { stravaDescriptionQueue } from "../lib/stravaDescriptionWiring.js";
 
 const activities = new Hono();
+
+/** A day-long ride with every sensor is a few MB. */
+const MAX_FIT_BYTES = 32 * 1024 * 1024;
 
 // Prepared statements for performance — now scoped by user_id
 const listStmt = db.prepare(
@@ -223,6 +232,53 @@ function descriptionActionStatus(
 	}
 }
 
+/**
+ * Store a FIT upload. It has no external id, so the generated one only fills
+ * the payload: the importer inserts every upload as a fresh row.
+ */
+async function storeFitUpload(
+	userId: string,
+	{ records, summary, laps }: StoredRecording,
+): Promise<string> {
+	const { id } = await importActivity(db, {
+		source: "fit-upload",
+		sourceActivityId: crypto.randomUUID(),
+		records,
+		summary,
+		laps,
+		userId,
+	});
+	if (!id) throw new Error("A FIT upload was not stored");
+	return id;
+}
+
+// POST /activities/fit — save an uploaded .fit file, sent as the raw request
+// body. For clients without a FIT parser; the web app parses in the browser.
+activities.post(
+	"/fit",
+	bodyLimit({
+		maxSize: MAX_FIT_BYTES,
+		onError: (c) => c.json({ error: "FIT file too large (max 32 MB)" }, 413),
+	}),
+	async (c) => {
+		const userId = getUserId(c);
+
+		const bytes = await c.req.arrayBuffer();
+		if (bytes.byteLength === 0) {
+			return c.json({ error: "The request body is empty" }, 400);
+		}
+
+		let recording: StoredRecording;
+		try {
+			recording = parseFitUpload(bytes);
+		} catch (error) {
+			if (!(error instanceof InvalidFitError)) throw error;
+			return c.json({ error: error.message }, 422);
+		}
+		return c.json({ id: await storeFitUpload(userId, recording) }, 201);
+	},
+);
+
 // POST /activities — save a new activity for the current user
 activities.post("/", async (c) => {
 	const userId = getUserId(c);
@@ -236,25 +292,7 @@ activities.post("/", async (c) => {
 		);
 	}
 
-	// FIT uploads have no external id — generate one so the payload shape is
-	// consistent with the Strava/Wahoo adapters. The importer treats fit-upload
-	// as always-insert (no dedup column), so each upload creates a fresh row.
-	const result = await importActivity(db, {
-		source: "fit-upload",
-		sourceActivityId: crypto.randomUUID(),
-		records: body.records,
-		summary: body.summary,
-		laps: body.laps,
-		userId,
-	});
-
-	// FIT uploads always insert (no dedup column), so `id` is non-null.
-	const id = result.id;
-	if (!id) {
-		return c.json({ error: "Failed to persist activity" }, 500);
-	}
-
-	return c.json({ id }, 201);
+	return c.json({ id: await storeFitUpload(userId, body) }, 201);
 });
 
 // PATCH /activities/:id/intervals — update intervals for an activity (scoped to current user)

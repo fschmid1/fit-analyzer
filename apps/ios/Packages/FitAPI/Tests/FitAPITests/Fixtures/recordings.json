@@ -1,0 +1,1887 @@
+[
+	{
+		"name": "Me.get",
+		"method": "GET",
+		"path": "/api/me",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"username": "alex",
+			"email": "alex@example.com",
+			"name": "Alex"
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.updateSettings",
+		"method": "PATCH",
+		"path": "/api/me/settings",
+		"requestBody": {
+			"ftp": 256,
+			"goalEventName": null,
+			"coachVerbosity": "standard",
+			"proactive": {
+				"kinds": {
+					"readiness": false
+				},
+				"maxPushesPerDay": 3
+			}
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"waxedChainReminder": {
+				"enabled": false,
+				"thresholdKm": 300,
+				"ntfyTopic": "",
+				"accumulatedKm": 0,
+				"remainingKm": 300,
+				"lastNotifiedAt": null
+			},
+			"coachModel": {
+				"coachModel": "moonshotai/kimi-k2.6"
+			},
+			"coachVerbosity": "standard",
+			"coachInstructions": "",
+			"coachOnboarded": false,
+			"favoriteModels": [],
+			"openwearables": {
+				"owUserId": null
+			},
+			"planRefresh": {
+				"enabled": false,
+				"refreshedWeek": null,
+				"refreshedAt": null,
+				"lastStatus": "never",
+				"lastError": null
+			},
+			"proactive": {
+				"enabled": false,
+				"kinds": {
+					"rideDebrief": true,
+					"readiness": false,
+					"missedWorkout": true
+				},
+				"push": true,
+				"quietStart": "22:00",
+				"quietEnd": "07:00",
+				"maxPushesPerDay": 3
+			},
+			"healthAutoExport": {
+				"apiKey": null,
+				"configured": false,
+				"healthSource": "openwearables",
+				"lastSyncAt": null
+			},
+			"athleteProfile": {
+				"ftp": 256,
+				"maxHr": null,
+				"goalEventDate": null,
+				"goalEventName": null,
+				"goalDescription": null,
+				"weeklyHours": null,
+				"focusAreas": [],
+				"location": null
+			},
+			"stravaAutoDescription": "off"
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.settings",
+		"method": "GET",
+		"path": "/api/me/settings",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"waxedChainReminder": {
+				"enabled": false,
+				"thresholdKm": 300,
+				"ntfyTopic": "",
+				"accumulatedKm": 0,
+				"remainingKm": 300,
+				"lastNotifiedAt": null
+			},
+			"coachModel": {
+				"coachModel": "moonshotai/kimi-k2.6"
+			},
+			"coachVerbosity": "standard",
+			"coachInstructions": "",
+			"coachOnboarded": false,
+			"favoriteModels": [],
+			"openwearables": {
+				"owUserId": null
+			},
+			"planRefresh": {
+				"enabled": false,
+				"refreshedWeek": null,
+				"refreshedAt": null,
+				"lastStatus": "never",
+				"lastError": null
+			},
+			"proactive": {
+				"enabled": false,
+				"kinds": {
+					"rideDebrief": true,
+					"readiness": false,
+					"missedWorkout": true
+				},
+				"push": true,
+				"quietStart": "22:00",
+				"quietEnd": "07:00",
+				"maxPushesPerDay": 3
+			},
+			"healthAutoExport": {
+				"apiKey": null,
+				"configured": false,
+				"healthSource": "openwearables",
+				"lastSyncAt": null
+			},
+			"athleteProfile": {
+				"ftp": 256,
+				"maxHr": null,
+				"goalEventDate": null,
+				"goalEventName": null,
+				"goalDescription": null,
+				"weeklyHours": null,
+				"focusAreas": [],
+				"location": null
+			},
+			"stravaAutoDescription": "off"
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.profileChanges",
+		"method": "GET",
+		"path": "/api/me/profile-changes",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"entries": [
+				{
+					"id": "00000000-0000-4000-8000-000000000004",
+					"createdAt": "2026-03-14 10:00:00",
+					"source": "manual",
+					"changes": {
+						"ftp": {
+							"old": null,
+							"new": 256
+						}
+					}
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.athleteEstimates",
+		"method": "GET",
+		"path": "/api/me/athlete-estimates",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"inferredLocation": null,
+			"estimatedFtp": null,
+			"estimatedMaxHr": 178
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.zones",
+		"method": "GET",
+		"path": "/api/me/zones",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"ftp": 256,
+			"maxHr": 178,
+			"source": "profile",
+			"powerZones": [
+				{
+					"name": "Z1 Recovery",
+					"lower": 0,
+					"upper": 141
+				},
+				{
+					"name": "Z2 Endurance",
+					"lower": 141,
+					"upper": 192
+				},
+				{
+					"name": "Z3 Tempo",
+					"lower": 192,
+					"upper": 230
+				},
+				{
+					"name": "Z4 Threshold",
+					"lower": 230,
+					"upper": 269
+				},
+				{
+					"name": "Z5 VO2max",
+					"lower": 269,
+					"upper": 307
+				},
+				{
+					"name": "Z6 Anaerobic",
+					"lower": 307,
+					"upper": 384
+				},
+				{
+					"name": "Z7 Sprint",
+					"lower": 384,
+					"upper": null
+				}
+			],
+			"hrZones": [
+				{
+					"name": "Z1 Recovery",
+					"lower": 0,
+					"upper": 107
+				},
+				{
+					"name": "Z2 Endurance",
+					"lower": 107,
+					"upper": 125
+				},
+				{
+					"name": "Z3 Tempo",
+					"lower": 125,
+					"upper": 142
+				},
+				{
+					"name": "Z4 Threshold",
+					"lower": 142,
+					"upper": 160
+				},
+				{
+					"name": "Z5 VO2max",
+					"lower": 160,
+					"upper": 178
+				},
+				{
+					"name": "Z6 Anaerobic",
+					"lower": 178,
+					"upper": null
+				}
+			],
+			"powerZonesOverridden": false,
+			"hrZonesOverridden": false
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.setZones",
+		"method": "PUT",
+		"path": "/api/me/zones",
+		"requestBody": {
+			"powerZones": [
+				{
+					"name": "Z1 Recovery",
+					"lower": 0,
+					"upper": 150
+				},
+				{
+					"name": "Z2 Endurance",
+					"lower": 150,
+					"upper": 200
+				},
+				{
+					"name": "Z3 Tempo",
+					"lower": 200,
+					"upper": 230
+				},
+				{
+					"name": "Z4 Threshold",
+					"lower": 230,
+					"upper": 270
+				},
+				{
+					"name": "Z5 VO2max",
+					"lower": 270,
+					"upper": 310
+				},
+				{
+					"name": "Z6 Anaerobic",
+					"lower": 310,
+					"upper": 400
+				},
+				{
+					"name": "Z7 Sprint",
+					"lower": 400,
+					"upper": null
+				}
+			]
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"ftp": 256,
+			"maxHr": 178,
+			"source": "profile",
+			"powerZones": [
+				{
+					"name": "Z1 Recovery",
+					"lower": 0,
+					"upper": 150
+				},
+				{
+					"name": "Z2 Endurance",
+					"lower": 150,
+					"upper": 200
+				},
+				{
+					"name": "Z3 Tempo",
+					"lower": 200,
+					"upper": 230
+				},
+				{
+					"name": "Z4 Threshold",
+					"lower": 230,
+					"upper": 270
+				},
+				{
+					"name": "Z5 VO2max",
+					"lower": 270,
+					"upper": 310
+				},
+				{
+					"name": "Z6 Anaerobic",
+					"lower": 310,
+					"upper": 400
+				},
+				{
+					"name": "Z7 Sprint",
+					"lower": 400,
+					"upper": null
+				}
+			],
+			"hrZones": [
+				{
+					"name": "Z1 Recovery",
+					"lower": 0,
+					"upper": 107
+				},
+				{
+					"name": "Z2 Endurance",
+					"lower": 107,
+					"upper": 125
+				},
+				{
+					"name": "Z3 Tempo",
+					"lower": 125,
+					"upper": 142
+				},
+				{
+					"name": "Z4 Threshold",
+					"lower": 142,
+					"upper": 160
+				},
+				{
+					"name": "Z5 VO2max",
+					"lower": 160,
+					"upper": 178
+				},
+				{
+					"name": "Z6 Anaerobic",
+					"lower": 178,
+					"upper": null
+				}
+			],
+			"powerZonesOverridden": true,
+			"hrZonesOverridden": false
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.resetZones",
+		"method": "POST",
+		"path": "/api/me/zones/reset",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"ftp": 256,
+			"maxHr": 178,
+			"source": "profile",
+			"powerZones": [
+				{
+					"name": "Z1 Recovery",
+					"lower": 0,
+					"upper": 141
+				},
+				{
+					"name": "Z2 Endurance",
+					"lower": 141,
+					"upper": 192
+				},
+				{
+					"name": "Z3 Tempo",
+					"lower": 192,
+					"upper": 230
+				},
+				{
+					"name": "Z4 Threshold",
+					"lower": 230,
+					"upper": 269
+				},
+				{
+					"name": "Z5 VO2max",
+					"lower": 269,
+					"upper": 307
+				},
+				{
+					"name": "Z6 Anaerobic",
+					"lower": 307,
+					"upper": 384
+				},
+				{
+					"name": "Z7 Sprint",
+					"lower": 384,
+					"upper": null
+				}
+			],
+			"hrZones": [
+				{
+					"name": "Z1 Recovery",
+					"lower": 0,
+					"upper": 107
+				},
+				{
+					"name": "Z2 Endurance",
+					"lower": 107,
+					"upper": 125
+				},
+				{
+					"name": "Z3 Tempo",
+					"lower": 125,
+					"upper": 142
+				},
+				{
+					"name": "Z4 Threshold",
+					"lower": 142,
+					"upper": 160
+				},
+				{
+					"name": "Z5 VO2max",
+					"lower": 160,
+					"upper": 178
+				},
+				{
+					"name": "Z6 Anaerobic",
+					"lower": 178,
+					"upper": null
+				}
+			],
+			"powerZonesOverridden": false,
+			"hrZonesOverridden": false
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.setTrainingTimezone",
+		"method": "PATCH",
+		"path": "/api/me/training-timezone",
+		"requestBody": {
+			"timezone": "Europe/Berlin"
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"timezone": "Europe/Berlin"
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.trainingTimezone",
+		"method": "GET",
+		"path": "/api/me/training-timezone",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"timezone": "Europe/Berlin"
+		},
+		"responseText": null
+	},
+	{
+		"name": "Me.resetWaxedChain",
+		"method": "POST",
+		"path": "/api/me/settings/waxed-chain/reset",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"waxedChainReminder": {
+				"enabled": false,
+				"thresholdKm": 300,
+				"ntfyTopic": "",
+				"accumulatedKm": 0,
+				"remainingKm": 300,
+				"lastNotifiedAt": null
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.models",
+		"method": "GET",
+		"path": "/api/trainer/models",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"models": [
+				{
+					"id": "moonshotai/kimi-k2.6",
+					"name": "Kimi K2.6",
+					"provider": "openrouter",
+					"vision": false
+				},
+				{
+					"id": "z-ai/glm-5.2",
+					"name": "GLM 5.2",
+					"provider": "openrouter",
+					"vision": false
+				},
+				{
+					"id": "deepseek/deepseek-v4-pro",
+					"name": "DeepSeek V4 Pro",
+					"provider": "openrouter",
+					"vision": false
+				},
+				{
+					"id": "kimi-k2.6",
+					"name": "kimi-k2.6",
+					"provider": "ollama-cloud"
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.history",
+		"method": "GET",
+		"path": "/api/trainer/history/thread-1?limit=20",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"threadId": "thread-1",
+			"thread": {
+				"id": "thread-1",
+				"name": "Coach",
+				"activityId": "general",
+				"coachModel": null,
+				"createdAt": "2026-03-14 10:00:00",
+				"updatedAt": "2026-03-14 10:00:00",
+				"messageCount": 2,
+				"contextTokens": 900
+			},
+			"messages": [
+				{
+					"id": "message-1",
+					"role": "user",
+					"content": "How fresh am I?",
+					"createdAt": "2026-03-14T10:00:00.000Z",
+					"attachments": [
+						{
+							"id": "attachment-1",
+							"kind": "image",
+							"name": "power.png",
+							"bytes": 4,
+							"width": 1600,
+							"height": 900,
+							"mediaType": "image/png"
+						}
+					]
+				},
+				{
+					"id": "00000000-0000-4000-8000-000000000002",
+					"role": "assistant",
+					"content": "Let me check.\n\nYou are **fresh** – go für it 🚴",
+					"createdAt": "2026-03-14T10:00:00.002Z",
+					"toolCalls": [
+						{
+							"id": "call-1",
+							"name": "training_load",
+							"arguments": {
+								"days": 3
+							},
+							"status": "done",
+							"result": {
+								"id": "call-1",
+								"name": "training_load",
+								"content": "FTP (athlete profile): 256 W\nLookback: last 3 days (3 daily buckets)\nTotal TSS: 0\nCurrent CTL (fitness): 2.5\nCurrent ATL (fatigue): 9.1\nCurrent TSB (form): -6.6 — balanced",
+								"display": {
+									"ftp": 256,
+									"days": 3,
+									"totalTss": 0,
+									"crossTrainingLoad": 0,
+									"crossTrainingSessions": 0,
+									"dates": [
+										"2026-03-12",
+										"2026-03-13",
+										"2026-03-14"
+									],
+									"tss": [
+										0,
+										0,
+										0
+									],
+									"ctl": [
+										2.6,
+										2.5,
+										2.5
+									],
+									"atl": [
+										12.1,
+										10.5,
+										9.1
+									],
+									"tsb": [
+										-9.5,
+										-8,
+										-6.6
+									],
+									"current": {
+										"ctl": 2.5,
+										"atl": 9.1,
+										"tsb": -6.6,
+										"form": "balanced"
+									}
+								}
+							}
+						}
+					]
+				}
+			],
+			"updatedAt": "2026-03-14 10:00:00",
+			"nextCursor": null,
+			"hasMore": false,
+			"total": 2,
+			"activeStreamId": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.threads",
+		"method": "GET",
+		"path": "/api/trainer/threads/general",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"threads": [
+				{
+					"id": "thread-1",
+					"name": "Coach",
+					"activityId": "general",
+					"coachModel": null,
+					"createdAt": "2026-03-14 10:00:00",
+					"updatedAt": "2026-03-14 10:00:00",
+					"messageCount": 2,
+					"contextTokens": 900
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.exportThread",
+		"method": "GET",
+		"path": "/api/trainer/export/thread-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": null,
+		"responseText": "# Coach\nCreated: 14/03/2026, 10:00:00\n---\n### User\nHow fresh am I?\n\n![power.png](/api/trainer/attachments/attachment-1)\n---\n### Assistant\nLet me check.\n\nYou are **fresh** – go für it 🚴\n"
+	},
+	{
+		"name": "Trainer.fork",
+		"method": "POST",
+		"path": "/api/trainer/fork/thread-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"thread": {
+				"id": "00000000-0000-4000-8000-000000000005",
+				"name": "Coach · Copy",
+				"activityId": "general",
+				"coachModel": null,
+				"createdAt": "2026-03-14 10:00:00",
+				"updatedAt": "2026-03-14 10:00:00",
+				"messageCount": 2,
+				"contextTokens": 15
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.compact",
+		"method": "POST",
+		"path": "/api/trainer/compact/thread-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"thread": {
+				"id": "thread-1",
+				"name": "Coach",
+				"activityId": "general",
+				"coachModel": null,
+				"createdAt": "2026-03-14 10:00:00",
+				"updatedAt": "2026-03-14 10:00:00",
+				"messageCount": 2,
+				"contextTokens": 900
+			},
+			"messages": [
+				{
+					"id": "message-1",
+					"role": "user",
+					"content": "How fresh am I?",
+					"createdAt": "2026-03-14T10:00:00.000Z",
+					"attachments": [
+						{
+							"id": "attachment-1",
+							"kind": "image",
+							"name": "power.png",
+							"bytes": 4,
+							"width": 1600,
+							"height": 900,
+							"mediaType": "image/png"
+						}
+					]
+				},
+				{
+					"id": "00000000-0000-4000-8000-000000000002",
+					"role": "assistant",
+					"content": "Let me check.\n\nYou are **fresh** – go für it 🚴",
+					"createdAt": "2026-03-14T10:00:00.002Z",
+					"toolCalls": [
+						{
+							"id": "call-1",
+							"name": "training_load",
+							"arguments": {
+								"days": 3
+							},
+							"status": "done",
+							"result": {
+								"id": "call-1",
+								"name": "training_load",
+								"content": "FTP (athlete profile): 256 W\nLookback: last 3 days (3 daily buckets)\nTotal TSS: 0\nCurrent CTL (fitness): 2.5\nCurrent ATL (fatigue): 9.1\nCurrent TSB (form): -6.6 — balanced",
+								"display": {
+									"ftp": 256,
+									"days": 3,
+									"totalTss": 0,
+									"crossTrainingLoad": 0,
+									"crossTrainingSessions": 0,
+									"dates": [
+										"2026-03-12",
+										"2026-03-13",
+										"2026-03-14"
+									],
+									"tss": [
+										0,
+										0,
+										0
+									],
+									"ctl": [
+										2.6,
+										2.5,
+										2.5
+									],
+									"atl": [
+										12.1,
+										10.5,
+										9.1
+									],
+									"tsb": [
+										-9.5,
+										-8,
+										-6.6
+									],
+									"current": {
+										"ctl": 2.5,
+										"atl": 9.1,
+										"tsb": -6.6,
+										"form": "balanced"
+									}
+								}
+							}
+						}
+					]
+				}
+			],
+			"compacted": false
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.compactionStatus",
+		"method": "GET",
+		"path": "/api/trainer/compact/thread-1/status",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"running": false
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.createThread",
+		"method": "POST",
+		"path": "/api/trainer/threads/activity-1",
+		"requestBody": {
+			"name": "Thread 1",
+			"coachModel": "z-ai/glm-5.2"
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"thread": {
+				"id": "00000000-0000-4000-8000-000000000006",
+				"name": "Thread 1",
+				"activityId": "activity-1",
+				"coachModel": "z-ai/glm-5.2",
+				"createdAt": "2026-03-14 10:00:00",
+				"updatedAt": "2026-03-14 10:00:00",
+				"messageCount": 0,
+				"contextTokens": 0
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.renameThread",
+		"method": "PATCH",
+		"path": "/api/trainer/threads/thread-1",
+		"requestBody": {
+			"name": "Form"
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"ok": true
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.setThreadModel",
+		"method": "PATCH",
+		"path": "/api/trainer/threads/thread-1",
+		"requestBody": {
+			"coachModel": "z-ai/glm-5.2"
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"ok": true
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.appendMessages",
+		"method": "POST",
+		"path": "/api/trainer/history/thread-1/messages",
+		"requestBody": {
+			"messages": [
+				{
+					"id": "message-2",
+					"role": "user",
+					"content": "Discuss this."
+				},
+				{
+					"id": "message-3",
+					"role": "assistant",
+					"content": "Sure.",
+					"toolCalls": [
+						{
+							"id": "call-1",
+							"name": "training_load",
+							"arguments": {
+								"days": 42,
+								"nested": {
+									"flags": [
+										true,
+										null,
+										1.5,
+										"x"
+									]
+								}
+							},
+							"status": "done",
+							"result": {
+								"id": "call-1",
+								"name": "training_load",
+								"content": "Current CTL (fitness): 51",
+								"display": {
+									"days": 42,
+									"ctl": [
+										50,
+										51.2
+									],
+									"current": {
+										"form": "fresh"
+									}
+								},
+								"error": "Partial data"
+							}
+						}
+					]
+				}
+			]
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"ok": true
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.deleteMessage",
+		"method": "DELETE",
+		"path": "/api/trainer/history/thread-1/messages/message-3",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"deleted": 1
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.truncateAfter",
+		"method": "DELETE",
+		"path": "/api/trainer/history/thread-1/after/message-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"deleted": 2
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.cancelRun",
+		"method": "DELETE",
+		"path": "/api/trainer/chat/stream-2",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"cancelled": true
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.deleteThread",
+		"method": "DELETE",
+		"path": "/api/trainer/threads/thread-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"ok": true
+		},
+		"responseText": null
+	},
+	{
+		"name": "Trainer.uploadAttachment",
+		"method": "POST",
+		"path": "/api/trainer/attachments",
+		"requestBody": null,
+		"requestContentType": "multipart/form-data",
+		"status": 201,
+		"responseBody": {
+			"attachment": {
+				"id": "00000000-0000-4000-8000-000000000007",
+				"kind": "image",
+				"name": "ride.jpg",
+				"bytes": 5,
+				"width": 1600,
+				"height": 900,
+				"mediaType": "image/jpeg"
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "Activities.list",
+		"method": "GET",
+		"path": "/api/activities",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"activities": [
+				{
+					"id": "activity-1",
+					"date": "2026-03-10",
+					"summary": {
+						"date": "2026-03-14",
+						"totalTimerTime": 3600.5,
+						"totalDistanceKm": 32.4,
+						"avgPower": 201.5,
+						"normalizedPower": 219,
+						"maxPower": 640,
+						"avgHeartRate": 145,
+						"maxHeartRate": 178,
+						"avgCadence": 87.5,
+						"normalizedCadence": 90,
+						"totalWork": 725,
+						"peak1minPower": null,
+						"peak5minPower": null,
+						"peak20minPower": null,
+						"locationCity": "Freiburg",
+						"locationState": "BW",
+						"locationCountry": "Germany"
+					},
+					"createdAt": "2026-03-10 12:00:00",
+					"stravaActivityId": "123",
+					"wahooActivityId": null
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Activities.get",
+		"method": "GET",
+		"path": "/api/activities/activity-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"id": "activity-1",
+			"date": "2026-03-10",
+			"summary": {
+				"date": "2026-03-14",
+				"totalTimerTime": 3600.5,
+				"totalDistanceKm": 32.4,
+				"avgPower": 201.5,
+				"normalizedPower": 219,
+				"maxPower": 640,
+				"avgHeartRate": 145,
+				"maxHeartRate": 178,
+				"avgCadence": 87.5,
+				"normalizedCadence": 90,
+				"totalWork": 725,
+				"peak1minPower": null,
+				"peak5minPower": null,
+				"peak20minPower": null,
+				"locationCity": "Freiburg",
+				"locationState": "BW",
+				"locationCountry": "Germany"
+			},
+			"records": [
+				{
+					"timestamp": "2026-03-14T08:30:00.000Z",
+					"elapsedSeconds": 0.5,
+					"power": 200,
+					"heartRate": 140,
+					"cadence": 88,
+					"speed": 32.4,
+					"gradient": -1.5,
+					"lat": 47.99,
+					"lng": 7.84
+				}
+			],
+			"laps": [
+				{
+					"startSeconds": 0,
+					"endSeconds": 600.5,
+					"avgPower": 210,
+					"avgHeartRate": 145,
+					"avgCadence": 90
+				}
+			],
+			"intervals": [],
+			"intervalMinutes": "",
+			"customRanges": [],
+			"createdAt": "2026-03-10 12:00:00",
+			"analysis": null,
+			"analysisStatus": "idle",
+			"analysisError": null,
+			"stravaActivityId": "123",
+			"stravaDescription": {
+				"linked": true,
+				"status": "idle",
+				"renderedText": "[fit-analyzer]\r\nsteady @ 220 W\r\n1h · 32.4 km · NP 219 W · 1 kJ · HR 145\r\n[/fit-analyzer]",
+				"publishedText": null,
+				"publishedAt": null,
+				"error": null
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "Activities.updateIntervals",
+		"method": "PATCH",
+		"path": "/api/activities/activity-1/intervals",
+		"requestBody": {
+			"intervals": [
+				{
+					"index": 1,
+					"startSeconds": 60,
+					"endSeconds": 540,
+					"avgPower": 240,
+					"normalizedPower": 243,
+					"avgHeartRate": 160,
+					"avgCadence": 92,
+					"normalizedCadence": 93,
+					"duration": 480
+				}
+			],
+			"intervalMinutes": "8",
+			"customRanges": [
+				[
+					60,
+					540.5
+				]
+			]
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"ok": true
+		},
+		"responseText": null
+	},
+	{
+		"name": "Activities.uploadFit",
+		"method": "POST",
+		"path": "/api/activities/fit",
+		"requestBody": null,
+		"requestContentType": "application/octet-stream",
+		"status": 201,
+		"responseBody": {
+			"id": "00000000-0000-4000-8000-000000000008"
+		},
+		"responseText": null
+	},
+	{
+		"name": "Heatmap.get",
+		"method": "GET",
+		"path": "/api/heatmap?startDate=2026-03-01&endDate=2026-03-31",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"points": [
+				{
+					"lat": 47.99,
+					"lng": 7.84
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Health.stats",
+		"method": "GET",
+		"path": "/api/health?startDate=2026-03-01&endDate=2026-03-31",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"health": null,
+			"activityStats": {
+				"count": 1,
+				"totalDurationSeconds": 3600.5,
+				"totalDurationFormatted": "1h 0m",
+				"totalDistanceKm": 32.4,
+				"avgPower": 202,
+				"normalizedPower": 219,
+				"maxPower": 640,
+				"avgHeartRate": 145,
+				"maxHeartRate": 178,
+				"avgCadence": 88,
+				"normalizedCadence": 90,
+				"peak1minPower": null,
+				"peak5minPower": null,
+				"peak20minPower": null,
+				"totalWork": 725
+			},
+			"sourceUsed": null,
+			"lastSyncAt": null,
+			"history": [],
+			"estimatedFtp": null,
+			"estimatedVo2max": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "Activities.delete",
+		"method": "DELETE",
+		"path": "/api/activities/activity-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 204,
+		"responseBody": null,
+		"responseText": null
+	},
+	{
+		"name": "Error.notFound",
+		"method": "GET",
+		"path": "/api/activities/activity-1",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 404,
+		"responseBody": {
+			"error": "Activity not found"
+		},
+		"responseText": null
+	},
+	{
+		"name": "Coach.checkins",
+		"method": "GET",
+		"path": "/api/coach/checkins?limit=1&kind=readiness",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"checkins": [
+				{
+					"id": "checkin-1",
+					"kind": "readiness",
+					"title": "Readiness",
+					"body": "Take it easy.",
+					"toolCalls": [
+						{
+							"id": "call-1",
+							"name": "training_load",
+							"arguments": {
+								"days": 42,
+								"nested": {
+									"flags": [
+										true,
+										null,
+										1.5,
+										"x"
+									]
+								}
+							},
+							"status": "done",
+							"result": {
+								"id": "call-1",
+								"name": "training_load",
+								"content": "Current CTL (fitness): 51",
+								"display": {
+									"days": 42,
+									"ctl": [
+										50,
+										51.2
+									],
+									"current": {
+										"form": "fresh"
+									}
+								},
+								"error": "Partial data"
+							}
+						}
+					],
+					"subject": {
+						"type": "date",
+						"date": "2026-03-14"
+					},
+					"status": "unread",
+					"pushStatus": "none",
+					"pushedAt": null,
+					"pushError": null,
+					"createdAt": "2026-03-14T06:00:00.000Z",
+					"localDate": "2026-03-14",
+					"activityId": null,
+					"action": {
+						"label": "View plan",
+						"to": "/plan"
+					}
+				}
+			],
+			"unreadCount": 2,
+			"timezone": "Europe/Berlin",
+			"nextCursor": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "Coach.checkin",
+		"method": "GET",
+		"path": "/api/coach/checkins/checkin-2",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"id": "checkin-2",
+			"kind": "ride_debrief",
+			"title": "Readiness",
+			"body": "Take it easy.",
+			"toolCalls": [
+				{
+					"id": "call-1",
+					"name": "training_load",
+					"arguments": {
+						"days": 42,
+						"nested": {
+							"flags": [
+								true,
+								null,
+								1.5,
+								"x"
+							]
+						}
+					},
+					"status": "done",
+					"result": {
+						"id": "call-1",
+						"name": "training_load",
+						"content": "Current CTL (fitness): 51",
+						"display": {
+							"days": 42,
+							"ctl": [
+								50,
+								51.2
+							],
+							"current": {
+								"form": "fresh"
+							}
+						},
+						"error": "Partial data"
+					}
+				}
+			],
+			"subject": {
+				"type": "ride",
+				"rideKey": "strava:gone"
+			},
+			"status": "unread",
+			"pushStatus": "none",
+			"pushedAt": null,
+			"pushError": null,
+			"createdAt": "2026-03-13T06:00:00.000Z",
+			"localDate": "2026-03-13",
+			"activityId": null,
+			"action": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "Coach.unreadCount",
+		"method": "GET",
+		"path": "/api/coach/checkins/unread-count",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"unreadCount": 2
+		},
+		"responseText": null
+	},
+	{
+		"name": "Coach.markRead",
+		"method": "POST",
+		"path": "/api/coach/checkins/checkin-1/read",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "readiness",
+				"title": "Readiness",
+				"body": "Take it easy.",
+				"toolCalls": [
+					{
+						"id": "call-1",
+						"name": "training_load",
+						"arguments": {
+							"days": 42,
+							"nested": {
+								"flags": [
+									true,
+									null,
+									1.5,
+									"x"
+								]
+							}
+						},
+						"status": "done",
+						"result": {
+							"id": "call-1",
+							"name": "training_load",
+							"content": "Current CTL (fitness): 51",
+							"display": {
+								"days": 42,
+								"ctl": [
+									50,
+									51.2
+								],
+								"current": {
+									"form": "fresh"
+								}
+							},
+							"error": "Partial data"
+						}
+					}
+				],
+				"subject": {
+					"type": "date",
+					"date": "2026-03-14"
+				},
+				"status": "read",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-03-14T06:00:00.000Z",
+				"localDate": "2026-03-14",
+				"activityId": null,
+				"action": {
+					"label": "View plan",
+					"to": "/plan"
+				}
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "Coach.dismiss",
+		"method": "POST",
+		"path": "/api/coach/checkins/checkin-1/dismiss",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "readiness",
+				"title": "Readiness",
+				"body": "Take it easy.",
+				"toolCalls": [
+					{
+						"id": "call-1",
+						"name": "training_load",
+						"arguments": {
+							"days": 42,
+							"nested": {
+								"flags": [
+									true,
+									null,
+									1.5,
+									"x"
+								]
+							}
+						},
+						"status": "done",
+						"result": {
+							"id": "call-1",
+							"name": "training_load",
+							"content": "Current CTL (fitness): 51",
+							"display": {
+								"days": 42,
+								"ctl": [
+									50,
+									51.2
+								],
+								"current": {
+									"form": "fresh"
+								}
+							},
+							"error": "Partial data"
+						}
+					}
+				],
+				"subject": {
+					"type": "date",
+					"date": "2026-03-14"
+				},
+				"status": "dismissed",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-03-14T06:00:00.000Z",
+				"localDate": "2026-03-14",
+				"activityId": null,
+				"action": {
+					"label": "View plan",
+					"to": "/plan"
+				}
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "Coach.markAllRead",
+		"method": "POST",
+		"path": "/api/coach/checkins/read-all",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"ok": true,
+			"updated": 1
+		},
+		"responseText": null
+	},
+	{
+		"name": "Plan.get",
+		"method": "GET",
+		"path": "/api/plan",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"connected": false,
+			"timezone": "Europe/Berlin",
+			"workouts": [],
+			"today": null,
+			"primary": null,
+			"targets": [
+				{
+					"target": "intervalsIcu",
+					"connected": false,
+					"primary": false,
+					"detail": null
+				},
+				{
+					"target": "google",
+					"connected": false,
+					"primary": false,
+					"detail": null
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Plan.getAround",
+		"method": "GET",
+		"path": "/api/plan?date=2026-03-14",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"connected": false,
+			"timezone": "Europe/Berlin",
+			"workouts": [],
+			"today": null,
+			"primary": null,
+			"targets": [
+				{
+					"target": "intervalsIcu",
+					"connected": false,
+					"primary": false,
+					"detail": null
+				},
+				{
+					"target": "google",
+					"connected": false,
+					"primary": false,
+					"detail": null
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Sessions.list",
+		"method": "GET",
+		"path": "/api/sessions",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"sessions": [
+				{
+					"id": "00000000-0000-4000-8000-000000000009",
+					"date": "2026-03-11",
+					"startTime": "18:15",
+					"sport": "WeightTraining",
+					"name": "Legs",
+					"durationSeconds": 3000,
+					"elapsedSeconds": 3300,
+					"distanceKm": null,
+					"avgHeartRate": 110,
+					"maxHeartRate": 150,
+					"trainingLoad": 41.5,
+					"kgLifted": 5200.5,
+					"description": "Squats",
+					"tags": [
+						"legs"
+					],
+					"source": "intervals-icu",
+					"createdAt": "2026-03-14 10:00:00"
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "TrainingState.notes",
+		"method": "GET",
+		"path": "/api/training-state/notes",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"notes": [
+				{
+					"id": "00000000-0000-4000-8000-000000000010",
+					"type": "feedback",
+					"text": "Legs were heavy.",
+					"untilDate": "2026-03-21",
+					"writtenDate": "2026-03-14",
+					"author": "coach",
+					"weekKey": null,
+					"createdAt": "2026-03-14 10:00:00",
+					"updatedAt": "2026-03-14 10:00:00"
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "TrainingState.createNote",
+		"method": "POST",
+		"path": "/api/training-state/notes",
+		"requestBody": {
+			"type": "constraint",
+			"text": "No riding on Mondays.",
+			"untilDate": "2026-04-01"
+		},
+		"requestContentType": "application/json",
+		"status": 201,
+		"responseBody": {
+			"note": {
+				"id": "00000000-0000-4000-8000-000000000011",
+				"type": "constraint",
+				"text": "No riding on Mondays.",
+				"untilDate": "2026-04-01",
+				"writtenDate": "2026-03-14",
+				"author": "athlete",
+				"weekKey": null,
+				"createdAt": "2026-03-14 10:00:00",
+				"updatedAt": "2026-03-14 10:00:00"
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "TrainingState.updateNote",
+		"method": "PATCH",
+		"path": "/api/training-state/notes/00000000-0000-4000-8000-000000000011",
+		"requestBody": {
+			"text": "No riding on Tuesdays.",
+			"untilDate": null
+		},
+		"requestContentType": "application/json",
+		"status": 200,
+		"responseBody": {
+			"note": {
+				"id": "00000000-0000-4000-8000-000000000011",
+				"type": "constraint",
+				"text": "No riding on Tuesdays.",
+				"untilDate": null,
+				"writtenDate": "2026-03-14",
+				"author": "athlete",
+				"weekKey": null,
+				"createdAt": "2026-03-14 10:00:00",
+				"updatedAt": "2026-03-14 10:00:00"
+			}
+		},
+		"responseText": null
+	},
+	{
+		"name": "TrainingState.deleteNote",
+		"method": "DELETE",
+		"path": "/api/training-state/notes/00000000-0000-4000-8000-000000000011",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"ok": true
+		},
+		"responseText": null
+	},
+	{
+		"name": "TrainingState.refreshLog",
+		"method": "GET",
+		"path": "/api/training-state/refresh-log",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"entries": [
+				{
+					"id": "00000000-0000-4000-8000-000000000012",
+					"weekKey": "2026-W11",
+					"weekStart": "2026-03-09",
+					"summary": "Three rides.",
+					"toolCalls": [
+						{
+							"id": "call-1",
+							"name": "training_load",
+							"arguments": {
+								"days": 42,
+								"nested": {
+									"flags": [
+										true,
+										null,
+										1.5,
+										"x"
+									]
+								}
+							},
+							"status": "done",
+							"result": {
+								"id": "call-1",
+								"name": "training_load",
+								"content": "Current CTL (fitness): 51",
+								"display": {
+									"days": 42,
+									"ctl": [
+										50,
+										51.2
+									],
+									"current": {
+										"form": "fresh"
+									}
+								},
+								"error": "Partial data"
+							}
+						}
+					],
+					"createdAt": "2026-03-14 10:00:00",
+					"updatedAt": "2026-03-14 10:00:00"
+				}
+			]
+		},
+		"responseText": null
+	},
+	{
+		"name": "Strava.status",
+		"method": "GET",
+		"path": "/api/strava/status",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"connected": false
+		},
+		"responseText": null
+	},
+	{
+		"name": "Wahoo.status",
+		"method": "GET",
+		"path": "/api/wahoo/status",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"connected": false
+		},
+		"responseText": null
+	},
+	{
+		"name": "Google.status",
+		"method": "GET",
+		"path": "/api/google/status",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"connected": false,
+			"calendarId": null,
+			"timezone": null,
+			"calendarUrl": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "IntervalsIcu.status",
+		"method": "GET",
+		"path": "/api/intervals-icu/status",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"connected": false,
+			"athleteId": null,
+			"athleteName": null,
+			"keyValid": null,
+			"backfill": {
+				"status": "idle",
+				"imported": 0,
+				"failed": 0,
+				"days": null,
+				"startedAt": null,
+				"finishedAt": null,
+				"error": null
+			},
+			"lastSyncAt": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "Igpsport.status",
+		"method": "GET",
+		"path": "/api/igpsport/status",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"connected": false,
+			"username": null,
+			"credentialsValid": null,
+			"lastSyncAt": null,
+			"lastError": null
+		},
+		"responseText": null
+	},
+	{
+		"name": "HealthAutoExport.generateKey",
+		"method": "POST",
+		"path": "/api/health-auto-export/generate-key",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"apiKey": "test-api-key"
+		},
+		"responseText": null
+	},
+	{
+		"name": "HealthAutoExport.status",
+		"method": "GET",
+		"path": "/api/health-auto-export/status",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"configured": true,
+			"lastSyncAt": null,
+			"healthSource": "openwearables"
+		},
+		"responseText": null
+	},
+	{
+		"name": "HealthAutoExport.clear",
+		"method": "DELETE",
+		"path": "/api/health-auto-export",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"ok": true
+		},
+		"responseText": null
+	}
+]

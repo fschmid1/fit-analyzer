@@ -4,8 +4,8 @@ import {
 	type ActivitySummary,
 	type LapMarker,
 	type ParsedActivity,
-	type StoredRecord,
 } from "@fit-analyzer/shared";
+import { toStoredRecording } from "./fitImport.js";
 import type { ImportPayload } from "./activityImporter.js";
 import { overNetwork, ProviderHttpError } from "./providerErrors.js";
 
@@ -198,21 +198,13 @@ export async function wahooWorkoutToPayload(
 	const fitBuffer = await downloader.downloadFit(fitUrl);
 
 	// Parse using the shared FIT parser (same as client-side uploads)
-	const { records, summary, laps } = parser.parse(fitBuffer);
-
-	// Convert ActivityRecord[] (Date timestamps) → StoredRecord[] (ISO strings)
-	const storedRecords: StoredRecord[] = records.map((r) => ({
-		...r,
-		timestamp: r.timestamp.toISOString(),
-	}));
+	const recording = toStoredRecording(parser.parse(fitBuffer));
 
 	return {
 		payload: {
 			source: "wahoo",
 			sourceActivityId: String(workout.id),
-			records: storedRecords,
-			summary,
-			laps,
+			...recording,
 			userId,
 		},
 	};

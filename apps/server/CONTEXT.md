@@ -57,7 +57,7 @@ A recorded ride: the FIT-derived summary, records, laps and intervals the app st
 _Avoid_: session, workout (that word belongs to a Planned workout)
 
 **Same ride**:
-One recording delivered by several providers (Strava, Wahoo, intervals.icu) or a FIT upload. Two recordings are the same ride when they start within two minutes, overlap, and either their durations or their whole recorded spans, stops included, are about as long (`lib/sameRide.ts`). An import that matches a stored ride links its provider id to that row, whichever arrived first. The stored row keeps its data, analysis and Ride reference; only the source it was first imported from may update it later, or any source while the row has no records. A FIT upload is always stored as its own row.
+One recording delivered by several providers (Strava, Wahoo, intervals.icu) or a FIT upload. Two recordings are the same ride when they start within two minutes, overlap, and either their durations or their whole recorded spans, stops included, are about as long (`lib/sameRide.ts`). An import that matches a stored ride links its provider id to that row, whichever arrived first. The stored row keeps its data, analysis and Ride reference; only the source it was first imported from may update it later, or any source while the row has no records. A FIT upload, parsed by the web app or sent as a raw file by the iOS app, is always stored as its own row, so a client must not repeat an upload whose outcome it does not know.
 _Avoid_: duplicate, merge (no data is combined)
 
 **Activity tombstone**:
