@@ -19,7 +19,7 @@ struct MoreDestination: View {
         case .zones: ZonesScreen(library: connection.library)
         case .heatmap: HeatmapScreen(library: connection.library)
         case .events: EventsScreen(connection: connection)
-        case .event(let event): EventScreen(client: connection.client, event: event)
+        case .event(let event): EventScreen(connection: connection, event: event)
         case .settings: SettingsScreen()
         case .setting(let page): SettingsPageScreen(connection: connection, page: page)
         case .integrations: IntegrationsScreen(library: connection.library)

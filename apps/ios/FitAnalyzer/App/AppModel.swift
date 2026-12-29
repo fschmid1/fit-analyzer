@@ -29,31 +29,52 @@ final class AppModel {
 
     /// Everything built from one configuration.
     struct Connection {
-        let oidc: OIDCClient
+        /// A new one for every account, but not when the same one signs in again.
+        let id = UUID()
         let session: Session
         let client: APIClient
         let library: FitLibrary
         let coachRuns: CoachRuns
         let coach: CoachStore
+        let exports: ExportedFiles
     }
 
-    let router = Router()
-    let probes = ProbeModel()
-    let highlights = ChartHighlights()
+    private(set) var router = Router()
+    let probes: ProbeModel
+    private(set) var highlights = ChartHighlights()
     private(set) var state = State.starting
     private(set) var connection: Connection?
     /// The username the server knows, once it has told.
     private(set) var account: String?
     /// Goes up with every sign-in, so that screens load again.
     private(set) var signIns = 0
-    var unreadCheckins = 0
+    private(set) var unreadCheckins = 0
     /// Goes up when the profile or the zones changed, also when the coach did
     /// it, so that whatever depends on them loads again.
     private(set) var profileChanges = 0
 
-    @ObservationIgnored private let defaults = UserDefaults.standard
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let tokenStorage: any TokenStorage
+    @ObservationIgnored private let makeURLSession: () -> URLSession
+    @ObservationIgnored private let openCache: () async throws -> FitStore
+    @ObservationIgnored private let exportFolder: URL
     @ObservationIgnored private var store: FitStore?
     @ObservationIgnored private var sessionEvents: Task<Void, Never>?
+
+    /// The parameters are for tests.
+    init(
+        defaults: UserDefaults = .standard, tokenStorage: any TokenStorage = KeychainTokenStorage(),
+        makeURLSession: @escaping () -> URLSession = { APIClient.makeURLSession() },
+        openCache: @escaping () async throws -> FitStore = AppModel.openCache,
+        exportFolder: URL = ExportedFiles.defaultFolder
+    ) {
+        self.defaults = defaults
+        probes = ProbeModel(defaults: defaults)
+        self.tokenStorage = tokenStorage
+        self.makeURLSession = makeURLSession
+        self.openCache = openCache
+        self.exportFolder = exportFolder
+    }
 
     /// Picks up where the last launch ended. Later calls do nothing.
     func start() async {
@@ -77,45 +98,88 @@ final class AppModel {
     /// Fetches the little that is shown outside the screens.
     func activate() async {
         guard state == .signedIn, let connection else { return }
-        if account == nil, let me = try? await connection.client.send(API.Me.get()) { setAccount(me.username) }
+        if account == nil, let me = try? await connection.client.send(API.Me.get()),
+            connection.id == self.connection?.id
+        {
+            setAccount(me.username)
+        }
         await refreshUnreadCheckins()
     }
 
     func profileChanged() { profileChanges += 1 }
 
     func refreshUnreadCheckins() async {
-        guard let library = connection?.library else { return }
-        if let count = try? await library.unreadCheckinCount() {
-            unreadCheckins = count
-        } else if let cached = await library.cached(.checkins) {
+        guard let connection else { return }
+        if let count = try? await connection.library.unreadCheckinCount() {
+            showUnreadCheckins(count, from: connection.id)
+        } else if let cached = await connection.library.cached(.checkins) {
             // Offline, what was known last.
-            unreadCheckins = cached.value.unreadCount
+            showUnreadCheckins(cached.value.unreadCount, from: connection.id)
         }
     }
 
+    /// `connection` is the one that was asked. An answer for another account
+    /// than the one signed in by now is dropped.
+    func showUnreadCheckins(_ count: Int, from connection: UUID?) {
+        if connection == self.connection?.id { unreadCheckins = count }
+    }
+
     /// `authenticate` shows the login page and returns the callback URL.
+    ///
+    /// The same account goes on where it was when its sign-in ended. Another
+    /// one starts as after a sign-out.
     func signIn(authenticate: (URL) async throws -> URL) async throws {
-        // Signed out, the configuration may have been edited since.
-        let connection = if state != .signedOut, let connection { connection } else { try await connect() }
-        try await connection.session.signIn(with: connection.oidc.signIn(authenticate: authenticate))
-        await claimCache(connection)
+        let before = connection?.id
+        let oidc = try makeOIDCClient()
+        let received = try await oidc.signIn(authenticate: authenticate)
+        // Asked with a session of its own: whatever still waits to be sent for
+        // the last account must not get hold of the new tokens.
+        let session = Session(issuer: BackgroundSafeIssuer(issuer: oidc), storage: InMemoryTokenStorage(received))
+        var username: String?
+        do {
+            username = try await makeClient(session).send(API.Me.get()).username
+        } catch where state == .signedOut && error as? APIError != .signedOut {
+            // There is nothing here to give to the wrong account. `activate`
+            // asks again.
+        }
+        // They were replaced if they had to be refreshed already.
+        guard let tokens = try await session.tokens else { throw APIError.signedOut }
+        guard before == connection?.id else { throw CancellationError() }
+
+        if state != .signedOut, username == account, let connection {
+            try await connection.session.signIn(with: tokens)
+        } else {
+            // Takes everything of the last account along. The Keychain is
+            // written again below, so failing to clear it does not matter.
+            if state != .signedOut { try? await signOut() }
+            let connection = try await connect()
+            // Signed out, the server may be another one by now.
+            await store?.wipe()
+            try await connection.session.signIn(with: tokens)
+            setAccount(username)
+        }
         defaults.set(true, forKey: SettingKey.wasSignedIn)
         state = .signedIn
         signIns += 1
         await refreshUnreadCheckins()
     }
 
-    /// Forgets the account and everything cached for it.
+    /// Forgets the account and everything of it: the cache, the open screens
+    /// and chats, and the files it exported. The connection is given up with
+    /// its session, so that what still runs for the account can neither send
+    /// nor show anything later.
     func signOut() async throws {
         defer {
             sessionEvents?.cancel()
             connection?.coach.reset()
+            connection?.exports.close()
             connection = nil
             setAccount(nil)
             defaults.set(false, forKey: SettingKey.wasSignedIn)
             unreadCheckins = 0
-            router.reset()
-            highlights.reset()
+            router = Router()
+            highlights = ChartHighlights()
+            probes.forgetAccount()
             state = .signedOut
         }
         // First the session, so that no request can start after the wipe.
@@ -129,53 +193,61 @@ final class AppModel {
         await store?.wipe()
     }
 
-    /// Keeps the cache only when the same account signs in again after its
-    /// sign-in ended. Signed out, the server may be another one by now.
-    private func claimCache(_ connection: Connection) async {
-        let username = try? await connection.client.send(API.Me.get()).username
-        if state == .signedOut || username == nil || username != account {
-            connection.coach.reset()
-            await store?.wipe()
-        }
-        setAccount(username)
-    }
-
     private func setAccount(_ username: String?) {
         account = username
         defaults.set(username, forKey: SettingKey.account)
     }
 
     private func connect() async throws -> Connection {
-        func setting(_ key: String) -> String { defaults.string(forKey: key) ?? "" }
-        let oidc = OIDCClient(
-            config: try OIDCConfig(issuer: setting(SettingKey.issuer), clientID: setting(SettingKey.clientID)))
-        let session = Session(issuer: BackgroundSafeIssuer(issuer: oidc))
-        let client = APIClient(baseURL: try APIClient.parseBaseURL(setting(SettingKey.apiURL)), session: session)
+        let session = Session(issuer: BackgroundSafeIssuer(issuer: try makeOIDCClient()), storage: tokenStorage)
+        let client = try makeClient(session)
         let store = try await openStore()
         let library = FitLibrary(client: client, store: store)
         let coachRuns = CoachRuns(client: client)
-        let coach = CoachStore(client: client, library: library, runs: coachRuns)
+        let exports = ExportedFiles(folder: exportFolder)
+        let coach = CoachStore(client: client, library: library, runs: coachRuns, exports: exports)
         coach.onToolFinished = { [weak self] in self?.toolFinished($0) }
         let connection = Connection(
-            oidc: oidc, session: session, client: client, library: library, coachRuns: coachRuns, coach: coach)
+            session: session, client: client, library: library, coachRuns: coachRuns, coach: coach, exports: exports)
         self.connection = connection
         sessionEvents?.cancel()
         sessionEvents = Task { [weak self] in
-            for await event in session.events where event == .expired { self?.state = .expired }
+            for await event in session.events where event == .expired {
+                // One that was on its way when the account changed is late.
+                if connection.id == self?.connection?.id { self?.state = .expired }
+            }
         }
         return connection
     }
 
+    private func setting(_ key: String) -> String { defaults.string(forKey: key) ?? "" }
+
+    private func makeOIDCClient() throws -> OIDCClient {
+        OIDCClient(
+            config: try OIDCConfig(issuer: setting(SettingKey.issuer), clientID: setting(SettingKey.clientID)),
+            urlSession: makeURLSession())
+    }
+
+    private func makeClient(_ session: Session) throws -> APIClient {
+        APIClient(
+            baseURL: try APIClient.parseBaseURL(setting(SettingKey.apiURL)), session: session,
+            urlSession: makeURLSession())
+    }
+
     private func openStore() async throws -> FitStore {
         if let store { return store }
+        let opened = try await openCache()
+        store = opened
+        return opened
+    }
+
+    nonisolated static func openCache() async throws -> FitStore {
         // Not in Caches, which iOS empties when it likes, and not in backups.
         var directory = URL.applicationSupportDirectory.appending(path: "Cache", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try directory.setResourceValues(values)
-        let opened = try await FitStore.open(at: directory.appending(path: "cache.store"))
-        store = opened
-        return opened
+        return try await FitStore.open(at: directory.appending(path: "cache.store"))
     }
 }

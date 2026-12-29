@@ -196,7 +196,7 @@ private struct EventRow: View {
 }
 
 struct EventScreen: View {
-    let client: APIClient
+    let connection: AppModel.Connection
     let event: StravaClubEvent
 
     var body: some View {
@@ -225,7 +225,7 @@ struct EventScreen: View {
                     if let count = event.participantCount { LabeledContent("Participants", value: String(count)) }
                 }
             }
-            if let route = event.route { EventRouteSection(client: client, route: route) }
+            if let route = event.route { EventRouteSection(connection: connection, route: route) }
         }
         .navigationTitle("Event")
         .navigationBarTitleDisplayMode(.inline)
@@ -235,18 +235,20 @@ struct EventScreen: View {
 private struct LoadedRoute: Sendable {
     let profile: RouteProfile?
     let track: GradientTrack?
-    let gpx: URL?
+    let gpx: Data?
 }
 
 private struct EventRouteSection: View {
-    let client: APIClient
+    let connection: AppModel.Connection
     let route: StravaEventRoute
     @State private var model = ScreenModel<LoadedRoute>()
+    @State private var exported: ExportedFile?
+    @State private var problem: String?
 
     private var source: ScreenSource<LoadedRoute> {
         ScreenSource(cached: { nil }) {
-            let answer = try await client.send(API.Strava.routeGpx(route.id))
-            return Cached(value: await Self.prepare(answer, name: route.name), updatedAt: .now)
+            let answer = try await connection.client.send(API.Strava.routeGpx(route.id))
+            return Cached(value: await Self.prepare(answer), updatedAt: .now)
         }
     }
 
@@ -261,7 +263,9 @@ private struct EventRouteSection: View {
                     Text("No route map available").foregroundStyle(.secondary)
                 }
                 if let gpx = loaded.gpx {
-                    ShareLink(item: gpx) { Label("Share GPX file", systemImage: "square.and.arrow.up") }
+                    Button("Share GPX file", systemImage: "square.and.arrow.up") { share(gpx) }
+                        .shareSheet($exported)
+                        .problemAlert($problem)
                 }
             }
         }
@@ -269,16 +273,21 @@ private struct EventRouteSection: View {
         .task { if model.value == nil { await model.open(source) } }
     }
 
-    /// Off the main actor: a long route has many thousand points.
-    private nonisolated static func prepare(_ answer: RouteGpxResponse, name: String) async -> LoadedRoute {
-        var file: URL?
-        if let gpx = answer.gpx {
-            let safe = name.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" }.prefix(60)
-            let url = URL.temporaryDirectory.appending(path: "\(safe.isEmpty ? "route" : String(safe)).gpx")
-            if (try? Data(gpx.utf8).write(to: url)) != nil { file = url }
+    private func share(_ gpx: Data) {
+        let safe = route.name.map { $0.isLetter || $0.isNumber || $0 == "-" ? $0 : "_" }.prefix(60)
+        do {
+            exported = try connection.exports.write(gpx, name: "\(safe.isEmpty ? "route" : String(safe)).gpx")
+        } catch {
+            problem = error.localizedDescription
         }
+    }
+
+    /// Off the main actor: a long route has many thousand points.
+    private nonisolated static func prepare(_ answer: RouteGpxResponse) async -> LoadedRoute {
         let profile = RouteProfile(answer.coordinates)
-        return LoadedRoute(profile: profile, track: profile.flatMap { GradientTrack($0.track) }, gpx: file)
+        return LoadedRoute(
+            profile: profile, track: profile.flatMap { GradientTrack($0.track) },
+            gpx: answer.gpx.map { Data($0.utf8) })
     }
 }
 

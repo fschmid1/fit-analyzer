@@ -68,8 +68,9 @@ struct AnalysisCard: View {
             ToolCallCards(calls: model.toolCalls)
             MarkdownText(markdown: report)
             Button {
+                let router = app.router
                 Task {
-                    if let thread = await model.sendToCoach() { app.router.open(.thread(thread)) }
+                    if let thread = await model.sendToCoach() { router.open(.thread(thread)) }
                 }
             } label: {
                 Label(

@@ -27,11 +27,4 @@ struct RouterTests {
         #expect(router.planDate == nil)
         #expect(router.tab == .plan)
     }
-
-    @Test func resets() {
-        router.open(.thread("1"))
-        router.reset()
-        #expect(router.tab == .activities)
-        #expect(router[path: .coach].isEmpty)
-    }
 }

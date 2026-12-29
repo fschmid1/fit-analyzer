@@ -6,90 +6,6 @@ import Testing
 
 @testable import FitAnalyzer
 
-/// A server with one thread, whose answers a test can change.
-private final class CoachServer: URLProtocol, @unchecked Sendable {
-    enum Answer {
-        case json(Int, String)
-        /// Events of a run; an unfinished one stays connected.
-        case run([String], finished: Bool = true)
-        /// A run whose connection ends without the server's end marker.
-        case cut([String])
-        case offline
-    }
-
-    final class Script: @unchecked Sendable {
-        private let lock = NSLock()
-        private var answers: [String: Answer] = [:]
-        private var log: [(key: String, body: String)] = []
-
-        subscript(key: String) -> Answer? {
-            get { lock.withLock { answers[key] } }
-            set { lock.withLock { answers[key] = newValue } }
-        }
-        func record(_ key: String, _ body: String) { lock.withLock { log.append((key, body)) } }
-        func bodies(_ key: String) -> [String] { lock.withLock { log.filter { $0.key == key }.map(\.body) } }
-        var keys: [String] { lock.withLock { log.map(\.key) } }
-    }
-
-    private static let lock = NSLock()
-    nonisolated(unsafe) private static var scripts: [String: Script] = [:]
-
-    static func start() throws -> (APIClient, Script) {
-        let host = "\(UUID().uuidString.lowercased()).test"
-        let script = Script()
-        lock.withLock { scripts[host] = script }
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [CoachServer.self]
-        struct NoIssuer: TokenIssuer {
-            func refresh(_ tokens: TokenSet) async throws -> TokenSet { tokens }
-        }
-        let tokens = TokenSet(accessToken: "t", refreshToken: nil, expiresAt: .now + 3600)
-        let client = APIClient(
-            baseURL: try #require(URL(string: "https://\(host)")),
-            session: Session(issuer: NoIssuer(), storage: InMemoryTokenStorage(tokens)),
-            urlSession: URLSession(configuration: configuration))
-        return (client, script)
-    }
-
-    override class func canInit(with request: URLRequest) -> Bool { true }
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
-
-    override func startLoading() {
-        guard let url = request.url, let host = url.host(), let script = Self.lock.withLock({ Self.scripts[host] })
-        else { return }
-        let path = url.path().replacingOccurrences(of: "/api/trainer/", with: "")
-        let key = "\(request.httpMethod ?? "GET") \(path)"
-        script.record(key, request.httpBodyStream.map(Self.read) ?? "")
-        func respond(_ status: Int, _ body: String, _ type: String = "application/json") {
-            let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: nil, headerFields: ["Content-Type": type])!
-            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-            client?.urlProtocol(self, didLoad: Data(body.utf8))
-        }
-        switch script[key] ?? .offline {
-        case .offline: client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet))
-        case .json(let status, let body):
-            respond(status, body)
-            client?.urlProtocolDidFinishLoading(self)
-        case .cut(let events):
-            respond(200, events.map { "data: \($0)\n\n" }.joined(), "text/event-stream")
-            client?.urlProtocolDidFinishLoading(self)
-        case .run(let events, let isFinished):
-            respond(200, (events + (isFinished ? ["[DONE]"] : [])).map { "data: \($0)\n\n" }.joined(), "text/event-stream")
-            if isFinished { client?.urlProtocolDidFinishLoading(self) }
-        }
-    }
-
-    private static func read(_ stream: InputStream) -> String {
-        stream.open()
-        defer { stream.close() }
-        var data = Data()
-        var buffer = [UInt8](repeating: 0, count: 4096)
-        while case let count = stream.read(&buffer, maxLength: buffer.count), count > 0 { data.append(buffer, count: count) }
-        return String(decoding: data, as: UTF8.self)
-    }
-}
-
 private let now = "2026-12-29T07:00:00.000Z"
 
 private func thread(_ id: String = "t", name: String = "Thread 1", messages: Int = 0) -> String {
@@ -103,7 +19,7 @@ private func message(_ id: String, _ role: String, _ text: String) -> String {
     #"{"id":"\#(id)","role":"\#(role)","content":"\#(text)","createdAt":"\#(now)"}"#
 }
 
-private func history(_ messages: [String] = [], active: String? = nil) -> CoachServer.Answer {
+private func history(_ messages: [String] = [], active: String? = nil) -> ScriptedServer.Answer {
     .json(
         200,
         """
@@ -123,25 +39,19 @@ private let finished = #"{"type":"RUN_FINISHED","finishReason":"stop"}"#
 
 @MainActor
 struct CoachTests {
-    private let server: CoachServer.Script
+    private let server: ScriptedServer.Script
     private let coach: CoachStore
     private var chat: ChatModel { coach.chat("t") }
 
     init() async throws {
-        let (client, server) = try CoachServer.start()
+        let (client, server) = try ScriptedServer.start()
         self.server = server
         coach = CoachStore(
             client: client, library: FitLibrary(client: client, store: try await FitStore.inMemory()),
-            runs: CoachRuns(client: client, delays: [.milliseconds(1)]))
+            runs: CoachRuns(client: client, delays: [.milliseconds(1)]),
+            exports: ExportedFiles(folder: temporaryFolder()))
         server["GET history/t"] = history()
         server["GET threads/general"] = .json(200, #"{"threads":[\#(thread())]}"#)
-    }
-
-    private func wait(
-        _ what: Comment, until condition: () -> Bool, sourceLocation: SourceLocation = #_sourceLocation
-    ) async throws {
-        for _ in 0..<1000 where !condition() { try await Task.sleep(for: .milliseconds(5)) }
-        #expect(condition(), what, sourceLocation: sourceLocation)
     }
 
     private func sentMessageIds() throws -> [String] {

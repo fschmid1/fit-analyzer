@@ -27,21 +27,40 @@ final class ProbeModel {
     private(set) var results: [Probe: ProbeResult]
     private(set) var running: Set<Probe> = []
 
-    init() {
-        let data = UserDefaults.standard.data(forKey: Self.key) ?? Data()
+    /// What these say names the account or something of it.
+    private static let aboutAccount: Set<Probe> = [.login, .refresh, .api, .deepLink]
+    /// Goes up when one is forgotten.
+    @ObservationIgnored private var accounts = 0
+
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        let data = defaults.data(forKey: Self.key) ?? Data()
         results = (try? JSONDecoder().decode([Probe: ProbeResult].self, from: data)) ?? [:]
     }
 
     func run(_ probe: Probe, _ work: @escaping @MainActor () async throws -> String) {
         guard running.insert(probe).inserted else { return }
+        let account = accounts
         Task {
+            defer { running.remove(probe) }
             do {
-                record(probe, passed: true, text: try await work())
+                let text = try await work()
+                // The login itself may have been the change of account.
+                guard account == accounts || probe == .login || !Self.aboutAccount.contains(probe) else { return }
+                record(probe, passed: true, text: text)
             } catch {
                 record(probe, passed: false, text: describe(error))
             }
-            running.remove(probe)
         }
+    }
+
+    /// For a sign-out. What the probes found out about the phone stays.
+    func forgetAccount() {
+        accounts += 1
+        results = results.filter { !Self.aboutAccount.contains($0.key) }
+        save()
     }
 
     /// Notes which place a link from outside the app leads to.
@@ -57,6 +76,10 @@ final class ProbeModel {
 
     func record(_ probe: Probe, passed: Bool, text: String) {
         results[probe] = ProbeResult(passed: passed, text: text)
-        UserDefaults.standard.set(try? JSONEncoder().encode(results), forKey: Self.key)
+        save()
+    }
+
+    private func save() {
+        defaults.set(try? JSONEncoder().encode(results), forKey: Self.key)
     }
 }

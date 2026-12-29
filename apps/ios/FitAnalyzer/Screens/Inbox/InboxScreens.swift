@@ -13,8 +13,9 @@ struct InboxScreen: View {
             source: ScreenSource {
                 await library.cachedCheckins(of: kind)
             } refresh: {
+                let connection = app.connection?.id
                 let checkins = try await library.refreshCheckins(of: kind)
-                app.unreadCheckins = checkins.value.unreadCount
+                app.showUnreadCheckins(checkins.value.unreadCount, from: connection)
                 return checkins
             }
         ) { page in
