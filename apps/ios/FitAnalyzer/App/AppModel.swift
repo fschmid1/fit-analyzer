@@ -9,6 +9,7 @@ enum SettingKey {
     static let issuer = "issuer"
     static let clientID = "clientID"
     static let apiURL = "apiURL"
+    static let webURL = "webURL"
     static let account = "account"
     static let wasSignedIn = "wasSignedIn"
 }

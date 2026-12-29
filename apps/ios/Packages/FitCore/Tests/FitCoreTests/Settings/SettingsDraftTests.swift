@@ -90,6 +90,11 @@ struct SettingsDraftTests {
         #expect(CalendarDay.daysUntil("soon") == nil)
     }
 
+    @Test func readsAndWritesClockTimes() throws {
+        for time in ["00:00", "07:05", "22:30"] { #expect(ClockTime.string(try #require(ClockTime.date(time))) == time) }
+        #expect(ClockTime.date("24:00") == nil)
+    }
+
     @Test func describesProfileChanges() {
         #expect(ProfileChangeText.value(.number(265)) == "265")
         #expect(ProfileChangeText.value(.null) == "—")

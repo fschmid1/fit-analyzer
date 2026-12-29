@@ -1,5 +1,21 @@
 import Foundation
 
+/// "HH:MM" as a date for a time picker, on a day without a clock change.
+public enum ClockTime {
+    public static func date(_ time: String, in zone: TimeZone = .current) -> Date? {
+        let parts = time.split(separator: ":").compactMap { Int($0) }
+        guard parts.count == 2, (0..<24).contains(parts[0]), (0..<60).contains(parts[1]) else { return nil }
+        return CalendarDay.calendar(in: zone).date(
+            from: DateComponents(year: 2001, month: 1, day: 1, hour: parts[0], minute: parts[1]))
+    }
+
+    public static func string(_ date: Date, in zone: TimeZone = .current) -> String {
+        let parts = CalendarDay.calendar(in: zone).dateComponents([.hour, .minute], from: date)
+        func two(_ value: Int?) -> String { String(format: "%02d", value ?? 0) }
+        return "\(two(parts.hour)):\(two(parts.minute))"
+    }
+}
+
 /// Calendar days as the server writes them, YYYY-MM-DD, in the phone's zone.
 public enum CalendarDay {
     public static func calendar(in zone: TimeZone = .current) -> Calendar {

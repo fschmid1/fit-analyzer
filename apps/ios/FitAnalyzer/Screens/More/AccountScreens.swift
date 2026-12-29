@@ -70,6 +70,7 @@ struct SignInScreen: View {
             Form {
                 ConfigurationSection()
                 Section { SignInButton() }
+                WebAddressSection()
                 Section { NavigationLink("Diagnostics", value: Route.diagnostics) }
             }
             .scrollDismissesKeyboard(.interactively)
@@ -98,11 +99,22 @@ struct MoreScreen: View {
 
     var body: some View {
         Form {
+            Section("Training") {
+                link("Stats", "Volume, power, health trends", "chart.bar", .stats)
+                link("Zones", "Power and heart rate", "gauge.with.dots.needle.67percent", .zones)
+                link("Heatmap", "Where you have ridden", "map", .heatmap)
+                link("Events", "Your goal and club events", "flag.checkered", .events)
+            }
+            Section {
+                link("Settings", "Profile, coach, notifications", "gearshape", .settings)
+                link("Integrations", "Strava, intervals.icu and others", "arrow.triangle.2.circlepath", .integrations)
+            }
             Section("Account") {
                 LabeledContent("Signed in as", value: app.account ?? "–")
                 Button("Sign out", role: .destructive) { isConfirming = true }
             }
             ConfigurationSection()
+            WebAddressSection()
             Section { NavigationLink("Diagnostics", value: Route.diagnostics) }
         }
         .navigationTitle("More")
@@ -117,5 +129,9 @@ struct MoreScreen: View {
         } message: {
             Text("The data saved on this phone is removed. Nothing changes on the server.")
         }
+    }
+
+    private func link(_ title: String, _ detail: String, _ icon: String, _ route: MoreRoute) -> some View {
+        NavigationLink(value: Route.more(route)) { IconRow(title: title, detail: detail, icon: icon) }
     }
 }

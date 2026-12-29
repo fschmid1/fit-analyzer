@@ -1,4 +1,5 @@
 import FitAPI
+import FitCore
 import Foundation
 import Testing
 
@@ -125,5 +126,31 @@ struct FitLibraryTests {
             try await library.refreshActivity("a")
         }
         #expect(await library.cached(.activities)?.value.isEmpty == true)
+    }
+
+    @Test func aSavedChangeIsWhatTheCacheHolds() async throws {
+        let (client, _) = try StubServer.client([
+            "GET /api/me/training-timezone": (200, #"{"timezone":"UTC"}"#),
+            "PATCH /api/me/training-timezone": (200, #"{"timezone":"Europe/Berlin"}"#),
+        ])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        _ = try await library.fetch(API.Me.trainingTimezone(), as: .trainingTimezone)
+        _ = try await library.fetch(API.Me.setTrainingTimezone("Europe/Berlin"), as: .trainingTimezone)
+        #expect(await library.cached(.trainingTimezone)?.value.timezone == "Europe/Berlin")
+    }
+
+    @Test func cachesTheHeatmapAsTracks() async throws {
+        let (start, end) = StatsRange.last(7).days()
+        let points = (0..<100).map { #"{"lat":50,"lng":\#(8 + Double($0) / 2000)}"# }.joined(separator: ",")
+        let (client, _) = try StubServer.client([
+            "GET /api/heatmap?startDate=\(start)&endDate=\(end)":
+                (200, #"{"points":[\#(points)],"rideStarts":[0,50]}"#)
+        ])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        _ = try await library.refreshHeatmap(.last(7))
+        let tracks = try #require(await library.cached(.heatmap(.last(7)))).value
+        #expect(tracks.pointCount == 100)
+        #expect(tracks.rides.map { $0.map(\.count) } == [[2], [2]])
+        #expect(await library.cached(.heatmap(.last(30))) == nil)
     }
 }
