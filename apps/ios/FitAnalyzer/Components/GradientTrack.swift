@@ -58,7 +58,7 @@ struct GradientLegend: View {
         ForEach(bands, id: \.self) { band in
             HStack(spacing: 5) {
                 Capsule().fill(Color(uiColor: band.color)).frame(width: 14, height: 4)
-                Text(band.label)
+                Text(band.label).fixedSize()
             }
         }
     }

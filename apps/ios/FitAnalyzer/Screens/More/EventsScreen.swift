@@ -288,10 +288,12 @@ private struct RouteView: View {
     @State private var scrubbed: Double?
 
     var body: some View {
-        TrackMap(lines: track.lines, pins: track.pins)
-        .frame(height: 280)
+        ExpandableMap(label: "Map of the route", height: 280) {
+            TrackMap(lines: track.lines, pins: track.pins, isInteractive: $0)
+        } legend: {
+            GradientLegend(bands: track.bands)
+        }
         .listRowInsets(EdgeInsets())
-        .accessibilityLabel("Map of the route")
         if let elevation = route.elevation {
             if track.bands.count > 1 { GradientLegend(bands: track.bands) }
             StatGrid {
