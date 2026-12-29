@@ -60,7 +60,9 @@ struct SystemNotifications: NotificationCentre {
         center.removeAllPendingNotificationRequests()
     }
 
-    func setBadge(_ count: Int) async { try? await center.setBadgeCount(count) }
+    /// Does not wait for the answer: iOS was seen to never give one, and a
+    /// sign-in or sign-out would hang with it.
+    func setBadge(_ count: Int) async { center.setBadgeCount(count, withCompletionHandler: nil) }
 
     /// Where tapping a notification leads.
     nonisolated static func link(of content: UNNotificationContent) -> URL? {
