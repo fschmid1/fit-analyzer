@@ -78,7 +78,7 @@ final class HealthFeature: AccountFeature {
         problem = nil
         progress = nil
         for key in [LogKey.healthLastSync, LogKey.healthLastError] { defaults.removeObject(forKey: key) }
-        await access.stopObserving()
+        access.stopObserving()
         await engine.reset()
     }
 
@@ -92,7 +92,7 @@ final class HealthFeature: AccountFeature {
         if isOn {
             observe()
         } else if defaults.bool(forKey: probeKey) {
-            Task { await access.stopObserving() }
+            access.stopObserving()
         }
         defaults.removeObject(forKey: probeKey)
     }
@@ -111,7 +111,7 @@ final class HealthFeature: AccountFeature {
     func turnOff() async {
         saved.isOn = false
         problem = nil
-        await access.stopObserving()
+        access.stopObserving()
         await engine.stop()
     }
 

@@ -17,7 +17,7 @@ private final class FakeAccess: HealthAccess {
     func startObserving(_ onChange: @escaping @MainActor (HealthKind, (any Error)?, HealthDelivery) -> Void) {
         self.onChange = onChange
     }
-    func stopObserving() async { onChange = nil }
+    func stopObserving() { onChange = nil }
 }
 
 /// The same weight every day, or nothing.
@@ -92,7 +92,7 @@ struct HealthFeatureTests {
         #expect(server.bodies(Self.route).count == 1)
         #expect(access.onChange != nil)
 
-        await access.stopObserving()
+        access.stopObserving()
         let relaunched = makeFeature()
         relaunched.resume()
         #expect(relaunched.isOn)

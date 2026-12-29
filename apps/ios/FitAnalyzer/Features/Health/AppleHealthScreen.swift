@@ -56,11 +56,12 @@ private struct AppleHealthForm: View {
                     if isAsking { ProgressView() }
                 }
             }
-            .disabled(isAsking)
+            .disabled(isAsking || app.state != .signedIn)
         } footer: {
             Text(
-                "iOS asks what the app may read. The last year is sent first, then whatever is new, also in the "
-                    + "background. Rides are left out, because they arrive as recordings.")
+                "iOS asks what the app may read, and maybe how much of the past: choose all recorded data. The last "
+                    + "year is sent first, then whatever is new, also in the background if Background App Refresh is "
+                    + "on. Rides are left out, because they arrive as recordings.")
         }
     }
 
@@ -104,7 +105,7 @@ private struct AppleHealthForm: View {
             }
             if trouble == .notAsked {
                 Button(action: connect) { ActionLabel(title: "Allow access", icon: "heart.text.square") }
-                    .disabled(isAsking)
+                    .disabled(isAsking || app.state != .signedIn)
             }
         }
     }

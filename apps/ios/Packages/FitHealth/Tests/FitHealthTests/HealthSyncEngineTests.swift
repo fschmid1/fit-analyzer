@@ -274,12 +274,12 @@ struct HealthSyncEngineTests {
         await inbox.hold()
         let task = Task { await sync() }
         try await until { await !inbox.bodies.isEmpty }
-        let reset = Task { await engine.reset() }
-        try await Task.sleep(for: .milliseconds(50))
-        await inbox.release()
-        await reset.value
+        // It does not wait for the upload that still hangs.
+        await engine.reset()
         #expect(await task.value == .interrupted)
-        #expect((try? FileManager.default.contentsOfDirectory(atPath: folder.path())) == [])
+        await inbox.release()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(((try? FileManager.default.contentsOfDirectory(atPath: folder.path())) ?? []) == [])
 
         await inbox.clear()
         #expect(await sync() == .done)

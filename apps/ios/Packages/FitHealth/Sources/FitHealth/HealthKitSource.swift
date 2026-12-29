@@ -37,6 +37,9 @@ extension HealthKind {
 }
 
 /// Reads the phone's Apple Health.
+///
+/// Nothing is asked for in an order: a `SortDescriptor` for workouts makes
+/// HealthKit crash, and the maths sorts what it needs.
 public struct HealthKitSource: HealthSource {
     private let store: HKHealthStore
     /// How many changes come at once. Sleep and workouts of years are thousands.
@@ -69,7 +72,7 @@ public struct HealthKitSource: HealthSource {
         try await query {
             try await HKSampleQueryDescriptor(
                 predicates: [.categorySample(type: HKCategoryType(.sleepAnalysis), predicate: during(interval))],
-                sortDescriptors: [SortDescriptor(\.startDate)]
+                sortDescriptors: []
             ).result(for: store).compactMap { sample in
                 let stage: SleepSample.Stage
                 switch HKCategoryValueSleepAnalysis(rawValue: sample.value) {
@@ -118,7 +121,7 @@ public struct HealthKitSource: HealthSource {
                 predicates: [
                     .quantitySample(type: HKQuantityType(.appleSleepingWristTemperature), predicate: during(interval))
                 ],
-                sortDescriptors: [SortDescriptor(\.startDate)]
+                sortDescriptors: []
             ).result(for: store).map {
                 NightlyValue(end: $0.endDate, value: $0.quantity.doubleValue(for: .degreeCelsius()), zone: $0.zone)
             }
@@ -138,9 +141,9 @@ public struct HealthKitSource: HealthSource {
     }
 
     public func workouts(in interval: DateInterval) async throws -> [WorkoutSample] {
-        let workouts = try await query {
+        let workouts: [HKWorkout] = try await query {
             try await HKSampleQueryDescriptor(
-                predicates: [.workout(startedIn(interval))], sortDescriptors: [SortDescriptor(\.startDate)]
+                predicates: [.workout(startedIn(interval))], sortDescriptors: []
             ).result(for: store)
         }
         var result: [WorkoutSample] = []

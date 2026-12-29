@@ -39,11 +39,10 @@ public actor HealthSyncEngine {
     private let zone: @Sendable () -> TimeZone
     private let now: @Sendable () -> Date
 
-    private var running: Task<Void, Never>?
+    private var running: (id: UUID, task: Task<Void, Never>)?
     private var waiting: [UUID: CheckedContinuation<Outcome, Never>] = [:]
     /// Something may have changed after the running sync looked.
     private var again: (upload: Upload, report: Report)?
-    private var stops = 0
 
     public init(
         source: any HealthSource, store: HealthSyncStore, zone: @escaping @Sendable () -> TimeZone = { .current },
@@ -58,13 +57,14 @@ public actor HealthSyncEngine {
     /// While a sync runs, any number of calls lead to one more after it.
     /// Cancelling the last caller that waits stops the sync.
     public func sync(report: @escaping Report = { _ in }, upload: @escaping Upload) async -> Outcome {
-        guard stops == 0, !Task.isCancelled else { return .interrupted }
+        guard !Task.isCancelled else { return .interrupted }
         let id = UUID()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 waiting[id] = continuation
                 if running == nil {
-                    running = Task { await self.run(upload, report) }
+                    let run = UUID()
+                    running = (run, Task { await self.run(run, upload, report) })
                 } else {
                     again = (upload, report)
                 }
@@ -75,54 +75,50 @@ public actor HealthSyncEngine {
     }
 
     /// Stops the sync. The next one goes on with it.
-    public func stop() async { await end() }
+    ///
+    /// Does not wait for it to end: HealthKit can leave a question unanswered,
+    /// and a sign-out must not hang on that. A sync that was given up can no
+    /// longer write anything.
+    public func stop() {
+        again = nil
+        running?.task.cancel()
+        running = nil
+        answer(.interrupted)
+    }
 
     /// Stops the sync and forgets everything, so that the next one sends it all.
-    public func reset() async { await end { try? store.clear() } }
-
-    private func end(_ afterwards: () -> Void = {}) async {
-        // Nothing may start before this is through.
-        stops += 1
-        defer { stops -= 1 }
-        again = nil
-        running?.cancel()
-        await running?.value
-        afterwards()
+    public func reset() {
+        stop()
+        try? store.clear()
     }
 
     private func leave(_ id: UUID) {
-        guard let continuation = waiting.removeValue(forKey: id) else { return }
-        continuation.resume(returning: .interrupted)
-        if waiting.isEmpty {
-            again = nil
-            running?.cancel()
-        }
+        waiting.removeValue(forKey: id)?.resume(returning: .interrupted)
+        if waiting.isEmpty { stop() }
     }
 
-    private func run(_ upload: Upload, _ report: Report) async {
-        var outcome = await attempt(upload, report)
-        while let next = again, !Task.isCancelled {
+    private func answer(_ outcome: Outcome) {
+        let all = waiting.values
+        waiting = [:]
+        for continuation in all { continuation.resume(returning: outcome) }
+    }
+
+    private func run(_ id: UUID, _ upload: Upload, _ report: Report) async {
+        var outcome = await attempt(id, upload, report)
+        while running?.id == id, let next = again {
             again = nil
-            outcome = await attempt(next.upload, next.report)
+            outcome = await attempt(id, next.upload, next.report)
         }
+        guard running?.id == id else { return }
         running = nil
-        // Somebody came after the last one that waited had left.
-        if stops == 0, Task.isCancelled, let next = again {
-            again = nil
-            running = Task { await self.run(next.upload, next.report) }
-            return
-        }
-        again = nil
-        let waiting = waiting
-        self.waiting = [:]
-        for continuation in waiting.values { continuation.resume(returning: outcome) }
+        answer(outcome)
     }
 
-    private func attempt(_ upload: Upload, _ report: Report) async -> Outcome {
+    private func attempt(_ id: UUID, _ upload: Upload, _ report: Report) async -> Outcome {
         do {
             var state = try store.load()
             state.plan = try await makePlan(state)
-            try await workOff(&state, upload, report)
+            try await workOff(id, &state, upload, report)
             return state.isEmpty ? .nothingFound : .done
         } catch {
             if Task.isCancelled { return .interrupted }
@@ -205,9 +201,11 @@ public actor HealthSyncEngine {
 
     // MARK: - Sending
 
-    private func workOff(_ state: inout HealthSyncState, _ upload: Upload, _ report: Report) async throws {
+    private func workOff(
+        _ id: UUID, _ state: inout HealthSyncState, _ upload: Upload, _ report: Report
+    ) async throws {
         guard var plan = state.plan else { return }
-        if plan.total > Self.batchDays || !plan.deletedWorkouts.isEmpty { try save(state) }
+        if plan.total > Self.batchDays || !plan.deletedWorkouts.isEmpty { try save(state, id) }
         while !plan.days.isEmpty || !plan.deletedWorkouts.isEmpty {
             try Task.checkCancellation()
             await report(Progress(sentDays: plan.total - plan.days.count, totalDays: plan.total))
@@ -245,7 +243,7 @@ public actor HealthSyncEngine {
             plan.workoutDays.subtract(batch)
             plan.deletedWorkouts = []
             state.plan = plan
-            if !plan.days.isEmpty { try save(state) }
+            if !plan.days.isEmpty { try save(state, id) }
         }
         await report(Progress(sentDays: plan.total, totalDays: plan.total))
         // Tells the server once a day that there was nothing: only then a
@@ -256,7 +254,7 @@ public actor HealthSyncEngine {
         let oldest = CalendarDay.string(CalendarDay.adding(-Self.historyDays, to: now(), in: zone()), in: zone())
         state.sent = state.sent.filter { $0.key >= oldest }
         state.preferredWorkouts = state.preferredWorkouts.filter { $0.value >= oldest }
-        try save(state)
+        try save(state, id)
     }
 
     private func send(_ body: HealthSyncBody, _ state: inout HealthSyncState, _ upload: Upload) async throws {
@@ -266,9 +264,9 @@ public actor HealthSyncEngine {
 
     private func today() -> String { CalendarDay.string(now(), in: zone()) }
 
-    private func save(_ state: HealthSyncState) throws {
+    private func save(_ state: HealthSyncState, _ id: UUID) throws {
         // After a reset, nothing of the last account may come back.
-        try Task.checkCancellation()
+        guard running?.id == id else { throw CancellationError() }
         try store.save(state)
     }
 }

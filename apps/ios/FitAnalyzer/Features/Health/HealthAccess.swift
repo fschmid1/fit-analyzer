@@ -10,7 +10,7 @@ protocol HealthAccess: AnyObject {
     func request() async throws
     /// `onChange` has to call its last argument, or iOS stops waking the app.
     func startObserving(_ onChange: @escaping @MainActor (HealthKind, (any Error)?, HealthDelivery) -> Void)
-    func stopObserving() async
+    func stopObserving()
 }
 
 /// Tells HealthKit that a change was dealt with, at most once.
@@ -68,15 +68,14 @@ final class PhoneHealthAccess: HealthAccess {
         }
     }
 
-    func stopObserving() async {
+    /// Does not wait for HealthKit, which may still be showing its sheet.
+    func stopObserving() {
         queries.forEach(store.stop)
         queries = []
         let before = delivery
-        let stopping = Task { [store] in
+        delivery = Task { [store] in
             await before?.value
             try? await store.disableAllBackgroundDelivery()
         }
-        delivery = stopping
-        await stopping.value
     }
 }
