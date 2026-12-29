@@ -44,6 +44,17 @@ final class ProbeModel {
         }
     }
 
+    /// Notes which place a link from outside the app leads to.
+    func recordDeepLink(_ url: URL, _ link: DeepLink?) {
+        // The login's callback carries a code that must not end up in a report.
+        guard url.host() != "oauth" else { return }
+        switch link {
+        case .checkin(let id): record(.deepLink, passed: true, text: "Received check-in id: \(id)")
+        case let link?: record(.deepLink, passed: true, text: "Received \(link)")
+        case nil: record(.deepLink, passed: false, text: "Unexpected link: \(url.absoluteString.prefix(200))")
+        }
+    }
+
     func record(_ probe: Probe, passed: Bool, text: String) {
         results[probe] = ProbeResult(passed: passed, text: text)
         UserDefaults.standard.set(try? JSONEncoder().encode(results), forKey: Self.key)

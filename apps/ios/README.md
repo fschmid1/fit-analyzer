@@ -1,7 +1,25 @@
 # FIT Analyzer for iOS
 
-Phase 0 of [the iOS plan](../../docs/ios-app-plan.md): a throwaway probe app that
-shows what a build signed with a free Apple ID through Sideloadly may do.
+The native app of [the iOS plan](../../docs/ios-app-plan.md), for one phone and
+installed with Sideloadly under a free Apple ID.
+
+Phase 1 is the foundation: sign-in, API client, coach stream, offline cache, tab
+bar and deep links. The tabs show plain lists; the real screens are Phase 2. The
+probes from Phase 0 are still in the app, under **More > Diagnostics** and on the
+sign-in screen, until the results from the phone are in.
+
+## Structure
+
+| Path | Holds |
+|---|---|
+| `FitAnalyzer/App` | Sign-in state, tabs, navigation and deep links |
+| `FitAnalyzer/Screens` | The tab contents and what they open |
+| `FitAnalyzer/Diagnostics` | The Phase 0 probes |
+| `Packages/FitAPI` | Models, endpoints, login and token refresh, coach stream |
+| `Packages/FitStore` | The offline cache and what fills it |
+| `Widgets`, `Shared` | The probe widget and the App Group file it reads |
+
+[CONTEXT.md](./CONTEXT.md) explains the terms.
 
 ## Build
 
@@ -14,6 +32,37 @@ xcodegen generate        # FitAnalyzer.xcodeproj, to open in Xcode
 ```
 
 The `.xcodeproj` is generated and git-ignored; change `project.yml` instead.
+
+## Test
+
+```bash
+scripts/test.sh                # packages on the Mac, then the app on "iPhone 17"
+scripts/test.sh "iPhone Air"   # another simulator
+scripts/test.sh --packages     # packages only
+```
+
+The Swift models are checked against JSON that the server tests export to
+`Packages/FitAPI/Tests/FitAPITests/Fixtures`. When a shared type or a route
+changes, `bun run test` fails until the fixtures are written again:
+
+```bash
+UPDATE_IOS_FIXTURES=1 bun test --isolate apps/server/src/iosContract.test.ts
+```
+
+Then run the package tests, and fix the Swift side if they fail.
+
+## Links
+
+| Link | Opens |
+|---|---|
+| `fitanalyzer://activities` | Activities |
+| `fitanalyzer://activity/<id>` | One ride |
+| `fitanalyzer://plan`, `plan?date=2026-12-29` | The plan, or the plan around a day |
+| `fitanalyzer://coach`, `coach/<threadId>` | The chats, or one chat |
+| `fitanalyzer://inbox`, `checkin/<id>` | The inbox, or one check-in |
+| `fitanalyzer://more` | More |
+
+`fitanalyzer://oauth/callback` belongs to the login and is not a place in the app.
 
 ## Setup checklist
 
@@ -58,7 +107,7 @@ Bearer token for every request.
       able to reach that port; it does not need to be published to the internet.
 - [ ] Remove the `x-authentik-*` request headers on that route. The server is
       safe without this; it is a second layer.
-- [ ] Turn response buffering off, for the chat stream in later phases.
+- [ ] Turn response buffering off, or coach replies arrive in one piece.
 
 nginx:
 
@@ -110,8 +159,9 @@ Traefik labels, for a router without the Authentik middleware:
 
 ## Probe checklist
 
-Enter issuer, client ID and API URL at the top of the app. When done, tap the
-**share button** and send back the report. It holds no tokens, but does hold your
+Enter issuer, client ID and API URL on the sign-in screen. The probes are under
+**Diagnostics**, there and in the More tab. When done, tap the **share button**
+there and send back the report. It holds no tokens, but does hold your
 username and latest HRV and sleep times. Add the points marked "look".
 
 - [ ] **Signing**: the entitlement list should name `healthkit`,
@@ -132,13 +182,15 @@ username and latest HRV and sleep times. Add the points marked "look".
 - [ ] **Background refresh**: tap Schedule, leave the app without force-quitting
       it, and look the next day for "Last background run".
 - [ ] **Local notification**: *look* whether the banner appears after 5 seconds.
-- [ ] **Deep link**: open `fitanalyzer://checkin/test-1` in Safari. PASS with id `test-1`.
+- [ ] **Deep link**: open `fitanalyzer://checkin/test-1` in Safari. The Inbox tab opens and
+      says that the check-in was not found, which is right for a made-up id.
+      Diagnostics then shows PASS with id `test-1`.
 - [ ] **ntfy**: send this to your topic, then tap the notification:
 
       curl -H 'Title: Probe' -H 'Click: fitanalyzer://checkin/ntfy-1' \
         -d 'Tap me' https://NTFY_HOST/TOPIC
 
-  *Look:* does FIT Probe open and show the id `ntfy-1`? (Add
+  *Look:* does FIT Analyzer open, and does Diagnostics show the id `ntfy-1`? (Add
   `-H 'Authorization: Bearer <token>'` if the server needs one.)
 - [ ] **Auto-refresh**: note the "Expires" date under Signing. *Look* after 5 to 7
       days: it should have moved, without the USB cable.

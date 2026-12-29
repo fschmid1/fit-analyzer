@@ -5,12 +5,25 @@ import UserNotifications
 struct FitAnalyzerApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @Environment(\.scenePhase) private var scenePhase
+    @State private var app = AppModel()
 
     var body: some Scene {
-        WindowGroup { ProbeView() }
-            .onChange(of: scenePhase, initial: true) { _, phase in
-                UserDefaults.standard.set(phase != .background, forKey: LogKey.isForeground)
-            }
+        WindowGroup {
+            RootView()
+                .environment(app)
+                .task { await app.start() }
+                .onOpenURL(perform: open)
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            UserDefaults.standard.set(phase != .background, forKey: LogKey.isForeground)
+            if phase == .active { Task { await app.activate() } }
+        }
+    }
+
+    private func open(_ url: URL) {
+        let link = DeepLink(url: url)
+        app.probes.recordDeepLink(url, link)
+        if let link { app.router.open(link) }
     }
 }
 

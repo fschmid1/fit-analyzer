@@ -1,15 +1,14 @@
 import AuthenticationServices
+import FitAPI
 import SwiftUI
 import UserNotifications
 import WidgetKit
 
+/// Shows what this build may do on this phone: the Phase 0 probes, kept until
+/// their results are in.
 struct ProbeView: View {
+    @Environment(AppModel.self) private var app
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
-    @State private var model = ProbeModel()
-
-    @AppStorage("issuer") private var issuer = ""
-    @AppStorage("clientID") private var clientID = ""
-    @AppStorage("apiURL") private var apiURL = ""
 
     @AppStorage(LogKey.healthLastWake) private var healthLastWake = "never"
     @AppStorage(LogKey.healthLastError) private var healthLastError = ""
@@ -18,38 +17,20 @@ struct ProbeView: View {
     private let signing = SigningInfo()
 
     var body: some View {
-        NavigationStack {
-            Form {
-                configuration
-                Section("Signing") { Text(signingSummary).font(.footnote).textSelection(.enabled) }
-                probes
-            }
-            .navigationTitle("FIT Probe")
-            .scrollDismissesKeyboard(.interactively)
-            .toolbar { ShareLink(item: report) { Label("Share report", systemImage: "square.and.arrow.up") } }
+        Form {
+            Section("Signing") { Text(signingSummary).font(.footnote).textSelection(.enabled) }
+            probes
         }
-        .onOpenURL(perform: open)
+        .navigationTitle("Diagnostics")
+        .toolbar { ShareLink(item: report) { Label("Share report", systemImage: "square.and.arrow.up") } }
     }
 
-    private var configuration: some View {
-        Section {
-            TextField("Issuer: https://auth.example.com/application/o/app/", text: $issuer, axis: .vertical)
-            TextField("Client ID", text: $clientID, axis: .vertical)
-            TextField("API URL: https://api.example.com", text: $apiURL, axis: .vertical)
-        } header: {
-            Text("Configuration")
-        } footer: {
-            Text("The API URL is the hostname that bypasses Authentik.")
-        }
-        .textInputAutocapitalization(.never)
-        .autocorrectionDisabled()
-        .keyboardType(.URL)
-    }
+    private var model: ProbeModel { app.probes }
 
     @ViewBuilder private var probes: some View {
         section(.login, button: "Sign in", action: signIn)
-        section(.refresh, button: "Refresh the token") { try await client().refreshNow().summary() }
-        section(.api, button: "Call /api/me") { try await client().getMe() }
+        section(.refresh, button: "Refresh the token") { try await refreshToken() }
+        section(.api, button: "Call /api/me") { try await callMe() }
         section(.health, button: "Read sleep and HRV") { try await HealthProbe.read() }
         section(.healthDelivery, button: "Enable", log: healthLog) {
             try await HealthProbe.enableBackgroundDelivery()
@@ -93,24 +74,32 @@ struct ProbeView: View {
 
     // MARK: - Probes
 
-    private func oidc() throws -> OIDCClient {
-        OIDCClient(config: try OIDCConfig(issuer: issuer, clientID: clientID))
-    }
-
-    private func client() throws -> APIClient {
-        APIClient(baseURL: apiURL, oidc: try oidc())
+    private func connection() throws -> AppModel.Connection {
+        guard let connection = app.connection else { throw ProbeError("Not signed in. Run the login probe first.") }
+        return connection
     }
 
     private func signIn() async throws -> String {
-        let tokens = try await oidc().signIn { url in
-            try await webAuthenticationSession.authenticate(
-                using: url, callbackURLScheme: OIDCClient.callbackScheme)
-        }
-        try Keychain.save(tokens, account: APIClient.tokenAccount)
-        guard let stored = try Keychain.load(TokenSet.self, account: APIClient.tokenAccount) else {
+        try await app.signIn(using: webAuthenticationSession)
+        // Asks the Keychain itself; the session would answer from memory.
+        guard let stored = try KeychainTokenStorage().load() else {
             throw ProbeError("Signed in, but the Keychain did not keep the tokens")
         }
         return "Tokens stored in the Keychain and read back.\n\(stored.summary())"
+    }
+
+    /// Forces the refresh path, which otherwise only runs near expiry.
+    private func refreshToken() async throws -> String {
+        let session = try connection().session
+        _ = try await session.refresh(replacing: nil)
+        guard let tokens = try await session.tokens else { throw ProbeError("Signed out during the refresh") }
+        return tokens.summary()
+    }
+
+    private func callMe() async throws -> String {
+        let client = try connection().client
+        let me = try await client.send(API.Me.get())
+        return "Signed in to the server as \(me.username)\nGET \(client.baseURL.absoluteString)/api/me → 200"
     }
 
     private func writeWidgetValue() async throws -> String {
@@ -126,20 +115,12 @@ struct ProbeView: View {
             throw ProbeError("Notification permission was denied")
         }
         let content = UNMutableNotificationContent()
-        content.title = "FIT Probe"
+        content.title = "FIT Analyzer"
         content.body = "Local notifications work."
         content.sound = .default
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
         try await center.add(UNNotificationRequest(identifier: "probe", content: content, trigger: trigger))
         return "Scheduled. It passes only if the notification appears."
-    }
-
-    private func open(_ url: URL) {
-        let id = url.lastPathComponent
-        let valid = url.host() == "checkin" && url.pathComponents.count == 2 && !id.isEmpty
-        model.record(
-            .deepLink, passed: valid,
-            text: valid ? "Received check-in id: \(id)" : "Unexpected link: \(url.absoluteString)")
     }
 
     // MARK: - Report
@@ -168,8 +149,9 @@ struct ProbeView: View {
             guard let result = model.results[probe] else { return "## \(probe.rawValue): not run" }
             return "## \(probe.rawValue): \(result.passed ? "PASS" : "FAIL")\n\(result.text)"
         }
-        return (["iOS \(device.systemVersion)", "## Signing\n\(signingSummary)"] + results + [
-            "## Logs\n\(healthLog)\nLast background refresh: \(refreshLastRun)"
-        ]).joined(separator: "\n\n")
+        return
+            (["iOS \(device.systemVersion)", "## Signing\n\(signingSummary)"] + results + [
+                "## Logs\n\(healthLog)\nLast background refresh: \(refreshLastRun)"
+            ]).joined(separator: "\n\n")
     }
 }
