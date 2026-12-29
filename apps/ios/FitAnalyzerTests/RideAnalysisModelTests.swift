@@ -58,7 +58,8 @@ struct RideAnalysisModelTests {
         // Still watching, so this neither joins again nor loses the run.
         model.load(try ride(status: "running"))
         try await Task.sleep(for: .milliseconds(200))
-        #expect(await server.posts == 2)
+        #expect(await server.joins == 2)
+        #expect(await server.posts == 0)
         #expect(model.reply.text == "two")
         model.detach()
         #expect(!model.isRunning)
@@ -93,7 +94,7 @@ struct RideAnalysisModelTests {
         try await until { !model.isRunning }
         #expect(model.state == (status == "error" ? .failed("No answer") : .done))
         #expect(model.report == "Good ride")
-        #expect(await server.posts == 1)
+        #expect(await server.posts == 0)
     }
 
     /// A screen that comes back hands over its last answer again, which may
@@ -113,7 +114,7 @@ struct RideAnalysisModelTests {
         model.reconnect()
         try await until { model.state == .done }
         #expect(model.report == "Good ride")
-        #expect(await server.posts == 1)
+        #expect(await server.posts == 0)
     }
 
     @Test func offersARetryWhenTheServerIsGone() async throws {
@@ -134,7 +135,7 @@ struct RideAnalysisModelTests {
         model.reconnect()
         try await until { model.state == .done }
         #expect(model.report == "Good ride")
-        #expect(await server.posts == 1)
+        #expect(await server.posts == 0)
     }
 
     /// The server still says "running" while it takes the stop in.
@@ -150,7 +151,20 @@ struct RideAnalysisModelTests {
         model.reconnect()
         try await until { model.hasFailed }
         #expect(model.state == .failed("Stopped"))
-        #expect(await server.posts == 1)
+        #expect(await server.posts == 0)
+    }
+
+    /// The run a cached answer speaks of may be over by the time it is joined.
+    @Test(arguments: ["done", "idle"])
+    func joinsARunningAnalysisWithoutStartingOne(status: String) async throws {
+        let server = try await RideServer(try ride(status: status, analysis: "Good ride"))
+        let model = try await model(server)
+        model.load(try ride(status: "running"))
+        try await until { !model.isRunning }
+        #expect(model.state == .done)
+        #expect(model.report == "Good ride")
+        #expect(await server.joins == 1)
+        #expect(await server.posts == 0)
     }
 
     /// An answer from before the run ended must not start another.
@@ -224,6 +238,8 @@ struct RideAnalysisModelTests {
 private actor RideServer {
     private(set) var stub: StubServer!
     private(set) var posts = 0
+    /// Attaches to the run in progress, which never start one.
+    private(set) var joins = 0
     private var ride: Data
     private var streams: [StubServer.Response] = []
     private var isDown = false
@@ -247,6 +263,9 @@ private actor RideServer {
         case "POST":
             posts += 1
             return streams.isEmpty ? .json(#"{"error":"Unexpected run"}"#, status: 500) : streams.removeFirst()
+        case "GET" where request.target.hasPrefix("/api/trainer/analyze/"):
+            joins += 1
+            return streams.isEmpty ? .json(#"{"error":"No analysis is running"}"#, status: 404) : streams.removeFirst()
         case "DELETE":
             if let stopped {
                 try? await Task.sleep(for: stopped.delay)

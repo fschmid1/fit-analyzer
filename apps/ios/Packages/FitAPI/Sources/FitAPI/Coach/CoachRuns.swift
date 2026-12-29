@@ -61,7 +61,18 @@ public struct CoachRuns: Sendable {
     /// Watches the analysis of a ride and starts it if none is running. After
     /// `.stopped`, the stored report has to be read again.
     public func analyze(activityId: String, regenerate: Bool = false) -> Events {
-        follow(attach: false) { attach in
+        analysis(activityId: activityId, regenerate: regenerate, join: false)
+    }
+
+    /// Watches the analysis the server last said was running, without ever
+    /// starting one: it may have ended since, and posting would begin a new
+    /// run. One that is over ends with `.stopped`, like after a stop.
+    public func joinAnalysis(activityId: String) -> Events {
+        analysis(activityId: activityId, regenerate: false, join: true)
+    }
+
+    private func analysis(activityId: String, regenerate: Bool, join: Bool) -> Events {
+        follow(attach: join) { attach in
             guard attach else {
                 return try await client.bytes(API.Trainer.analyze(activityId, regenerate: regenerate))
             }
@@ -161,6 +172,11 @@ public struct CoachRuns: Sendable {
             throw attach && error.status == 404 ? CoachRunError.interrupted : error
         } catch let error as AuthError {
             throw error
+        } catch let error as RunSettled {
+            throw error
+        } catch let error as RunGone {
+            // Joining a run that is over: idle is a stopped one.
+            throw error.isIdle ? RunSettled() : CoachRunError.interrupted
         } catch {
             try Task.checkCancellation()
             // The server may have received the request all the same.

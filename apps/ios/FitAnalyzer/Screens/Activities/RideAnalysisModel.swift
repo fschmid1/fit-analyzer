@@ -74,7 +74,13 @@ final class RideAnalysisModel {
         switch activity.analysisStatus {
         case .queued?, .running?:
             // Watching a run that is being stopped could start it again.
-            if wasStopped { catchUp { [self] in adopt($0) } } else { watch() }
+            // A queued one may need starting after a server restart; a running
+            // one may be over by now, and posting would start it again.
+            if wasStopped {
+                catchUp { [self] in adopt($0) }
+            } else {
+                watch(join: activity.analysisStatus == .running)
+            }
         case .error?: state = .failed(activity.analysisError ?? "Analysis failed")
         case .done?: state = .done
         default:
@@ -187,14 +193,16 @@ final class RideAnalysisModel {
         }
     }
 
-    private func watch(regenerate: Bool = false) {
+    private func watch(regenerate: Bool = false, join: Bool = false) {
         state = .running
         lostRun = false
         wasStopped = false
         reply = CoachReply()
         follow { [self] turn in
             do {
-                for try await event in runs.analyze(activityId: id, regenerate: regenerate) {
+                let events =
+                    join ? runs.joinAnalysis(activityId: id) : runs.analyze(activityId: id, regenerate: regenerate)
+                for try await event in events {
                     // Events that were already waiting arrive in spite of a cancel.
                     guard isCurrent(turn) else { return }
                     reply.apply(event)

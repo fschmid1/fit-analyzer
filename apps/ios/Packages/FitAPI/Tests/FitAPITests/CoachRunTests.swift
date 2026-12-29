@@ -172,6 +172,35 @@ private let helloChunks = [start, text("Hel"), text("lo"), finished]
                 == ["/api/trainer/analyze/a?regenerate=true"])
     }
 
+    /// The run the app last heard of may be over, and posting would start another.
+    @Test(arguments: [("running", hello), ("done", [CoachEvent.stopped]), ("idle", [.stopped])])
+    func joinsAnAnalysisWithoutEverPosting(_ status: String, _ expected: [CoachEvent]) async throws {
+        let server = try await StubServer { request in
+            switch (request.method, request.target) {
+            case ("GET", "/api/trainer/analyze/a"):
+                status == "running"
+                    ? .events(sse(helloChunks, done: true)) : .json(#"{"error":"none"}"#, status: 404)
+            case ("POST", _): .events(sse(helloChunks, done: true))
+            default: .json(#"{"analysisStatus":"\#(status)"}"#)
+            }
+        }
+        let (events, error) = await collect(runs(server).joinAnalysis(activityId: "a"))
+        #expect(events == expected)
+        #expect(error == nil)
+        #expect(await server.requests.allSatisfy { $0.method == "GET" })
+    }
+
+    @Test func joiningAnAnalysisTheServerLostIsAnInterruption() async throws {
+        let server = try await StubServer { request in
+            request.target == "/api/trainer/analyze/a"
+                ? .json(#"{"error":"none"}"#, status: 404) : .json(#"{"analysisStatus":"running"}"#)
+        }
+        let (events, error) = await collect(runs(server).joinAnalysis(activityId: "a"))
+        #expect(events.isEmpty)
+        #expect(error as? CoachRunError == .interrupted)
+        #expect(await server.requests.allSatisfy { $0.method == "GET" })
+    }
+
     @Test func buildsTheReplyLikeTheServer() {
         var reply = CoachReply()
         let result = CoachToolResult(toolCallId: "t", toolName: "zones", content: "c", display: nil, error: nil)
