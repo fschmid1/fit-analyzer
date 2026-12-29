@@ -49,6 +49,8 @@ final class AppModel {
 
     private(set) var router = Router()
     let probes: ProbeModel
+    /// Files on their way to the server. Set before the start, too.
+    @ObservationIgnored lazy var uploads = RideUploads(app: self)
     private(set) var highlights = ChartHighlights()
     private(set) var state = State.starting
     private(set) var connection: Connection?

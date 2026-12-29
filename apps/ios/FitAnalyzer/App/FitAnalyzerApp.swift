@@ -30,6 +30,7 @@ struct FitAnalyzerApp: App {
     }
 
     private func open(_ url: URL) {
+        if app.uploads.open(url) { return }
         let link = DeepLink(url: url)
         app.probes.recordDeepLink(url, link)
         if let link { app.router.open(link) }

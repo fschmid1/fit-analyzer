@@ -5,6 +5,11 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        content
+            .announcesUploads(app)
+    }
+
+    @ViewBuilder private var content: some View {
         switch app.state {
         case .starting:
             Color(.systemBackground).ignoresSafeArea()
@@ -44,7 +49,10 @@ private struct MainTabs: View {
             root().navigationDestination(for: Route.self, destination: destination)
         }
         .safeAreaInset(edge: .top) {
-            if app.state == .expired { SignInAgainBanner() }
+            VStack(spacing: 0) {
+                if app.state == .expired { SignInAgainBanner() }
+                UploadBanner()
+            }
         }
         .tabItem { Label(title, systemImage: icon) }
         .tag(tab)

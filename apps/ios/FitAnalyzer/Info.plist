@@ -98,6 +98,10 @@
 				<array>
 					<string>fit</string>
 				</array>
+				<key>public.mime-type</key>
+				<array>
+					<string>application/vnd.ant.fit</string>
+				</array>
 			</dict>
 		</dict>
 	</array>
