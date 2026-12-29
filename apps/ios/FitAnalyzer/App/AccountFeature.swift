@@ -29,6 +29,12 @@ enum UpdateMoment {
 extension AppModel {
     /// Every feature there is. Tests leave them out.
     static func makeFeatures(_ app: AppModel) -> [any AccountFeature] {
-        []
+        [
+            CheckinNotifications(app)
+        ]
+    }
+
+    func feature<Feature: AccountFeature>(_ type: Feature.Type) -> Feature? {
+        features.lazy.compactMap { $0 as? Feature }.first
     }
 }

@@ -63,6 +63,7 @@ import Testing
         "CheckinKind": CheckinKind.known.map(\.rawValue),
         "CheckinStatus": CheckinStatus.known.map(\.rawValue),
         "CheckinPushStatus": CheckinPushStatus.known.map(\.rawValue),
+        "CheckinPushTarget": CheckinPushTarget.known.map(\.rawValue),
         "CoachVerbosity": CoachVerbosity.known.map(\.rawValue),
         "PlannedSport": PlannedSport.known.map(\.rawValue),
         "WorkoutStepKind": WorkoutStepKind.known.map(\.rawValue),

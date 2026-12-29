@@ -54,6 +54,7 @@ import {
 } from "../lib/stravaDescriptionSettings.js";
 import { stravaDescriptionRepo } from "../lib/stravaDescriptionRepo.js";
 import { sendNtfy } from "../lib/ntfy.js";
+import { checkinClick } from "../lib/proactivePush.js";
 import {
 	changeAthleteProfile,
 	getAthleteProfile,
@@ -439,6 +440,8 @@ me.post("/settings/proactive/send-test", async (c) => {
 			title: "Proactive coach test",
 			body: "Proactive coach notifications are working.",
 			tags: "bicycle,bar_chart",
+			// Tapping it shows whether check-ins will open where they should.
+			...checkinClick(getProactiveSettings(userId).pushOpens),
 		});
 		return c.json({ ok: true });
 	} catch (error) {

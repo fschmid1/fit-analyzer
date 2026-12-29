@@ -37,6 +37,7 @@ struct RideChart: View {
             SelectionPanel(model: model, canEdit: canEdit, onAddInterval: onAddInterval)
         }
         .card()
+        .onChange(of: bands, initial: true) { model.setEdges(bands.flatMap { [$0.start, $0.end] }) }
     }
 
     private var header: some View {
@@ -287,6 +288,7 @@ private struct BandLayer: View {
 /// leaves the lines alone.
 private struct PointerLayer: View {
     let model: RideChartModel
+    @State private var haptics = ChartHaptics()
     @State private var pinchStart: (span: Double, time: Double)?
 
     var body: some View {
@@ -335,13 +337,27 @@ private struct PointerLayer: View {
 
     private func drag(_ phase: ChartGestures.Phase, _ fraction: Double) {
         guard model.isSelecting else {
-            if phase != .ended { model.point(at: fraction) }
+            if phase == .began { haptics.prepare() }
+            if phase != .ended {
+                let before = model.cursor
+                model.point(at: fraction)
+                // Where a drag begins is no movement.
+                if phase == .changed { haptics.play(model.tick(from: before, to: model.cursor)) }
+            }
             return
         }
         switch phase {
-        case .began: model.beginSelection(at: fraction)
-        case .changed: model.extendSelection(to: fraction)
-        case .ended: model.endSelection()
+        case .began:
+            haptics.prepare()
+            model.beginSelection(at: fraction)
+            haptics.mark()
+        case .changed:
+            let before = model.selection?.end
+            model.extendSelection(to: fraction)
+            haptics.play(model.tick(from: before, to: model.selection?.end))
+        case .ended:
+            model.endSelection()
+            if model.selected != nil { haptics.mark() }
         }
     }
 

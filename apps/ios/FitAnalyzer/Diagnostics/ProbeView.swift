@@ -13,6 +13,11 @@ struct ProbeView: View {
     @AppStorage(LogKey.healthLastWake) private var healthLastWake = "never"
     @AppStorage(LogKey.healthLastError) private var healthLastError = ""
     @AppStorage(LogKey.refreshLastRun) private var refreshLastRun = "never"
+    @AppStorage(LogKey.refreshProblem) private var refreshProblem = ""
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var isRefreshScheduled = false
+    @State private var isRefreshing = false
+    @State private var notifications = "unknown"
 
     private let signing = SigningInfo()
 
@@ -20,6 +25,22 @@ struct ProbeView: View {
         Form {
             Section("Signing") { Text(signingSummary).font(.footnote).textSelection(.enabled) }
             probes
+            Section("Background refresh") {
+                Text(refreshLog).font(.footnote).textSelection(.enabled)
+                Button("Run now") {
+                    isRefreshing = true
+                    Task {
+                        await BackgroundRefresh.run(ForegroundTime(), of: app).value
+                        isRefreshing = false
+                    }
+                }
+                .disabled(isRefreshing)
+            }
+            Section("Notifications") { Text(notifications).font(.footnote).textSelection(.enabled) }
+        }
+        .task(id: scenePhase) {
+            isRefreshScheduled = await BackgroundRefresh.isScheduled()
+            notifications = Self.describe(await UNUserNotificationCenter.current().notificationSettings())
         }
         .navigationTitle("Diagnostics")
         .toolbar { ShareLink(item: report) { Label("Share report", systemImage: "square.and.arrow.up") } }
@@ -36,10 +57,6 @@ struct ProbeView: View {
             try await HealthProbe.enableBackgroundDelivery()
         }
         section(.widget, button: "Write a new value", action: writeWidgetValue)
-        section(.backgroundRefresh, button: "Schedule", log: "Last background run: \(refreshLastRun)") {
-            try await BackgroundRefresh.schedule()
-        }
-        section(.notification, button: "Notify in 5 seconds", action: notify)
         section(.deepLink, log: "Open fitanalyzer://checkin/test-1 from Safari, Notes or ntfy.")
     }
 
@@ -109,21 +126,25 @@ struct ProbeView: View {
         return "Wrote \(value) to \(SharedStore.group). The widget passes only if it shows \(value) too."
     }
 
-    private func notify() async throws -> String {
-        let center = UNUserNotificationCenter.current()
-        guard try await center.requestAuthorization(options: [.alert, .sound, .badge]) else {
-            throw ProbeError("Notification permission was denied")
-        }
-        let content = UNMutableNotificationContent()
-        content.title = "FIT Analyzer"
-        content.body = "Local notifications work."
-        content.sound = .default
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 5, repeats: false)
-        try await center.add(UNNotificationRequest(identifier: "probe", content: content, trigger: trigger))
-        return "Scheduled. It passes only if the notification appears."
+    // MARK: - Report
+
+    private var refreshLog: String {
+        "Last run: \(refreshLastRun)\nNext run: \(isRefreshScheduled ? "scheduled" : "not scheduled")"
+            + (refreshProblem.isEmpty ? "" : "\n\(refreshProblem)")
     }
 
-    // MARK: - Report
+    private static func describe(_ settings: UNNotificationSettings) -> String {
+        let permission =
+            switch settings.authorizationStatus {
+            case .authorized: "allowed"
+            case .denied: "denied"
+            case .notDetermined: "not asked yet"
+            default: "limited"
+            }
+        func isOn(_ setting: UNNotificationSetting) -> String { setting == .enabled ? "on" : "off" }
+        return "Permission: \(permission)\nBanners \(isOn(settings.alertSetting)), badge \(isOn(settings.badgeSetting)), "
+            + "Lock Screen \(isOn(settings.lockScreenSetting))"
+    }
 
     private var healthLog: String {
         "Last background wake: \(healthLastWake)" + (healthLastError.isEmpty ? "" : "\nLast error: \(healthLastError)")
@@ -151,7 +172,7 @@ struct ProbeView: View {
         }
         return
             (["iOS \(device.systemVersion)", "## Signing\n\(signingSummary)"] + results + [
-                "## Logs\n\(healthLog)\nLast background refresh: \(refreshLastRun)"
+                "## Logs\n\(healthLog)\n\n## Background refresh\n\(refreshLog)\n\n## Notifications\n\(notifications)"
             ]).joined(separator: "\n\n")
     }
 }

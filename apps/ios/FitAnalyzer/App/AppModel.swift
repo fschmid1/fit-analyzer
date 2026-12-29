@@ -137,6 +137,13 @@ final class AppModel {
     /// No longer from the moment a sign-out begins.
     func isCurrent(_ connection: Connection) -> Bool { !isSigningOut && connection.id == self.connection?.id }
 
+    /// For links from outside: another app, or a notification.
+    func open(_ url: URL) {
+        let link = DeepLink(url: url)
+        probes.recordDeepLink(url, link)
+        if let link { router.open(link) }
+    }
+
     func profileChanged() { profileChanges += 1 }
 
     func refreshUnreadCheckins() async {

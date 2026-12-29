@@ -74,9 +74,12 @@ public struct ProactiveSettings: Codable, Hashable, Sendable {
     public var quietStart: String
     public var quietEnd: String
     public var maxPushesPerDay: Int
+    /// Nil from a server that is older than this choice.
+    public var pushOpens: CheckinPushTarget?
 
     public init(
-        enabled: Bool, kinds: ProactiveKinds, push: Bool, quietStart: String, quietEnd: String, maxPushesPerDay: Int
+        enabled: Bool, kinds: ProactiveKinds, push: Bool, quietStart: String, quietEnd: String, maxPushesPerDay: Int,
+        pushOpens: CheckinPushTarget? = nil
     ) {
         self.enabled = enabled
         self.kinds = kinds
@@ -84,6 +87,7 @@ public struct ProactiveSettings: Codable, Hashable, Sendable {
         self.quietStart = quietStart
         self.quietEnd = quietEnd
         self.maxPushesPerDay = maxPushesPerDay
+        self.pushOpens = pushOpens
     }
 }
 
@@ -139,10 +143,11 @@ public struct UpdateProactiveSettingsBody: Codable, Hashable, Sendable {
     public var quietStart: String?
     public var quietEnd: String?
     public var maxPushesPerDay: Int?
+    public var pushOpens: CheckinPushTarget?
 
     public init(
         enabled: Bool? = nil, kinds: ProactiveKindsPatch? = nil, push: Bool? = nil, quietStart: String? = nil,
-        quietEnd: String? = nil, maxPushesPerDay: Int? = nil
+        quietEnd: String? = nil, maxPushesPerDay: Int? = nil, pushOpens: CheckinPushTarget? = nil
     ) {
         self.enabled = enabled
         self.kinds = kinds
@@ -150,6 +155,7 @@ public struct UpdateProactiveSettingsBody: Codable, Hashable, Sendable {
         self.quietStart = quietStart
         self.quietEnd = quietEnd
         self.maxPushesPerDay = maxPushesPerDay
+        self.pushOpens = pushOpens
     }
 }
 

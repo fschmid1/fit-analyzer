@@ -100,6 +100,8 @@ public struct ProactiveDraft: SettingsDraft {
     public var quietStart: String
     public var quietEnd: String
     public var maxPushesPerDay: Int
+    /// Nil when the server does not offer the choice.
+    public var pushOpens: CheckinPushTarget?
     public var ntfyTopic: String
 
     public init(_ settings: UserSettingsResponse) {
@@ -112,6 +114,7 @@ public struct ProactiveDraft: SettingsDraft {
         quietStart = proactive.quietStart
         quietEnd = proactive.quietEnd
         maxPushesPerDay = proactive.maxPushesPerDay
+        pushOpens = proactive.pushOpens
         ntfyTopic = settings.waxedChainReminder.ntfyTopic
     }
 
@@ -129,6 +132,7 @@ public struct ProactiveDraft: SettingsDraft {
         proactive.quietStart = change(quietStart, from: base.quietStart)
         proactive.quietEnd = change(quietEnd, from: base.quietEnd)
         proactive.maxPushesPerDay = change(maxPushesPerDay, from: base.maxPushesPerDay)
+        proactive.pushOpens = pushOpens == base.pushOpens ? nil : pushOpens
         var patch = UserSettingsPatch()
         patch.proactive = proactive == UpdateProactiveSettingsBody() ? nil : proactive
         patch.ntfyTopic = change(ntfyTopic, from: base.ntfyTopic)

@@ -1,4 +1,8 @@
-import { addDays, isKindEnabled } from "@fit-analyzer/shared";
+import {
+	addDays,
+	type CheckinPushTarget,
+	isKindEnabled,
+} from "@fit-analyzer/shared";
 import { env } from "../env.js";
 import type { CoachCheckinRepo } from "./coachCheckinRepo.js";
 import { coachCheckinRepo } from "./coachCheckinRepo.js";
@@ -35,6 +39,27 @@ export interface ProactivePushDeps {
 
 function joinUrl(base: string, path: string): string {
 	return `${base.replace(/\/+$/, "")}${path}`;
+}
+
+/**
+ * What tapping a push opens: one check-in, or the inbox. Nothing when the web
+ * app is wanted and its address is not configured.
+ */
+export function checkinClick(
+	opens: CheckinPushTarget,
+	checkinId?: string,
+	baseUrl: string | null | undefined = env.APP_BASE_URL,
+): Pick<NtfyMessage, "clickUrl"> {
+	if (opens === "app") {
+		return {
+			clickUrl: checkinId
+				? `fitanalyzer://checkin/${checkinId}`
+				: "fitanalyzer://inbox",
+		};
+	}
+	const base = baseUrl?.trim();
+	const path = checkinId ? `/inbox?checkin=${checkinId}` : "/inbox";
+	return base ? { clickUrl: joinUrl(base, path) } : {};
 }
 
 function localDayBounds(
@@ -125,13 +150,10 @@ export function createProactivePush(deps: ProactivePushDeps) {
 		const claimed = selected.filter((c) => claimedIds.has(c.id));
 		if (claimed.length === 0) return;
 
-		const baseUrl = (
-			deps.baseUrl === undefined
-				? (env.APP_BASE_URL ?? "")
-				: (deps.baseUrl ?? "")
-		).trim();
-		const click = (path: string) =>
-			baseUrl ? { clickUrl: joinUrl(baseUrl, path) } : {};
+		const baseUrl =
+			deps.baseUrl === undefined ? env.APP_BASE_URL : deps.baseUrl;
+		const click = (checkinId?: string) =>
+			checkinClick(settings.pushOpens, checkinId, baseUrl);
 		const presentation = (item: (typeof claimed)[number]) =>
 			deriveCheckinPresentation({ kind: item.kind, subject: item.subject });
 
@@ -146,7 +168,7 @@ export function createProactivePush(deps: ProactivePushDeps) {
 						? READINESS_PUSH_BODY
 						: plainTextExcerpt(item.body),
 				tags: presentation(item).tags,
-				...click(`/inbox?checkin=${item.id}`),
+				...click(item.id),
 			};
 		} else {
 			message = {
@@ -157,7 +179,7 @@ export function createProactivePush(deps: ProactivePushDeps) {
 						claimed.flatMap((item) => presentation(item).tags.split(",")),
 					),
 				).join(","),
-				...click("/inbox"),
+				...click(),
 			};
 		}
 

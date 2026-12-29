@@ -671,6 +671,8 @@ addColumn(
 	"user_settings",
 	"proactive_max_pushes_per_day INTEGER NOT NULL DEFAULT 2",
 );
+// Where a check-in pushed through ntfy opens: the web app, or the iOS app.
+addColumn("user_settings", "proactive_push_opens TEXT NOT NULL DEFAULT 'web'");
 addColumn("user_settings", "proactive_missed_check_date TEXT");
 addColumn("user_settings", "proactive_processed_date TEXT");
 addColumn(

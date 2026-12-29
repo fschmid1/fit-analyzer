@@ -2,6 +2,7 @@ import {
 	addDays,
 	DEFAULT_PROACTIVE_KINDS,
 	DEFAULT_PROACTIVE_SETTINGS,
+	isCheckinPushTarget,
 	isQuietTime,
 	type ProactiveKinds,
 	type ProactiveSettings,
@@ -23,14 +24,15 @@ interface SettingsRow {
 	proactive_quiet_start: string | null;
 	proactive_quiet_end: string | null;
 	proactive_max_pushes_per_day: number | null;
+	proactive_push_opens: string | null;
 	proactive_missed_check_date: string | null;
 	training_timezone: string | null;
 }
 
 const SETTINGS_COLUMNS = `
   proactive_enabled, proactive_kinds, proactive_push, proactive_quiet_start,
-  proactive_quiet_end, proactive_max_pushes_per_day, proactive_missed_check_date,
-  training_timezone
+  proactive_quiet_end, proactive_max_pushes_per_day, proactive_push_opens,
+  proactive_missed_check_date, training_timezone
 `;
 
 const KIND_KEYS = ["rideDebrief", "readiness", "missedWorkout"] as const;
@@ -78,6 +80,9 @@ function rowToSettings(row: SettingsRow | null): ProactiveSettings {
 		maxPushesPerDay: isMaxPushes(row.proactive_max_pushes_per_day)
 			? row.proactive_max_pushes_per_day
 			: DEFAULT_PROACTIVE_SETTINGS.maxPushesPerDay,
+		pushOpens: isCheckinPushTarget(row.proactive_push_opens)
+			? row.proactive_push_opens
+			: DEFAULT_PROACTIVE_SETTINGS.pushOpens,
 	};
 }
 
@@ -150,6 +155,13 @@ export function validateProactiveSettingsPatch(
 		}
 		patch.maxPushesPerDay = raw.maxPushesPerDay;
 	}
+
+	if (raw.pushOpens !== undefined) {
+		if (!isCheckinPushTarget(raw.pushOpens)) {
+			return { ok: false, error: "proactive.pushOpens must be web or app" };
+		}
+		patch.pushOpens = raw.pushOpens;
+	}
 	return { ok: true, patch };
 }
 
@@ -189,8 +201,9 @@ export function createProactiveSettingsRepo(database: Database) {
 		`INSERT INTO user_settings
 		   (user_id, proactive_enabled, proactive_kinds, proactive_push,
 		    proactive_quiet_start, proactive_quiet_end,
-		    proactive_max_pushes_per_day, proactive_missed_check_date)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+		    proactive_max_pushes_per_day, proactive_push_opens,
+		    proactive_missed_check_date)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   proactive_enabled = excluded.proactive_enabled,
 		   proactive_kinds = excluded.proactive_kinds,
@@ -198,6 +211,7 @@ export function createProactiveSettingsRepo(database: Database) {
 		   proactive_quiet_start = excluded.proactive_quiet_start,
 		   proactive_quiet_end = excluded.proactive_quiet_end,
 		   proactive_max_pushes_per_day = excluded.proactive_max_pushes_per_day,
+		   proactive_push_opens = excluded.proactive_push_opens,
 		   proactive_missed_check_date = excluded.proactive_missed_check_date`,
 	);
 	const setWatermarkStmt = database.prepare(
@@ -269,6 +283,7 @@ export function createProactiveSettingsRepo(database: Database) {
 				quietStart: patch.quietStart ?? current.quietStart,
 				quietEnd: patch.quietEnd ?? current.quietEnd,
 				maxPushesPerDay: patch.maxPushesPerDay ?? current.maxPushesPerDay,
+				pushOpens: patch.pushOpens ?? current.pushOpens,
 			};
 			const enablingProactive = next.enabled && !current.enabled;
 			const enablingMissed =
@@ -289,6 +304,7 @@ export function createProactiveSettingsRepo(database: Database) {
 				next.quietStart,
 				next.quietEnd,
 				next.maxPushesPerDay,
+				next.pushOpens,
 				watermark,
 			);
 			return next;

@@ -25,7 +25,8 @@
 				"kinds": {
 					"readiness": false
 				},
-				"maxPushesPerDay": 3
+				"maxPushesPerDay": 3,
+				"pushOpens": "app"
 			}
 		},
 		"requestContentType": "application/json",
@@ -63,7 +64,8 @@
 				"push": true,
 				"quietStart": "22:00",
 				"quietEnd": "07:00",
-				"maxPushesPerDay": 3
+				"maxPushesPerDay": 3,
+				"pushOpens": "app"
 			},
 			"athleteProfile": {
 				"ftp": 256,
@@ -119,7 +121,8 @@
 				"push": true,
 				"quietStart": "22:00",
 				"quietEnd": "07:00",
-				"maxPushesPerDay": 3
+				"maxPushesPerDay": 3,
+				"pushOpens": "app"
 			},
 			"athleteProfile": {
 				"ftp": 256,

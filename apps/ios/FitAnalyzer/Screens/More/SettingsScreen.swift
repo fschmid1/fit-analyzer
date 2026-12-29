@@ -66,6 +66,11 @@ struct SettingsScreen: View {
                 rows(SettingsPage.coach.dropFirst())
             }
             Section("Maintenance") { rows(SettingsPage.upkeep[...]) }
+            Section("This iPhone") {
+                NavigationLink(value: Route.more(.appLock)) {
+                    IconRow(title: "App lock", detail: "Ask who opens the app", icon: "lock")
+                }
+            }
         }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
