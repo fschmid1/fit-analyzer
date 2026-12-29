@@ -73,7 +73,7 @@ private struct RideDetail: View {
             ScrollView {
                 VStack(spacing: 16) {
                     title
-                    if let debrief { DebriefCard(checkin: debrief) }
+                    if let debrief { InlineCheckin(checkin: debrief).card() }
                     if let track = chart.track { RideMap(model: chart, track: track) }
                     if !chart.series.metrics.isEmpty {
                         RideChart(model: chart, bands: bands, canEdit: intervals.canEdit) {
@@ -137,39 +137,12 @@ private struct RideDetail: View {
         guard scenePhase == .active else { return }
         while !Task.isCancelled {
             // What is shown stays when the server cannot be reached.
-            if let latest = try? await library.rideDebrief(activity.id) {
+            if let latest = try? await library.newestCheckin(
+                CheckinQuery(kind: .rideDebrief, activityId: activity.id)) {
                 if debrief != latest { debrief = latest }
             }
             try? await Task.sleep(for: .seconds(15))
         }
-    }
-}
-
-/// What the coach wrote about this ride on its own.
-private struct DebriefCard: View {
-    let checkin: CoachCheckin
-    @Environment(AppModel.self) private var app
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Label("Coach check-in", systemImage: checkin.kind.icon)
-                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-            Text(checkin.title).font(.headline)
-            CheckinBody(checkin: checkin)
-            ViewThatFits(in: .horizontal) {
-                HStack { actions }
-                VStack(alignment: .leading) { actions }
-            }
-            .buttonStyle(.bordered)
-            .controlSize(.large)
-            .font(.subheadline)
-        }
-        .card()
-    }
-
-    @ViewBuilder private var actions: some View {
-        Button("Discuss with coach") { app.router.discuss(checkin.discussionDraft) }
-        Button("Open in inbox") { app.router.open(.checkin(checkin.id)) }
     }
 }
 
@@ -241,21 +214,5 @@ private struct RideTextCard: View {
             guard isCopied, (try? await Task.sleep(for: .seconds(2))) != nil else { return }
             isCopied = false
         }
-    }
-}
-
-// Stands in for the same property of FitCore/Checkins, which is written at the
-// same time as this. Remove it when both are there.
-extension CoachCheckin {
-    fileprivate var discussionDraft: String {
-        let flat = body.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-        let excerpt = flat.count > 240 ? flat.prefix(239).trimmingCharacters(in: .whitespaces) + "…" : flat
-        return """
-            Let's talk about this coach check-in from \(localDate):
-            "\(title)"
-            "\(excerpt)"
-
-            What should I focus on next?
-            """
     }
 }

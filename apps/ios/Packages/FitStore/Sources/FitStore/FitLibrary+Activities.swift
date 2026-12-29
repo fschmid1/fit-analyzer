@@ -107,12 +107,6 @@ extension FitLibrary {
         return thread.id
     }
 
-    /// The coach's check-in about a ride, once it has written one.
-    public func rideDebrief(_ id: String) async throws -> CoachCheckin? {
-        let query = CheckinQuery(limit: 1, kind: .rideDebrief, activityId: id)
-        return try await client.send(API.Coach.checkins(query)).checkins.first { $0.status != .dismissed }
-    }
-
     public func stravaDescription(_ id: String) async throws -> StravaDescriptionPreview {
         try await client.send(API.Activities.stravaDescription(id))
     }
