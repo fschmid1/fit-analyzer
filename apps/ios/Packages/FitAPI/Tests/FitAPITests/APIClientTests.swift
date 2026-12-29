@@ -122,4 +122,15 @@ private let refusal = StubServer.Response.json(
             try await client.bytes(me)
         }
     }
+
+    @Test func reportsHowMuchIsUploaded() async throws {
+        let server = try await StubServer { _ in .json("{}") }
+        let (steps, continuation) = AsyncStream.makeStream(of: Double.self)
+        let body = Data(repeating: 1, count: 200_000)
+        _ = try await server.client().send(
+            Endpoint<NoContent>(.post, "x", body: .data(body, contentType: "image/jpeg"))
+        ) { continuation.yield($0) }
+        continuation.finish()
+        #expect(await steps.reduce(into: [Double]()) { $0.append($1) }.last == 1)
+    }
 }

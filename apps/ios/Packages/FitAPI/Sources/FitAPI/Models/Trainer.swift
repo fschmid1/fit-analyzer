@@ -23,8 +23,34 @@ public struct ToolResult: Codable, Hashable, Sendable, Identifiable {
         id = try container.decode(String.self, forKey: .id)
         name = try container.decode(String.self, forKey: .name)
         content = try container.decodeIfPresent(String.self, forKey: .content) ?? ""
-        display = try container.decodeIfPresent(JSONValue.self, forKey: .display)
+        display = try container.decodeIfPresent(ToolPayload.self, forKey: .display)?.value
         error = try container.decodeIfPresent(String.self, forKey: .error)
+    }
+}
+
+/// What a tool returns for its card. A ride that was looked up comes with a
+/// record for every second, which no card shows and which would cost seconds to
+/// decode and megabytes to cache, so they are left out.
+struct ToolPayload: Decodable {
+    let value: JSONValue
+
+    private struct Key: CodingKey {
+        let stringValue: String
+        let intValue: Int? = nil
+        init(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { nil }
+    }
+
+    init(from decoder: any Decoder) throws {
+        guard let container = try? decoder.container(keyedBy: Key.self) else {
+            value = try JSONValue(from: decoder)
+            return
+        }
+        var object: [String: JSONValue] = [:]
+        for key in container.allKeys where key.stringValue != "records" {
+            object[key.stringValue] = try container.decode(JSONValue.self, forKey: key)
+        }
+        value = .object(object)
     }
 }
 

@@ -30,9 +30,12 @@ public struct APIClient: Sendable {
         return url
     }
 
-    public func send<Response>(_ endpoint: Endpoint<Response>) async throws -> Response {
+    /// - Parameter onUpload: How much of the body has been sent, from 0 to 1.
+    public func send<Response>(
+        _ endpoint: Endpoint<Response>, onUpload: (@Sendable (Double) -> Void)? = nil
+    ) async throws -> Response {
         let (data, response) = try await authorized(endpoint) { request in
-            try await urlSession.data(for: request, delegate: NoRedirects())
+            try await urlSession.data(for: request, delegate: NoRedirects(onUpload: onUpload))
         }
         try Self.check(response, body: data)
         return try Self.decode(Response.self, data, response)
@@ -169,6 +172,18 @@ extension CharacterSet {
 /// A redirect means a proxy wants a browser login. Following it would turn that
 /// into a confusing success with an HTML body.
 private final class NoRedirects: NSObject, URLSessionTaskDelegate {
+    private let onUpload: (@Sendable (Double) -> Void)?
+
+    init(onUpload: (@Sendable (Double) -> Void)? = nil) { self.onUpload = onUpload }
+
+    func urlSession(
+        _ session: URLSession, task: URLSessionTask, didSendBodyData bytesSent: Int64, totalBytesSent: Int64,
+        totalBytesExpectedToSend: Int64
+    ) {
+        guard totalBytesExpectedToSend > 0 else { return }
+        onUpload?(Double(totalBytesSent) / Double(totalBytesExpectedToSend))
+    }
+
     func urlSession(
         _ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
         newRequest request: URLRequest
