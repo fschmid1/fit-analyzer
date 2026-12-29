@@ -419,22 +419,3 @@ struct ChainFields: View {
         }
     }
 }
-
-struct OpenWearablesFields: View {
-    @Binding var draft: OpenWearablesDraft
-
-    var body: some View {
-        Section {
-            TextField("Your OpenWearables user ID", text: $draft.userId)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityLabel("User ID")
-        } header: {
-            Text("User ID")
-        } footer: {
-            Text(
-                "Gives the coach resting heart rate, sleep and HRV from your wearable. Empty the field to turn it "
-                    + "off. The API key and address are set up on the server.")
-        }
-    }
-}

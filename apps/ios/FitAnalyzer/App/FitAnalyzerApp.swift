@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UserDefaults.standard.set(application.applicationState != .background, forKey: LogKey.isForeground)
         UNUserNotificationCenter.current().delegate = self
         BackgroundRefresh.register()
-        HealthProbe.resumeObservers()
+        AppModel.shared.health?.resume()
         return true
     }
 

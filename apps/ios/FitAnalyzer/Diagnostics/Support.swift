@@ -14,8 +14,8 @@ func describe(_ error: Error) -> String {
 
 enum LogKey {
     static let isForeground = "isForeground"
-    static let healthDeliveryEnabled = "healthDeliveryEnabled"
     static let healthLastWake = "healthLastWake"
+    static let healthLastSync = "healthLastSync"
     static let healthLastError = "healthLastError"
     static let refreshRegistered = "refreshRegistered"
     static let refreshLastRun = "refreshLastRun"
@@ -23,8 +23,8 @@ enum LogKey {
 
 /// Last-occurrence log for things that happen while no UI is showing.
 enum EventLog {
-    static func record(_ text: String, key: String) {
-        UserDefaults.standard.set(
+    static func record(_ text: String, key: String, in defaults: UserDefaults = .standard) {
+        defaults.set(
             "\(Date.now.formatted(date: .abbreviated, time: .standard)): \(text)", forKey: key)
     }
 }

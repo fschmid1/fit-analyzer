@@ -11,6 +11,7 @@ struct ProbeView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     @AppStorage(LogKey.healthLastWake) private var healthLastWake = "never"
+    @AppStorage(LogKey.healthLastSync) private var healthLastSync = "never"
     @AppStorage(LogKey.healthLastError) private var healthLastError = ""
     @AppStorage(LogKey.refreshLastRun) private var refreshLastRun = "never"
 
@@ -31,10 +32,7 @@ struct ProbeView: View {
         section(.login, button: "Sign in", action: signIn)
         section(.refresh, button: "Refresh the token") { try await refreshToken() }
         section(.api, button: "Call /api/me") { try await callMe() }
-        section(.health, button: "Read sleep and HRV") { try await HealthProbe.read() }
-        section(.healthDelivery, button: "Enable", log: healthLog) {
-            try await HealthProbe.enableBackgroundDelivery()
-        }
+        Section("Apple Health sync") { Text(healthLog).font(.footnote).textSelection(.enabled) }
         section(.widget, button: "Write a new value", action: writeWidgetValue)
         section(.backgroundRefresh, button: "Schedule", log: "Last background run: \(refreshLastRun)") {
             try await BackgroundRefresh.schedule()
@@ -126,7 +124,8 @@ struct ProbeView: View {
     // MARK: - Report
 
     private var healthLog: String {
-        "Last background wake: \(healthLastWake)" + (healthLastError.isEmpty ? "" : "\nLast error: \(healthLastError)")
+        "Last background wake: \(healthLastWake)\nLast sync: \(healthLastSync)"
+            + (healthLastError.isEmpty ? "" : "\nLast error: \(healthLastError)")
     }
 
     private var signingSummary: String {
@@ -151,7 +150,7 @@ struct ProbeView: View {
         }
         return
             (["iOS \(device.systemVersion)", "## Signing\n\(signingSummary)"] + results + [
-                "## Logs\n\(healthLog)\nLast background refresh: \(refreshLastRun)"
+                "## Apple Health sync\n\(healthLog)\n\n## Background refresh\nLast background refresh: \(refreshLastRun)"
             ]).joined(separator: "\n\n")
     }
 }

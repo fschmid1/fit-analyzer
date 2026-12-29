@@ -75,6 +75,5 @@ struct WebAddressTests {
         #expect(
             URLComponents(url: web.connect(.google, timezone: "Europe/Berlin"), resolvingAgainstBaseURL: false)?
                 .queryItems == [URLQueryItem(name: "tz", value: "Europe/Berlin")])
-        #expect(web.healthAutoExport.absoluteString == "https://fit.example.com/api/health-auto-export")
     }
 }
