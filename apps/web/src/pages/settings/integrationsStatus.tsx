@@ -8,17 +8,17 @@ import {
 } from "react";
 import type {
 	GoogleCalendarStatus,
+	HealthSyncStatus,
 	IgpsportStatus,
 	IntervalsIcuStatus,
 } from "@fit-analyzer/shared";
 import {
 	fetchGoogleCalendarStatus,
-	fetchHaeStatus,
+	fetchHealthSyncStatus,
 	fetchIgpsportStatus,
 	fetchIntervalsIcuStatus,
 	fetchStravaStatus,
 	fetchWahooStatus,
-	type HaeStatus,
 	type StravaStatus,
 	type WahooStatus,
 } from "../../lib/api";
@@ -31,8 +31,7 @@ export type SettingsDomainId =
 	| "intervalsIcu"
 	| "igpsport"
 	| "calendar"
-	| "openwearables"
-	| "hae"
+	| "appleHealth"
 	| "waxed"
 	| "profile"
 	| "zones"
@@ -51,7 +50,7 @@ interface IntegrationStatuses {
 	intervalsIcu: IntervalsIcuStatus;
 	igpsport: IgpsportStatus;
 	calendar: GoogleCalendarStatus;
-	hae: HaeStatus;
+	appleHealth: HealthSyncStatus;
 }
 
 export type IntegrationId = keyof IntegrationStatuses;
@@ -64,7 +63,7 @@ const LOADERS: {
 	intervalsIcu: fetchIntervalsIcuStatus,
 	igpsport: fetchIgpsportStatus,
 	calendar: fetchGoogleCalendarStatus,
-	hae: fetchHaeStatus,
+	appleHealth: fetchHealthSyncStatus,
 };
 
 type StatusMap = { [K in IntegrationId]?: IntegrationStatuses[K] };
@@ -169,7 +168,7 @@ function led(on: boolean | null | undefined): LedState {
 
 /** The status light of every settings domain. */
 export function useDomainLeds(): Record<SettingsDomainId, LedState> {
-	const { strava, wahoo, intervalsIcu, igpsport, calendar, hae } =
+	const { strava, wahoo, intervalsIcu, igpsport, calendar, appleHealth } =
 		useIntegrationsStatus().statuses;
 	const { data } = useSettings();
 	const profile = data?.athleteProfile;
@@ -185,8 +184,7 @@ export function useDomainLeds(): Record<SettingsDomainId, LedState> {
 				? "attention"
 				: led(igpsport?.connected),
 		calendar: led(calendar?.connected),
-		openwearables: led(data && data.openwearables.owUserId != null),
-		hae: led(hae?.configured),
+		appleHealth: led(appleHealth && appleHealth.lastSyncAt != null),
 		profile: led(profile && profile.ftp != null && profile.maxHr != null),
 		zones: "ok",
 		coachModel: led(data && data.coachModel.coachModel != null),

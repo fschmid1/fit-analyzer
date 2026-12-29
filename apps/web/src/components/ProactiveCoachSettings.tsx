@@ -198,7 +198,7 @@ function ProactiveCoachForm({ saved }: { saved: ProactiveSettings }) {
 				<p className="mt-1">
 					Pushes go to your ntfy topic. Readiness pushes are intentionally
 					generic (no health numbers) for privacy. Non-ride missed-session
-					checks require intervals.icu connected.
+					checks need intervals.icu or workouts from the iOS app.
 				</p>
 			</div>
 		</SettingsSection>

@@ -10,14 +10,15 @@ import {
 	loadMissedWorkoutContext,
 	loadProactiveActivityByRideKey,
 	loadSessionsInWindow,
+	type MissedWorkoutLoaderDeps,
 	type ProactiveActivity,
 	type ProactiveSessionSummary,
 } from "./proactiveActivityQueries.js";
-import { isIntervalsIcuConnected } from "./planTargets.js";
+import { areSessionsKnown } from "./sessionCoverage.js";
 import {
 	hasHealthForLocalDate,
 	resolveActiveHealthContext,
-	type HealthSourceResolved,
+	type ActiveHealthContext,
 } from "./athleteHealthContext.js";
 import type { CoachTrigger, CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { coachTriggerRepo } from "./coachTriggerRepo.js";
@@ -75,7 +76,7 @@ export interface ProactiveRunnerDeps {
 	resolveHealth: (
 		userId: string,
 		options?: { freshDate?: string },
-	) => Promise<HealthSourceResolved>;
+	) => ActiveHealthContext;
 	loadActivityByRideKey: (
 		userId: string,
 		rideKey: string,
@@ -90,7 +91,7 @@ export interface ProactiveRunnerDeps {
 		oldest: string,
 		newest: string,
 	) => ProactiveSessionSummary[];
-	isIntervalsIcuConnected: (userId: string) => boolean;
+	areSessionsKnown: MissedWorkoutLoaderDeps["areSessionsKnown"];
 	getTools: () => ToolDefinition[];
 	buildSystemPrompt: (
 		userId: string,
@@ -254,7 +255,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 		if (!deps.hasHealth(trigger.userId, today, tz)) {
 			return { ok: false, outcome: "no_health" };
 		}
-		const health = await deps.resolveHealth(trigger.userId, {
+		const health = deps.resolveHealth(trigger.userId, {
 			freshDate: today,
 		});
 		if (
@@ -316,7 +317,7 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			(w) => w.date === date && proactiveWorkoutKey(w) === workoutKey,
 		);
 		if (!workout) return { ok: false, outcome: "workout_changed" };
-		const { activities, sessions, intervalsIcuConnected, unmatched } =
+		const { activities, sessions, sessionsKnown, unmatched } =
 			loadMissedWorkoutContext(deps, {
 				userId: trigger.userId,
 				workouts: planRead.plan.workouts,
@@ -327,9 +328,8 @@ export function createProactiveRunner(deps: ProactiveRunnerDeps) {
 			(w) => proactiveWorkoutKey(w) === workoutKey,
 		);
 		if (!stillUnmatched) {
-			// Non-ride checks are only eligible with intervals.icu connected.
-			if (!isPlannedRideSport(workout.sport) && !intervalsIcuConnected) {
-				return { ok: false, outcome: "intervals_not_connected" };
+			if (!isPlannedRideSport(workout.sport) && !sessionsKnown) {
+				return { ok: false, outcome: "sessions_unknown" };
 			}
 			return { ok: false, outcome: "completed_late" };
 		}
@@ -554,7 +554,7 @@ export const proactiveRunner = createProactiveRunner({
 		loadProactiveActivityByRideKey(userId, rideKey),
 	loadActivitiesInWindow: loadActivitiesInWindowForUser,
 	loadSessionsInWindow,
-	isIntervalsIcuConnected,
+	areSessionsKnown,
 	getTools: getToolDefinitions,
 	buildSystemPrompt: buildProactiveSystemPrompt,
 	runCoach: runServerCoachRun,

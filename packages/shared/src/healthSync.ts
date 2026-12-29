@@ -59,7 +59,10 @@ export interface HealthSyncWorkout {
 	maxHeartRate: number | null;
 }
 
-/** At most 100 days and 500 workouts at once. Repeating a body changes nothing. */
+/**
+ * At most 100 days, 500 workouts and 5000 deletions at once. Repeating a body
+ * changes nothing. One value out of range rejects the whole body.
+ */
 export interface HealthSyncBody {
 	days: HealthSyncDay[];
 	workouts: HealthSyncWorkout[];

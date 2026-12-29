@@ -45,7 +45,7 @@ interface HarnessOptions {
 	now?: Date;
 	plan?: ProactivePlanRead;
 	hasHealth?: (userId: string, date: string) => boolean;
-	intervalsConnected?: boolean;
+	sessionsKnown?: boolean;
 	sessions?: ProactiveSessionSummary[];
 	activities?: Array<{
 		id: string;
@@ -61,7 +61,6 @@ function harness(options: HarnessOptions = {}) {
 	const settingsRepo = createProactiveSettingsRepo(db);
 	let now = options.now ?? new Date("2026-12-16T09:30:00.000Z");
 	const healthCalls: string[] = [];
-	const fetchCalls: string[] = [];
 	const planCalls: string[] = [];
 	let pumpCalls = 0;
 	let flushCalls = 0;
@@ -78,13 +77,9 @@ function harness(options: HarnessOptions = {}) {
 			healthCalls.push(date);
 			return options.hasHealth?.(userId, date) ?? false;
 		},
-		fetchOpenWearablesHealth: async (userId) => {
-			fetchCalls.push(userId);
-		},
-		shouldFetchOpenWearables: () => true,
 		loadActivitiesInWindow: () => options.activities ?? [],
 		loadSessionsInWindow: () => options.sessions ?? [],
-		isIntervalsIcuConnected: () => options.intervalsConnected ?? false,
+		areSessionsKnown: () => options.sessionsKnown ?? false,
 		pumpQueue: async () => {
 			pumpCalls++;
 		},
@@ -113,7 +108,6 @@ function harness(options: HarnessOptions = {}) {
 		scheduler,
 		enableUser,
 		healthCalls,
-		fetchCalls,
 		planCalls,
 		get pumpCalls() {
 			return pumpCalls;
@@ -137,9 +131,8 @@ describe("proactiveScheduler", () => {
 		expect(
 			h.triggerRepo.getByDedupeKey("u1", "readiness:2026-12-16"),
 		).toBeNull();
-		expect(h.fetchCalls).toEqual(["u1"]);
 
-		// HAE ingest at 08:00 makes fresh health available.
+		// An upload at 08:00 makes fresh health available.
 		const h2 = harness({
 			hasHealth: (_userId, date) => date === "2026-12-16",
 		});
@@ -151,11 +144,9 @@ describe("proactiveScheduler", () => {
 
 		// A second tick the same day does not duplicate or re-check health.
 		h2.healthCalls.length = 0;
-		h2.fetchCalls.length = 0;
 		await h2.scheduler.runTick(new Date("2026-12-16T08:15:00.000Z"));
 		expect(h2.triggerRepo.listDue("2026-12-16T08:15:00.000Z")).toHaveLength(1);
 		expect(h2.healthCalls).toHaveLength(0);
-		expect(h2.fetchCalls).toHaveLength(0);
 	});
 
 	it("skips health resolution after a completed readiness check-in", async () => {
@@ -168,10 +159,8 @@ describe("proactiveScheduler", () => {
 		if (!trigger) throw new Error("expected readiness trigger");
 		h.triggerRepo.markDone(trigger.id, "checkin-1");
 		h.healthCalls.length = 0;
-		h.fetchCalls.length = 0;
 		await h.scheduler.runTick(new Date("2026-12-16T10:00:00.000Z"));
 		expect(h.healthCalls).toHaveLength(0);
-		expect(h.fetchCalls).toHaveLength(0);
 	});
 
 	it("creates missed candidates at 09:00 with a 12:00 grace time and advances the watermark", async () => {
@@ -237,33 +226,31 @@ describe("proactiveScheduler", () => {
 		expect(h.triggerRepo.listDue("2026-12-16T13:05:00.000Z")).toHaveLength(0);
 	});
 
-	it("skips non-ride missed checks unless intervals.icu is connected", async () => {
+	it("skips non-ride missed checks unless something reports sessions", async () => {
 		const strength = workout({
 			date: "2026-12-15",
 			sport: "WeightTraining",
 			focus: "Strength",
 		});
-		const disconnected = harness({ plan: plan([strength]) });
-		disconnected.enableUser("u1", new Date("2026-12-14T10:00:00.000Z"));
-		await disconnected.scheduler.runTick(new Date("2026-12-16T09:30:00.000Z"));
+		const unknown = harness({ plan: plan([strength]) });
+		unknown.enableUser("u1", new Date("2026-12-14T10:00:00.000Z"));
+		await unknown.scheduler.runTick(new Date("2026-12-16T09:30:00.000Z"));
 		expect(
-			disconnected.triggerRepo.getByDedupeKey(
+			unknown.triggerRepo.getByDedupeKey(
 				"u1",
 				"missed_workout:2026-12-15T10:00|strength",
 			),
 		).toBeNull();
-		expect(disconnected.settingsRepo.getMissedCheckDate("u1")).toBe(
-			"2026-12-15",
-		);
+		expect(unknown.settingsRepo.getMissedCheckDate("u1")).toBe("2026-12-15");
 
-		const connected = harness({
+		const known = harness({
 			plan: plan([strength]),
-			intervalsConnected: true,
+			sessionsKnown: true,
 		});
-		connected.enableUser("u1", new Date("2026-12-14T10:00:00.000Z"));
-		await connected.scheduler.runTick(new Date("2026-12-16T09:30:00.000Z"));
+		known.enableUser("u1", new Date("2026-12-14T10:00:00.000Z"));
+		await known.scheduler.runTick(new Date("2026-12-16T09:30:00.000Z"));
 		expect(
-			connected.triggerRepo.getByDedupeKey(
+			known.triggerRepo.getByDedupeKey(
 				"u1",
 				"missed_workout:2026-12-15T10:00|strength",
 			)?.status,

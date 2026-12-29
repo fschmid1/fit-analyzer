@@ -123,9 +123,8 @@ export interface ProactiveSessionForMatching {
  * Planned workouts on `date` with no matching recorded training.
  *
  * Rides match by the ride's wall-clock date and start time. Non-rides match by
- * local date and normalized sport equivalence, and are only eligible when
- * intervals.icu is connected because it is the only source of Cross-training
- * sessions.
+ * local date and normalized sport equivalence, and are only eligible when the
+ * day's Cross-training sessions are known (lib/sessionCoverage.ts).
  */
 export function findUnmatchedPlannedWorkouts(input: {
 	workouts: readonly PlanWorkout[];
@@ -133,16 +132,10 @@ export function findUnmatchedPlannedWorkouts(input: {
 	activities: readonly ProactiveActivityForMatching[];
 	sessions: readonly ProactiveSessionForMatching[];
 	timezone: string;
-	intervalsIcuConnected: boolean;
+	sessionsKnown: boolean;
 }): PlanWorkout[] {
-	const {
-		workouts,
-		date,
-		activities,
-		sessions,
-		timezone,
-		intervalsIcuConnected,
-	} = input;
+	const { workouts, date, activities, sessions, timezone, sessionsKnown } =
+		input;
 	const dayWorkouts = workouts.filter((w) => w.date === date);
 	if (dayWorkouts.length === 0) return [];
 
@@ -161,7 +154,7 @@ export function findUnmatchedPlannedWorkouts(input: {
 		if (isPlannedRideSport(workout.sport)) {
 			return !matchedRideKeys.has(proactiveWorkoutKey(workout));
 		}
-		if (!intervalsIcuConnected) return false;
+		if (!sessionsKnown) return false;
 		const matched = sessions.some(
 			(session) =>
 				session.date === date && sportsEquivalent(workout.sport, session.sport),

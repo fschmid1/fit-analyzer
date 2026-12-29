@@ -30,14 +30,12 @@ import {
 	getFavoriteModels,
 	updateFavoriteModels,
 } from "../lib/favoriteModels.js";
-import { getOwUserId } from "../lib/owClient.js";
 import {
 	getWaxedChainReminderSettings,
 	resetWaxedChainReminderProgress,
 	sendTestWaxedChainReminder,
 	updateWaxedChainReminderSettings,
 } from "../lib/waxedChainReminders.js";
-import { hasHaeToken, getHaeLastSync } from "../lib/haeClient.js";
 import { hasPlanTarget } from "../lib/planGuidance.js";
 import {
 	getPlanRefreshSettings,
@@ -68,7 +66,6 @@ import {
 	getUserZones,
 	resetZoneOverrides,
 } from "../lib/zonesService.js";
-import { db } from "../db.js";
 import { getIdentity, getUserId } from "../lib/getUserId.js";
 import {
 	getTrainingTimezone,
@@ -179,13 +176,7 @@ me.patch("/training-timezone", async (c) => {
 	return c.json({ timezone: body.timezone });
 });
 
-const healthSourceStmt = db.prepare<
-	{ health_source: "openwearables" | "health_auto_export" | "auto" },
-	[string]
->("SELECT health_source FROM user_settings WHERE user_id = ?");
-
 async function readSettings(userId: string): Promise<UserSettingsResponse> {
-	const haeConfigured = hasHaeToken(userId);
 	return {
 		waxedChainReminder: getWaxedChainReminderSettings(userId),
 		coachModel: await getCoachModelSettings(userId),
@@ -193,16 +184,8 @@ async function readSettings(userId: string): Promise<UserSettingsResponse> {
 		coachInstructions: getCoachInstructionsSettings(userId),
 		coachOnboarded: getCoachOnboardedSettings(userId),
 		favoriteModels: getFavoriteModels(userId),
-		openwearables: { owUserId: getOwUserId(userId) },
 		planRefresh: getPlanRefreshSettings(userId),
 		proactive: getProactiveSettings(userId),
-		healthAutoExport: {
-			apiKey: haeConfigured ? "••••••••" : null,
-			configured: haeConfigured,
-			healthSource:
-				healthSourceStmt.get(userId)?.health_source ?? "openwearables",
-			lastSyncAt: getHaeLastSync(userId),
-		},
 		athleteProfile: getAthleteProfile(userId),
 		stravaAutoDescription: getStravaAutoDescription(userId),
 	};
@@ -224,8 +207,6 @@ me.patch("/settings", async (c) => {
 				coachVerbosity?: string;
 				coachInstructions?: string;
 				favoriteModels?: string[];
-				owUserId?: string;
-				healthSource?: string;
 				ntfyTopic?: string;
 				planRefreshEnabled?: boolean;
 				stravaAutoDescription?: string;
@@ -328,23 +309,6 @@ me.patch("/settings", async (c) => {
 			focusAreas: body.focusAreas,
 			location: body.location,
 		});
-	}
-
-	if (typeof body.owUserId === "string") {
-		const trimmed = body.owUserId.trim();
-		db.prepare(
-			"INSERT INTO user_settings (user_id, ow_user_id) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET ow_user_id = excluded.ow_user_id",
-		).run(userId, trimmed || null);
-	}
-
-	if (
-		body.healthSource === "openwearables" ||
-		body.healthSource === "health_auto_export" ||
-		body.healthSource === "auto"
-	) {
-		db.prepare(
-			"INSERT INTO user_settings (user_id, health_source) VALUES (?, ?) ON CONFLICT(user_id) DO UPDATE SET health_source = excluded.health_source",
-		).run(userId, body.healthSource);
 	}
 
 	if (typeof body.ntfyTopic === "string") {
