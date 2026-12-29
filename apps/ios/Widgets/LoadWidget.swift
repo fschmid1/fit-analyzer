@@ -21,6 +21,7 @@ private struct LoadView: View {
     let day: WidgetDay
 
     @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var form: String? {
         day.load.map { $0.tsb.formatted(.number.precision(.fractionLength(0)).sign(strategy: .always(includingZero: false))) }
@@ -93,7 +94,7 @@ private struct LoadView: View {
                     if let icon = fact.icon { Image(systemName: icon).imageScale(.small).accessibilityLabel(fact.status) }
                     Text(fact.value).fontWeight(.medium).monospacedDigit()
                 }
-                .font(.caption).lineLimit(1)
+                .font(.caption).lineLimit(1).minimumScaleFactor(0.7)
                 .accessibilityElement(children: .combine)
             }
             AgeText(age: day.healthAge.map { "Health: \($0.lowercasedFirst)" } ?? day.age)
@@ -118,16 +119,22 @@ private struct LoadView: View {
                         ForEach(facts) { fact in
                             VStack(alignment: .leading, spacing: 0) {
                                 HStack(spacing: 4) {
-                                    Text(fact.name).foregroundStyle(.secondary)
+                                    Text(textSize.isAccessibilitySize ? fact.short : fact.name).foregroundStyle(.secondary)
                                     Spacer(minLength: 2)
+                                    if textSize.isAccessibilitySize, let icon = fact.icon {
+                                        Image(systemName: icon).imageScale(.small).accessibilityLabel(fact.status)
+                                    }
                                     Text(fact.value).fontWeight(.semibold).monospacedDigit()
                                 }
                                 .font(.caption)
-                                HStack(spacing: 2) {
-                                    if let icon = fact.icon { Image(systemName: icon).imageScale(.small) }
-                                    Text(fact.comparison)
+                                // Large text needs the room for the values.
+                                if !textSize.isAccessibilitySize {
+                                    HStack(spacing: 2) {
+                                        if let icon = fact.icon { Image(systemName: icon).imageScale(.small) }
+                                        Text(fact.comparison)
+                                    }
+                                    .font(.caption2).foregroundStyle(.secondary)
                                 }
-                                .font(.caption2).foregroundStyle(.secondary)
                             }
                             .lineLimit(1).minimumScaleFactor(0.8)
                             .accessibilityElement(children: .combine)
@@ -155,7 +162,7 @@ private struct LoadView: View {
                     Text("Form").font(.caption).foregroundStyle(.secondary)
                 }
                 Text(load.form.uppercasedFirst).font(.caption).foregroundStyle(.secondary)
-                    .lineLimit(2).minimumScaleFactor(0.8)
+                    .lineLimit(2).minimumScaleFactor(0.7)
             }
             .accessibilityElement(children: .combine)
         }

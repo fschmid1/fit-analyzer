@@ -47,7 +47,7 @@ private struct CheckinsView: View {
                     Text("No unread check-ins").font(.caption).foregroundStyle(.secondary)
                 } else {
                     Text(count, format: .number).font(.largeTitle.weight(.semibold)).widgetAccentable()
-                    Text(words).font(.subheadline)
+                    Text(words).font(.subheadline).lineLimit(2).minimumScaleFactor(0.8)
                 }
                 AgeText(age: day.age)
             }

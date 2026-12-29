@@ -43,6 +43,7 @@ private struct PlannedWorkoutView: View {
     let others: [TodayWorkout]
 
     @Environment(\.widgetFamily) private var family
+    @Environment(\.dynamicTypeSize) private var textSize
 
     private var time: String { "\(workout.startTime) · \(formatMinutes(workout.durationMinutes))" }
 
@@ -80,12 +81,16 @@ private struct PlannedWorkoutView: View {
                 Text(workout.title).font(.headline).lineLimit(2)
                 Text(time).font(.subheadline)
                 if let target = workout.target {
-                    Text(target).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    // Joined up, so that a range does not break after its dash.
+                    Text(target.replacing("–", with: "\u{2060}–\u{2060}"))
+                        .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        .minimumScaleFactor(0.5)
                 }
             }
-            .minimumScaleFactor(0.8)
+            .minimumScaleFactor(0.7)
             .privacySensitive()
-            footer
+            // Large text needs the room for the workout itself.
+            if family != .systemSmall || !textSize.isAccessibilitySize || day.age != nil { footer }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
