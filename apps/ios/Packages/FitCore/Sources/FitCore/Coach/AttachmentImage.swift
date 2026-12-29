@@ -17,6 +17,8 @@ public struct AttachmentImage: Equatable, Sendable {
     public let height: Int
 
     public struct Unreadable: LocalizedError {
+        public init() {}
+
         public var errorDescription: String? { "Couldn't read that image — unsupported format" }
     }
 

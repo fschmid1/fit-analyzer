@@ -33,6 +33,7 @@ final class AppModel {
         let client: APIClient
         let library: FitLibrary
         let coachRuns: CoachRuns
+        let coach: CoachStore
     }
 
     let router = Router()
@@ -91,7 +92,7 @@ final class AppModel {
         // Signed out, the configuration may have been edited since.
         let connection = if state != .signedOut, let connection { connection } else { try await connect() }
         try await connection.session.signIn(with: connection.oidc.signIn(authenticate: authenticate))
-        await claimCache(connection.client)
+        await claimCache(connection)
         defaults.set(true, forKey: SettingKey.wasSignedIn)
         state = .signedIn
         signIns += 1
@@ -102,6 +103,7 @@ final class AppModel {
     func signOut() async throws {
         defer {
             sessionEvents?.cancel()
+            connection?.coach.reset()
             connection = nil
             setAccount(nil)
             defaults.set(false, forKey: SettingKey.wasSignedIn)
@@ -123,9 +125,12 @@ final class AppModel {
 
     /// Keeps the cache only when the same account signs in again after its
     /// sign-in ended. Signed out, the server may be another one by now.
-    private func claimCache(_ client: APIClient) async {
-        let username = try? await client.send(API.Me.get()).username
-        if state == .signedOut || username == nil || username != account { await store?.wipe() }
+    private func claimCache(_ connection: Connection) async {
+        let username = try? await connection.client.send(API.Me.get()).username
+        if state == .signedOut || username == nil || username != account {
+            connection.coach.reset()
+            await store?.wipe()
+        }
         setAccount(username)
     }
 
@@ -141,9 +146,12 @@ final class AppModel {
         let session = Session(issuer: BackgroundSafeIssuer(issuer: oidc))
         let client = APIClient(baseURL: try APIClient.parseBaseURL(setting(SettingKey.apiURL)), session: session)
         let store = try await openStore()
+        let library = FitLibrary(client: client, store: store)
+        let coachRuns = CoachRuns(client: client)
+        let coach = CoachStore(client: client, library: library, runs: coachRuns)
+        coach.onToolFinished = { [weak self] in self?.toolFinished($0) }
         let connection = Connection(
-            oidc: oidc, session: session, client: client, library: FitLibrary(client: client, store: store),
-            coachRuns: CoachRuns(client: client))
+            oidc: oidc, session: session, client: client, library: library, coachRuns: coachRuns, coach: coach)
         self.connection = connection
         sessionEvents?.cancel()
         sessionEvents = Task { [weak self] in

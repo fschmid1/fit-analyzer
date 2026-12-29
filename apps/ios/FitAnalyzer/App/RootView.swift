@@ -25,7 +25,7 @@ private struct MainTabs: View {
         TabView(selection: $router.tab) {
             tab(.activities, "Activities", "bicycle") { ActivitiesScreen(library: connection.library) }
             tab(.plan, "Plan", "calendar") { PlanScreen(library: connection.library, date: $router.planDate) }
-            tab(.coach, "Coach", "bubble.left.and.text.bubble.right") { CoachScreen(library: connection.library) }
+            tab(.coach, "Coach", "bubble.left.and.text.bubble.right") { CoachScreen(coach: connection.coach) }
             tab(.inbox, "Inbox", "tray") { InboxScreen(library: connection.library) }
                 .badge(app.unreadCheckins)
             tab(.more, "More", "ellipsis") { MoreScreen() }
@@ -49,7 +49,7 @@ private struct MainTabs: View {
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
         case .activity(let id): ActivityScreen(library: connection.library, id: id).id(route)
-        case .thread(let id): ThreadScreen(library: connection.library, runs: connection.coachRuns, id: id).id(route)
+        case .thread(let id): ThreadScreen(coach: connection.coach, id: id).id(route)
         case .checkin(let id): CheckinScreen(library: connection.library, id: id).id(route)
         case .more(let route): MoreDestination(connection: connection, route: route)
         case .diagnostics: ProbeView()
