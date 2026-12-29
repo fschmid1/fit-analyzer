@@ -69,7 +69,7 @@ private struct TodaySnippet: View {
 
     private func row(_ workout: PlanWorkout) -> some View {
         HStack(alignment: .top, spacing: 12) {
-            Image(systemName: workout.sport.icon).font(.title2).foregroundStyle(workout.sport.color).frame(width: 32)
+            Image(systemName: workout.sport.icon).font(.title2).foregroundStyle(workout.sport.color).frame(minWidth: 32)
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(workout.focus).font(.headline)
