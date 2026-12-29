@@ -21,6 +21,7 @@ function computeHeatmap(
 	}[];
 
 	const points: HeatmapPoint[] = [];
+	const rideStarts: number[] = [];
 	const thinBy = 5;
 
 	for (const row of rows) {
@@ -28,15 +29,17 @@ function computeHeatmap(
 			lat: number | null;
 			lng: number | null;
 		}>;
+		const start = points.length;
 		for (let i = 0; i < recs.length; i += thinBy) {
 			const r = recs[i];
 			if (r.lat != null && r.lng != null) {
 				points.push({ lat: r.lat, lng: r.lng });
 			}
 		}
+		if (points.length > start) rideStarts.push(start);
 	}
 
-	return { points };
+	return { points, rideStarts };
 }
 
 heatmap.get("/", (c) => {

@@ -643,7 +643,10 @@ export const typeExamples: TypeExamples = {
 			estimatedVo2max: null,
 		},
 	],
-	HeatmapResponse: [{ points: [{ lat: 47.99, lng: 7.84 }] }, { points: [] }],
+	HeatmapResponse: [
+		{ points: [{ lat: 47.99, lng: 7.84 }], rideStarts: [0] },
+		{ points: [], rideStarts: [] },
+	],
 	TrainerAttachment: [attachment, attachment],
 	TrainerMessage: messages,
 	TrainerThread: threads,
