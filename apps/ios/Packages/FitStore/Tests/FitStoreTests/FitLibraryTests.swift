@@ -5,7 +5,7 @@ import Testing
 @testable import FitStore
 
 /// Answers requests from a table of "METHOD /path?query" to status and body.
-private final class StubServer: URLProtocol, @unchecked Sendable {
+final class StubServer: URLProtocol, @unchecked Sendable {
     typealias Answers = [String: (Int, String)]
     private static let lock = NSLock()
     nonisolated(unsafe) private static var servers: [String: Answers] = [:]
