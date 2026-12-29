@@ -47,5 +47,7 @@ ENV NODE_ENV=production
 ENV DB_PATH=/app/data/fit-analyzer.db
 
 EXPOSE 3001
+# Bearer-token API, only served when OIDC_ISSUER and OIDC_AUDIENCE are set
+EXPOSE 3002
 
 CMD ["bun", "dist/index.js"]

@@ -66,7 +66,7 @@ import {
 	resetZoneOverrides,
 } from "../lib/zonesService.js";
 import { db } from "../db.js";
-import { getUserId } from "../lib/getUserId.js";
+import { getIdentity, getUserId } from "../lib/getUserId.js";
 import {
 	getTrainingTimezone,
 	setTrainingTimezone,
@@ -148,17 +148,12 @@ me.get("/profile-changes", (c) => {
 	return c.json({ entries });
 });
 
-// GET /me — return the current user info from Authentik proxy headers
+// GET /me — return the current user info
 me.get("/", (c) => {
-	const username = c.req.header("x-authentik-username") || "";
-	const email = c.req.header("x-authentik-email") || "";
-	const name = c.req.header("x-authentik-name") || "";
-
-	if (!username) {
-		return c.json({ error: "Not authenticated" }, 401);
-	}
-
-	return c.json({ username, email, name });
+	const identity = getIdentity(c);
+	return identity
+		? c.json(identity)
+		: c.json({ error: "Not authenticated" }, 401);
 });
 
 // GET /me/training-timezone — the athlete's timezone, shared by every plan
