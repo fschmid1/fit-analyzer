@@ -1,4 +1,5 @@
 import FitAPI
+import FitCore
 import SwiftUI
 
 /// A tool the coach used: collapsed to one line, with its result inside.
@@ -26,7 +27,13 @@ struct ToolCallCard: View {
                         Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.red)
                             .accessibilityLabel("Failed")
                     }
-                    Text(call.argumentSummary).foregroundStyle(.secondary).lineLimit(1)
+                    if isRunning {
+                        Text("Running").foregroundStyle(.secondary)
+                    } else {
+                        Text(call.argumentSummary).foregroundStyle(.secondary).lineLimit(1)
+                            // A long argument gives way to the name of the tool.
+                            .layoutPriority(-1)
+                    }
                     Spacer(minLength: 0)
                     if !isRunning {
                         Image(systemName: "chevron.right").font(.caption.bold()).foregroundStyle(.tertiary)
@@ -53,14 +60,17 @@ struct ToolCallCard: View {
         if isError {
             Text(call.result?.error ?? "Tool call failed.").font(.footnote).foregroundStyle(.red)
         } else if let result = call.result {
-            if let display = toolDisplay(of: call) {
-                display
+            if let display = ToolDisplay(call) {
+                ToolDisplayView(display: display)
             } else {
-                Text(result.content.isEmpty ? result.display?.readableText ?? "" : result.content)
+                let text = result.content.isEmpty ? result.display?.readableText ?? "" : result.content
+                Text(text.isEmpty ? "No details" : text)
                     .font(.footnote.monospaced())
                     .lineLimit(40)
                     .textSelection(.enabled)
             }
+        } else {
+            Text("No details").font(.footnote).foregroundStyle(.secondary)
         }
     }
 }
@@ -69,11 +79,8 @@ struct ToolCallCard: View {
 struct ToolCallCards: View {
     let calls: [UIToolCall]
 
-    /// Filing a note is not something the athlete is told about.
-    private static let silentTools: Set = ["record_training_note"]
-
     var body: some View {
-        let shown = calls.filter { !Self.silentTools.contains($0.name) }
+        let shown = calls.filter { !$0.isSilent }
         if !shown.isEmpty {
             VStack(spacing: 6) { ForEach(shown) { ToolCallCard(call: $0) } }
         }
@@ -102,6 +109,9 @@ struct ToolStyle {
             case "workout_generator": ("Workout Generator", "figure.indoor.cycle", violet)
             case "trend_analysis": ("Trend Analysis", "chart.bar", violet)
             case "zone_analysis": ("Zone Analysis", "waveform.path.ecg", aqua)
+            case "analyze_intervals": ("Analyze Intervals", "stopwatch", blue)
+            case "compare_activities": ("Compare Activities", "arrow.left.arrow.right", blue)
+            case "segment_finder": ("Segment Finder", "mountain.2", blue)
             case "cardiac_drift": ("Cardiac Drift", "heart", Color(uiColor: ChartColor.red))
             case "ride_recommendation": ("Ride Recommendation", "bicycle", blue)
             case "highlight_chart": ("Highlight Chart", "highlighter", blue)
@@ -137,5 +147,19 @@ extension JSONValue {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return (try? encoder.encode(self)).map { String(decoding: $0, as: UTF8.self) } ?? ""
+    }
+}
+
+extension AppModel {
+    /// Carries a tool that just finished over to the rest of the app. A run
+    /// replays its tools to whoever attaches, so this may come twice.
+    func toolFinished(_ call: UIToolCall) {
+        guard call.status == .done, call.result?.error == nil else { return }
+        switch call.name {
+        case "update_profile", "set_zones", "reset_zones": profileChanged()
+        case "highlight_chart":
+            if case .highlight(let highlight) = ToolDisplay(call) { highlights.add(highlight) }
+        default: break
+        }
     }
 }
