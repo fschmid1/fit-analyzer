@@ -1,13 +1,11 @@
+import FitCore
 import Foundation
 import SwiftUI
 
 /// A calendar day the server sends as YYYY-MM-DD, without a timezone.
 func formatDay(_ day: String) -> String {
-    let utc = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
-    guard let date = try? Date(String(day.prefix(10)), strategy: utc) else { return day }
-    var style = Date.FormatStyle(date: .abbreviated, time: .omitted).weekday(.abbreviated)
-    style.timeZone = .gmt
-    return date.formatted(style)
+    let style = Date.FormatStyle(date: .abbreviated, time: .omitted).weekday(.abbreviated)
+    return PlanDay.formatted(String(day.prefix(10)), style)
 }
 
 func formatDuration(seconds: Double) -> String {

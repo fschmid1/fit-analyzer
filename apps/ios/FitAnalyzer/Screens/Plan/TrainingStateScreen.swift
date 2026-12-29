@@ -57,7 +57,7 @@ private struct TrainingStateList: View {
             } footer: {
                 Text("Past Plan refreshes, one entry per Plan week.")
             }
-            WeeklyRefreshSection(library: library, settings: shown.weeklyRefresh) { await reload() }
+            NavigationLink("Weekly plan refresh", value: Route.more(.setting(.planRefresh)))
         }
         .onChange(of: state) { changed = nil }
         .sheet(item: $editing) { draft in
@@ -189,67 +189,6 @@ struct RefreshLogEntry: View {
                     Text("Week of \(formatDay(start))").font(.caption).foregroundStyle(.secondary)
                 }
             }
-        }
-    }
-}
-
-private struct WeeklyRefreshSection: View {
-    let library: FitLibrary
-    let settings: PlanRefreshSettings
-    let reload: () async -> Void
-    /// The position while it is being saved.
-    @State private var pending: Bool?
-    @State private var isConnected: Bool?
-    @State private var problem: String?
-
-    var body: some View {
-        let isEnabled = pending ?? settings.enabled
-        Section {
-            Toggle(isOn: Binding { isEnabled } set: { save($0) }) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Weekly refresh")
-                    Text(
-                        isConnected == false
-                            ? "Connect intervals.icu or Google Calendar first."
-                            : "Runs each Sunday evening in your training timezone."
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .disabled(pending != nil || (isConnected == false && !isEnabled))
-            VStack(alignment: .leading, spacing: 2) {
-                Text(settings.refreshedWeek.map { "Last refreshed week: \($0)" } ?? "No week refreshed yet")
-                Text(status).foregroundStyle(settings.lastStatus == .error ? .red : .secondary)
-            }
-            .font(.footnote)
-        } header: {
-            Text("Automatic planning")
-        }
-        .task { isConnected = await library.cached(.plan)?.value.connected }
-        .problemAlert("The setting was not saved", $problem)
-    }
-
-    private var status: String {
-        switch settings.lastStatus {
-        case .success:
-            let date = settings.refreshedAt?.date?.formatted(date: .abbreviated, time: .shortened)
-            return date.map { "Last refresh succeeded \($0)" } ?? "Last refresh succeeded"
-        case .error: return settings.lastError.map { "Last refresh failed: \($0)" } ?? "Last refresh failed"
-        default: return "No refresh has run yet"
-        }
-    }
-
-    private func save(_ isEnabled: Bool) {
-        pending = isEnabled
-        Task {
-            do {
-                try await library.setWeeklyRefresh(isEnabled)
-                await reload()
-            } catch {
-                problem = error.localizedDescription
-            }
-            pending = nil
         }
     }
 }

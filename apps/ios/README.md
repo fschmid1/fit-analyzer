@@ -166,6 +166,13 @@ Traefik labels, for a router without the Authentik middleware:
       A free account gets 3 installed apps and 10 app IDs per 7 days; this app
       uses 2 app IDs.
 
+### 5. In the app
+
+- [ ] Sign in with issuer, client ID and API URL.
+- [ ] Under **More**, enter the **web address**: the `https` address of the web
+      app, not the API URL. Connecting Strava, Wahoo or Google opens it in a
+      browser sheet, where Authentik asks you to sign in once.
+
 ## Probe checklist
 
 Enter issuer, client ID and API URL on the sign-in screen. The probes are under

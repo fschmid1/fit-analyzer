@@ -133,6 +133,10 @@ What differs from the table and from the web app:
 - The chart has one lane per metric over a shared time axis instead of several scales in one plot. It opens on the whole ride, not on the first 30 minutes, and "Show all" replaces the zoom history.
 - Neither app matches a planned workout with a ride. The plan shows the rides recorded on the same day and says no more than that.
 - The plan page of the web app has no calendar, Wahoo or iGPSPORT actions besides "Refresh now", and the training state shows no fitness, fatigue or form. The app follows it.
+- The web app cannot add or edit events, so neither can the app. The goal event is part of the athlete profile.
+- Connecting Strava, Wahoo or Google needs the web app's address in the app's configuration, next to the API URL.
+- The heatmap route now also says where each ride begins (`rideStarts`), so that roads ridden often get darker. Against an older server the app draws one track.
+- Settings are saved with a button; the web app saves some switches at once.
 - Taking a photo for the coach stays in Phase 3; picking one from the library or from Files works.
 
 ## Phase 3: native features

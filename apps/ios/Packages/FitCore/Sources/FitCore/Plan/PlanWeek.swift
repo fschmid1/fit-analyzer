@@ -38,6 +38,14 @@ public enum PlanDay {
 
     public static func text(_ date: Date) -> String { date.formatted(format) }
 
+    /// `day` for reading. Text that is no day stays as it is.
+    public static func formatted(_ day: String, _ style: Date.FormatStyle, _ locale: Locale = .current) -> String {
+        guard let date = date(day) else { return day }
+        var style = style.locale(locale)
+        style.timeZone = .gmt
+        return date.formatted(style)
+    }
+
     private static var format: Date.ISO8601FormatStyle {
         Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
     }

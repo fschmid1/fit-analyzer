@@ -59,10 +59,12 @@ struct StatTile: View {
 /// As many equal columns as fit, for `StatTile`s.
 struct StatGrid<Content: View>: View {
     @ViewBuilder let content: Content
+    /// Grows with the text, or large text would cut off the figures.
+    @ScaledMetric(relativeTo: .title3) private var minimumWidth = 96.0
 
     var body: some View {
         LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 96), spacing: 12, alignment: .topLeading)],
+            columns: [GridItem(.adaptive(minimum: minimumWidth), spacing: 12, alignment: .topLeading)],
             alignment: .leading, spacing: 12
         ) { content }
     }

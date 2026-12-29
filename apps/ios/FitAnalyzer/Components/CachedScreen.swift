@@ -16,6 +16,8 @@ final class ScreenModel<Value: Sendable> {
     /// Why the last refresh failed.
     private(set) var problem: String?
     private(set) var lastRefresh: Date?
+    /// Goes up when a write starts and when it ends.
+    @ObservationIgnored private var writes = 0
 
     func open(_ source: ScreenSource<Value>) async {
         if let cached = await source.cached() { show(cached) }
@@ -25,7 +27,14 @@ final class ScreenModel<Value: Sendable> {
     func refresh(_ source: ScreenSource<Value>) async {
         lastRefresh = .now
         do {
-            show(try await source.refresh())
+            var startedAt = writes
+            var fresh = try await source.refresh()
+            // An answer that overlapped a write may be from before it.
+            while startedAt != writes {
+                startedAt = writes
+                fresh = try await source.refresh()
+            }
+            show(fresh)
             problem = nil
         } catch is CancellationError {
             lastRefresh = nil
@@ -40,6 +49,15 @@ final class ScreenModel<Value: Sendable> {
         } catch {
             problem = error.localizedDescription
         }
+    }
+
+    /// Sends a change and shows what the server made of it. A failed one is the
+    /// caller's to report; the content stays.
+    func write(_ send: () async throws -> Cached<Value>) async throws {
+        writes += 1
+        defer { writes += 1 }
+        show(try await send())
+        problem = nil
     }
 
     private func show(_ cached: Cached<Value>) {
@@ -58,13 +76,17 @@ struct EmptyNote {
 /// sign-in, when the app comes back to the front, and on pull to refresh.
 struct CachedScreen<Value: Sendable, Content: View>: View {
     let source: ScreenSource<Value>
+    /// For a screen that also writes, or refreshes at its own times.
+    var shared: ScreenModel<Value>?
     /// What to say instead of the content, or nil to show it.
     var empty: (Value) -> EmptyNote? = { _ in nil }
     @ViewBuilder let content: (Value) -> Content
 
     @Environment(AppModel.self) private var app
     @Environment(\.scenePhase) private var scenePhase
-    @State private var model = ScreenModel<Value>()
+    @State private var own = ScreenModel<Value>()
+
+    private var model: ScreenModel<Value> { shared ?? own }
 
     private static var staleAfter: TimeInterval { 60 }
 

@@ -291,11 +291,14 @@ public struct HeatmapPoint: Codable, Hashable, Sendable {
 
 public struct HeatmapResponse: Codable, Hashable, Sendable {
     public var points: [HeatmapPoint]
+    /// Where in `points` each ride begins; nil from a server that does not say.
+    public var rideStarts: [Int]?
 
     public init(
-        points: [HeatmapPoint]
+        points: [HeatmapPoint], rideStarts: [Int]? = nil
     ) {
         self.points = points
+        self.rideStarts = rideStarts
     }
 }
 

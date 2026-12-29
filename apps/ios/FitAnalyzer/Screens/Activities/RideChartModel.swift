@@ -10,7 +10,7 @@ import SwiftUI
 final class RideChartModel {
     let records: [StoredRecord]
     let series: RideSeries
-    let track: RideTrackLines?
+    let track: GradientTrack?
 
     private(set) var window: ChartWindow
     var hidden: Set<RideMetric> = []
@@ -145,48 +145,12 @@ final class RideChartModel {
 struct RideContent: Sendable {
     let records: [StoredRecord]
     let series: RideSeries
-    let track: RideTrackLines?
+    let track: GradientTrack?
 
     init(_ records: [StoredRecord]) {
         self.records = records
         series = RideSeries(records)
-        track = RideTrackLines(records)
-    }
-}
-
-/// A ride on the map, coloured by gradient.
-struct RideTrackLines: Equatable, @unchecked Sendable {
-    let lines: [MapLine]
-    let pins: [MapPin]
-    let pointCount: Int
-
-    init?(_ records: [StoredRecord]) {
-        let points = records.compactMap(TrackPoint.init)
-        guard let first = points.first, let last = points.last, points.count > 1 else { return nil }
-        pointCount = points.count
-        let segments = Dictionary(grouping: TrackSegment.segments(points), by: \.band)
-        lines = GradientBand.allCases.compactMap { band in
-            segments[band].map { MapLine(segments: $0.map { $0.points.map(GeoPoint.init) }, color: band.color) }
-        }
-        pins = [
-            MapPin(point: GeoPoint(first), title: "Start", icon: "play.fill", color: ChartColor.green),
-            MapPin(point: GeoPoint(last), title: "Finish", icon: "flag.checkered", color: .darkGray),
-        ]
-    }
-}
-
-extension GeoPoint {
-    init(_ point: TrackPoint) { self.init(latitude: point.latitude, longitude: point.longitude) }
-}
-
-extension GradientBand {
-    var color: UIColor {
-        switch self {
-        case .easy: ChartColor.green
-        case .moderate: ChartColor.yellow
-        case .hard: ChartColor.orange
-        case .steep: ChartColor.red
-        }
+        track = GradientTrack(records.compactMap(TrackPoint.init))
     }
 }
 

@@ -1182,6 +1182,9 @@
 					"lat": 47.99,
 					"lng": 7.84
 				}
+			],
+			"rideStarts": [
+				0
 			]
 		},
 		"responseText": null

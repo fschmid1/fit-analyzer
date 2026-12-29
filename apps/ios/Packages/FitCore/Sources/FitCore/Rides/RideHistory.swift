@@ -77,14 +77,14 @@ public struct HistoryEntry: Hashable, Sendable, Identifiable {
     }
 
     private static func searchText(_ content: Content, locale: Locale) -> String {
-        let day = CalendarDay(date(content))
+        let day = date(content)
         // English as in the web app, and the way the phone writes the day.
         let days = Set(["en_US", locale.identifier]).sorted().flatMap { identifier in
             let locale = Locale(identifier: identifier)
             return [
-                day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().year(), locale),
-                day.formatted(.dateTime.month(.abbreviated).day(), locale),
-                day.formatted(.dateTime.month(.wide).year(), locale),
+                PlanDay.formatted(day, .dateTime.weekday(.abbreviated).month(.abbreviated).day().year(), locale),
+                PlanDay.formatted(day, .dateTime.month(.abbreviated).day(), locale),
+                PlanDay.formatted(day, .dateTime.month(.wide).year(), locale),
             ]
         }
         let words: [String?] =
@@ -127,7 +127,7 @@ public struct HistoryMonth: Hashable, Sendable, Identifiable {
     public fileprivate(set) var distanceKm = 0.0
 
     public func title(locale: Locale = .current) -> String {
-        CalendarDay("\(id)-01").formatted(.dateTime.month(.wide).year(), locale)
+        PlanDay.formatted("\(id)-01", .dateTime.month(.wide).year(), locale)
     }
 
     public var countLabel: String {
@@ -206,20 +206,5 @@ extension CrossTrainingSession {
 
     public var title: String {
         showsName ? name.trimmingCharacters(in: .whitespacesAndNewlines) : sportLabel
-    }
-}
-
-/// A YYYY-MM-DD day, which has no timezone and must not shift to one.
-struct CalendarDay {
-    private let text: String
-
-    init(_ text: String) { self.text = text }
-
-    func formatted(_ style: Date.FormatStyle, _ locale: Locale) -> String {
-        let parsing = Date.ISO8601FormatStyle(timeZone: .gmt).year().month().day()
-        guard let date = try? Date(text, strategy: parsing) else { return text }
-        var style = style.locale(locale)
-        style.timeZone = .gmt
-        return date.formatted(style)
     }
 }

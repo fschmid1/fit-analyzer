@@ -5,7 +5,7 @@ import SwiftUI
 /// scrolls would hold on to the finger; a tap opens one to explore.
 struct RideMap: View {
     let model: RideChartModel
-    let track: RideTrackLines
+    let track: GradientTrack
     @State private var isOpen = false
 
     var body: some View {
@@ -50,7 +50,7 @@ struct RideMap: View {
 /// Follows the cursor and the selection of the chart.
 private struct LinkedMap: View {
     let model: RideChartModel
-    let track: RideTrackLines
+    let track: GradientTrack
     let isInteractive: Bool
 
     var body: some View {
@@ -58,28 +58,5 @@ private struct LinkedMap: View {
             lines: track.lines, selection: model.selected?.mapLine, pins: track.pins,
             cursor: model.cursor.flatMap { TrackPoint(model.records[$0]) }.map(GeoPoint.init),
             isInteractive: isInteractive)
-    }
-}
-
-private struct GradientLegend: View {
-    var body: some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 14) { entries }
-            VStack(alignment: .leading, spacing: 4) { entries }
-        }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Colours show the gradient")
-    }
-
-    @ViewBuilder private var entries: some View {
-        Text("Gradient")
-        ForEach(GradientBand.allCases, id: \.self) { band in
-            HStack(spacing: 5) {
-                Capsule().fill(Color(uiColor: band.color)).frame(width: 14, height: 4)
-                Text(band.label)
-            }
-        }
     }
 }

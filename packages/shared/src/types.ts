@@ -401,7 +401,10 @@ export interface HeatmapPoint {
 }
 
 export interface HeatmapResponse {
+	/** Every ride's points, one ride after the other. */
 	points: HeatmapPoint[];
+	/** Where in `points` each ride begins, so that a client can draw tracks. */
+	rideStarts: number[];
 }
 
 // --- Trainer chat types ---

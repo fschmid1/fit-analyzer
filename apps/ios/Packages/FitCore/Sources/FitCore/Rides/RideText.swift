@@ -15,7 +15,7 @@ public func rideText(_ summary: ActivitySummary, intervals: [Interval]) -> Strin
     func text(_ value: Double?, or missing: String = "N/A") -> String { value.map(jsText) ?? missing }
     func rounded(_ value: Double?) -> String { value == nil || value == 0 ? "N/A" : jsText(value!.jsRounded) }
 
-    let weekday = CalendarDay(summary.date).formatted(.dateTime.weekday(.wide), Locale(identifier: "en_US"))
+    let weekday = PlanDay.formatted(summary.date, .dateTime.weekday(.wide), Locale(identifier: "en_US"))
     var lines = [
         "- Date: \(summary.date) (\(weekday))",
         "- Peak 1min Power: \(text(summary.peak1minPower))",

@@ -547,10 +547,14 @@
 					"lat": 47.99,
 					"lng": 7.84
 				}
+			],
+			"rideStarts": [
+				0
 			]
 		},
 		{
-			"points": []
+			"points": [],
+			"rideStarts": []
 		}
 	],
 	"TrainerAttachment": [

@@ -18,6 +18,10 @@ _Avoid_: signed out (that is deliberate and removes the data)
 The server's second port, where every request carries a Bearer token. The app never talks to the port behind the Authentik proxy.
 _Avoid_: mobile API, app backend
 
+**Web address**:
+The hostname of the web app behind the Authentik proxy. The app opens it in a browser sheet to connect Strava, Wahoo or Google, because a browser cannot send the Bearer token. Everything else goes to the Token API.
+_Avoid_: server URL, API URL (that is the Token API)
+
 ### Data
 
 **Contract fixture**:

@@ -6,7 +6,6 @@ public struct TrainingState: Codable, Hashable, Sendable {
     public var notes: [TrainingNote]
     /// Newest Plan week first.
     public var refreshes: [PlanRefreshLogEntry]
-    public var weeklyRefresh: PlanRefreshSettings
 }
 
 extension CacheKey where Value == TrainingState {
@@ -51,8 +50,7 @@ extension FitLibrary {
         let epoch = await store.epoch
         async let notes = client.send(API.TrainingState.notes()).notes
         async let refreshes = client.send(API.TrainingState.refreshLog()).entries
-        async let settings = client.send(API.Me.settings()).planRefresh
-        let state = try await TrainingState(notes: notes, refreshes: refreshes, weeklyRefresh: settings)
+        let state = try await TrainingState(notes: notes, refreshes: refreshes)
         await store.save(state, for: .trainingState, epoch: epoch)
         return Cached(value: state, updatedAt: .now)
     }
@@ -78,14 +76,6 @@ extension FitLibrary {
             _ = try await client.send(API.TrainingState.deleteNote(id))
             await store.update(.trainingState, epoch: epoch) { $0.notes.removeAll { $0.id == id } }
         }
-    }
-
-    public func setWeeklyRefresh(_ isEnabled: Bool) async throws {
-        let epoch = await store.epoch
-        let settings = try await client.send(
-            API.Me.updateSettings(UserSettingsPatch(planRefreshEnabled: isEnabled))
-        ).planRefresh
-        await store.update(.trainingState, epoch: epoch) { $0.weeklyRefresh = settings }
     }
 
     /// A note the server no longer has leaves the cache, too.
