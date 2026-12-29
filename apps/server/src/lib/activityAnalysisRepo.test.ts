@@ -3,6 +3,7 @@ import { describe, expect, it } from "bun:test";
 import {
 	createActivityAnalysisRepo,
 	resolveAnalysisStatus,
+	STOPPED_MESSAGE,
 } from "./activityAnalysisRepo.js";
 import { createTestDb } from "./testDb.js";
 
@@ -119,7 +120,7 @@ describe("activityAnalysisRepo", () => {
 		).toBe("old report");
 	});
 
-	it("puts a stopped ride back to what it was", () => {
+	it("puts a stopped ride back to its report, or marks it as stopped", () => {
 		const db = makeTestDb();
 		const repo = createActivityAnalysisRepo(db);
 		insertRide(db, "new", "2025-01-01");
@@ -130,7 +131,10 @@ describe("activityAnalysisRepo", () => {
 			repo.markStopped(id, USER);
 		}
 
-		expect(state(repo, "new")).toEqual({ status: "idle", error: null });
+		expect(state(repo, "new")).toEqual({
+			status: "error",
+			error: STOPPED_MESSAGE,
+		});
 		expect(state(repo, "analysed")).toEqual({ status: "done", error: null });
 	});
 
