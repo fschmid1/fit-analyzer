@@ -1,24 +1,20 @@
-/**
- * Writes FitCore's plan fixture from the functions the web app uses, so that
- * the Swift port is tested against them. Run it after changing one of them:
- *
- *   bun apps/ios/scripts/plan-fixture.ts
- */
-import { buildCheckinPrefillPrompt } from "../../web/src/lib/checkinPrefill";
-import { formatMinutes } from "../../web/src/lib/formatters";
+import { expect, it } from "bun:test";
 import {
-	addDays,
 	type CoachCheckin,
+	type WorkoutStep,
+	type WorkoutStepItem,
+	type WorkoutTarget,
+	addDays,
 	formatWorkoutTarget,
 	formatWorkoutTargetWatts,
 	isoWeekKey,
 	mondayIndex,
 	planWeekFor,
 	totalWorkoutMinutes,
-	type WorkoutStep,
-	type WorkoutStepItem,
-	type WorkoutTarget,
-} from "../../../packages/shared/src/index";
+} from "@fit-analyzer/shared";
+import { buildCheckinPrefillPrompt } from "./checkinPrefill";
+import { formatMinutes } from "./formatters";
+import { checkIosFixture } from "./iosFixture";
 
 const days = [
 	"2026-09-28",
@@ -135,7 +131,6 @@ const fixture = {
 	})),
 };
 
-await Bun.write(
-	`${import.meta.dir}/../Packages/FitCore/Tests/FitCoreTests/Fixtures/plan.json`,
-	`${JSON.stringify(fixture, null, "\t")}\n`,
-);
+it("matches the plan maths ported to the iOS app", async () => {
+	expect(await checkIosFixture("plan.json", fixture, "\t")).toBeNull();
+});

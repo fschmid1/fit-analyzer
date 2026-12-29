@@ -7,6 +7,7 @@ import {
 } from "@fit-analyzer/shared";
 import { formatCopyBoxText, formatElapsedTime } from "./formatters";
 import { gradientSegments } from "./geo";
+import { checkIosFixture } from "./iosFixture";
 import { routePoints } from "./routePoints";
 import {
 	buildRideIntervals,
@@ -19,10 +20,6 @@ import {
  * its own port (apps/ios/Packages/FitCore/Sources/FitCore/Rides), and its tests
  * compare with this file, so a change here must be made there as well.
  */
-
-const FIXTURE = `${import.meta.dir}/../../../ios/Packages/FitCore/Tests/FitCoreTests/Fixtures/rides.json`;
-const UPDATE_COMMAND =
-	"UPDATE_IOS_FIXTURES=1 bun test --isolate apps/web/src/lib/iosRideMath.test.ts";
 
 /** The same pseudo-random numbers on every run. */
 function createNoise(seed: number) {
@@ -248,15 +245,6 @@ const fixture = {
 	})),
 };
 
-it("the iOS port is tested against the current ride maths", async () => {
-	const text = `${JSON.stringify(fixture)}\n`;
-	if (process.env.UPDATE_IOS_FIXTURES === "1") await Bun.write(FIXTURE, text);
-	const file = Bun.file(FIXTURE);
-	const committed = (await file.exists()) ? await file.text() : null;
-	if (committed !== text) {
-		throw new Error(
-			`The iOS fixture rides.json is out of date. Run \`${UPDATE_COMMAND}\`, then make the Swift tests in apps/ios/Packages/FitCore pass again.`,
-		);
-	}
-	expect(committed).toBe(text);
+it("matches the ride maths ported to the iOS app", async () => {
+	expect(await checkIosFixture("rides.json", fixture)).toBeNull();
 });

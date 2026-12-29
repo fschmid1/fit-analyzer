@@ -4,7 +4,7 @@ import Testing
 
 @testable import FitCore
 
-/// What the web app's functions answer; written by apps/ios/scripts/plan-fixture.ts.
+/// What the web app's functions answer; written by apps/web/src/lib/iosPlan.test.ts.
 struct PlanFixture: Decodable {
     struct Day: Decodable {
         struct Week: Decodable { let key, start, end: String }
