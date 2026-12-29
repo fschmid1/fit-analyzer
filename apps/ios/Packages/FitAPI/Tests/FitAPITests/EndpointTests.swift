@@ -56,6 +56,8 @@ import Testing
             try AnyEndpoint(API.Trainer.attach("a")),
             try AnyEndpoint(API.Trainer.cancelRun("a")),
             try AnyEndpoint(API.Trainer.analyze("a", regenerate: true)),
+            try AnyEndpoint(API.Trainer.attachAnalysis("a")),
+            try AnyEndpoint(API.Trainer.stopAnalysis("a")),
             try AnyEndpoint(API.Trainer.models()),
             try AnyEndpoint(API.Trainer.threads("a")),
             try AnyEndpoint(API.Trainer.createThread("a", name: "a")),

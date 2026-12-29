@@ -66,20 +66,27 @@ public struct CoachRuns: Sendable {
     /// `.stopped`, the stored report has to be read again.
     public func analyze(activityId: String, regenerate: Bool = false) -> Events {
         follow(attach: false) { attach in
-            // Asking again after the analysis ended would start a new one.
-            if attach {
+            guard attach else {
+                return try await client.bytes(API.Trainer.analyze(activityId, regenerate: regenerate))
+            }
+            do {
+                return try await client.bytes(API.Trainer.attachAnalysis(activityId))
+            } catch let error as APIError where error.status == 404 {
+                // Not running: it ended meanwhile, or the server never started
+                // it or restarted since.
                 switch try await analysisStatus(activityId) {
-                case "queued", "running": break
-                case "idle", nil: throw RunGone()
-                default: throw RunSettled()
+                case "done", "error": throw RunSettled()
+                default: throw RunGone()
                 }
             }
-            return try await client.bytes(
-                Endpoint<NoContent>(
-                    .post, "trainer", "analyze", activityId,
-                    query: regenerate && !attach ? [URLQueryItem(name: "regenerate", value: "true")] : [],
-                    timeout: Self.idleTimeout))
         }
+    }
+
+    /// Ends the analysis of a ride. One that is already over is fine.
+    public func stopAnalysis(activityId: String) async throws {
+        do {
+            _ = try await client.send(API.Trainer.stopAnalysis(activityId))
+        } catch let error as APIError where error.status == 404 {}
     }
 
     /// Ends a run on the server. One that is already over is fine.

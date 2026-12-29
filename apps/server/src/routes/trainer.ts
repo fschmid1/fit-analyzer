@@ -10,7 +10,10 @@ import {
 import { convertMessagesToModelMessages } from "@tanstack/ai";
 import { Hono } from "hono";
 import { db } from "../db.js";
-import { requestActivityAnalysis } from "../lib/activityAnalysis.js";
+import {
+	analysisStreamId,
+	requestActivityAnalysis,
+} from "../lib/activityAnalysis.js";
 import { activityAnalysisRepo } from "../lib/activityAnalysisRepo.js";
 import {
 	hydrateAttachmentSources,
@@ -103,6 +106,24 @@ trainer.post("/analyze/:activityId", (c) => {
 	});
 
 	return streamResponse(streamId);
+});
+
+// Watch the run in flight without ever starting one: a client that lost its
+// connection cannot tell whether the analysis ended meanwhile, and posting
+// again would then begin a new one.
+trainer.get("/analyze/:activityId", (c) => {
+	const streamId = analysisStreamId(getUserId(c), c.req.param("activityId"));
+	if (!streamId) return c.json({ error: "No analysis is running" }, 404);
+	return streamResponse(streamId);
+});
+
+// Stop the run in flight. The previous report, if any, is kept.
+trainer.delete("/analyze/:activityId", (c) => {
+	const streamId = analysisStreamId(getUserId(c), c.req.param("activityId"));
+	if (!streamId || !cancelTrainerStream(streamId)) {
+		return c.json({ error: "No analysis is running" }, 404);
+	}
+	return c.json({ cancelled: true });
 });
 
 // ─── Chat streaming ───────────────────────────────────────────────────────────

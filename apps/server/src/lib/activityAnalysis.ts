@@ -328,6 +328,15 @@ export function requestActivityAnalysis(
 	return activityAnalysisQueue.start(userId, activityId);
 }
 
+/** The stream of the analysis in flight for the athlete's ride, if any. */
+export function analysisStreamId(
+	userId: string,
+	activityId: string,
+): string | null {
+	const run = activityAnalysisQueue.getInFlight(activityId);
+	return run?.userId === userId ? run.streamId : null;
+}
+
 /**
  * Startup: a run lives in memory, so nothing left "running" by a restart can
  * finish on its own. Put those rides back in line, then start the queue.

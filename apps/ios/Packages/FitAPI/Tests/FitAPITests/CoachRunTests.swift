@@ -133,23 +133,24 @@ private let helloChunks = [start, text("Hel"), text("lo"), finished]
         #expect(await server.requests.first?.method == "DELETE")
     }
 
-    /// The analysis route starts a new run when none is going, so attaching
-    /// again must look first.
+    /// Posting again after the analysis ended would start a new one.
     @Test(arguments: [("running", hello), ("done", [hello[0], .stopped])])
-    func reattachesToAnAnalysisOnlyWhileItRuns(_ status: String, _ expected: [CoachEvent]) async throws {
-        let posts = Script([
-            .events(sse([start]), end: .dropped), .events(sse(helloChunks, done: true)),
-        ])
+    func reattachesToAnAnalysisWithoutStartingOne(_ status: String, _ expected: [CoachEvent]) async throws {
         let server = try await StubServer { request in
-            request.method == "GET" ? .json(#"{"analysisStatus":"\#(status)"}"#) : await posts.next()
+            switch (request.method, request.target) {
+            case ("POST", _): .events(sse([start]), end: .dropped)
+            case ("GET", "/api/trainer/analyze/a"):
+                status == "running"
+                    ? .events(sse(helloChunks, done: true)) : .json(#"{"error":"none"}"#, status: 404)
+            default: .json(#"{"analysisStatus":"\#(status)"}"#)
+            }
         }
         let (events, error) = await collect(runs(server).analyze(activityId: "a", regenerate: true))
         #expect(events == expected)
         #expect(error == nil)
         #expect(
             await server.requests.filter { $0.method == "POST" }.map(\.target)
-                == ["/api/trainer/analyze/a?regenerate=true"]
-                + (status == "running" ? ["/api/trainer/analyze/a"] : []))
+                == ["/api/trainer/analyze/a?regenerate=true"])
     }
 
     @Test func buildsTheReplyLikeTheServer() {

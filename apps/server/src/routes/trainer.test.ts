@@ -387,4 +387,67 @@ describe("coach runs", () => {
 		}
 		expect(await ids(thread.id)).toEqual([q]);
 	});
+
+	describe("the analysis of a ride", () => {
+		function addRide(): string {
+			const id = uid("ride");
+			db.run(
+				`INSERT INTO activities (id, date, summary, records, laps, user_id, analysis, analysis_status)
+				 VALUES (?, '2020-01-01', ?, '[]', '[]', 'user-a', 'The old report', 'done')`,
+				[id, JSON.stringify({ date: "2020-01-01", totalTimerTime: 60 })],
+			);
+			return id;
+		}
+
+		it("attaches to a running one without starting another", async () => {
+			const ride = addRide();
+			const idle = await call("user-a", "GET", `/analyze/${ride}`);
+			expect(idle.status).toBe(404);
+			expect(providerCalls).toHaveLength(0);
+
+			const started = await call(
+				"user-a",
+				"POST",
+				`/analyze/${ride}?regenerate=true`,
+			);
+			await until(() => providerCalls.length === 1);
+			const foreign = await call("user-b", "GET", `/analyze/${ride}`);
+			expect(foreign.status).toBe(404);
+			const watched = await call("user-a", "GET", `/analyze/${ride}`);
+			expect(watched.status).toBe(200);
+
+			providerCalls[0]?.say("## New report");
+			providerCalls[0]?.finish();
+			expect(await watched.text()).toBe(await started.text());
+			await until(
+				async () =>
+					(await call("user-a", "GET", `/analyze/${ride}`)).status === 404,
+			);
+			expect(providerCalls).toHaveLength(1);
+		});
+
+		it("stops a running one and keeps the previous report", async () => {
+			const ride = addRide();
+			const path = `/analyze/${ride}`;
+			const started = await call("user-a", "POST", `${path}?regenerate=true`);
+			await until(() => providerCalls.length === 1);
+
+			expect((await call("user-b", "DELETE", path)).status).toBe(404);
+			const stopped = await call("user-a", "DELETE", path);
+			expect(await stopped.json()).toEqual({ cancelled: true });
+			await started.text();
+			const report = () =>
+				db
+					.query<{ analysis: string; analysis_status: string }, [string]>(
+						"SELECT analysis, analysis_status FROM activities WHERE id = ?",
+					)
+					.get(ride);
+			await until(() => report()?.analysis_status !== "running");
+			expect(report()).toEqual({
+				analysis: "The old report",
+				analysis_status: "error",
+			});
+			expect((await call("user-a", "DELETE", path)).status).toBe(404);
+		});
+	});
 });
