@@ -7,6 +7,7 @@ import type { ImportPayload } from "./activityImporter.js";
 import {
 	fetchIntervalsIcuStreams,
 	type IntervalsIcuActivity,
+	type IntervalsIcuEvent,
 	type IntervalsIcuStream,
 } from "./intervalsIcuClient.js";
 import { summarizeRideRecords } from "./rideSummary.js";
@@ -39,7 +40,9 @@ const RIDE_TYPES = new Set([
 	"RideIndoor",
 ]);
 
-export function isIntervalsIcuRide(activity: IntervalsIcuActivity): boolean {
+export function isIntervalsIcuRide(
+	activity: IntervalsIcuActivity | IntervalsIcuEvent,
+): boolean {
 	return activity.type != null && RIDE_TYPES.has(activity.type);
 }
 

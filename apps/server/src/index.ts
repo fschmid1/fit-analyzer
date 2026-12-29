@@ -14,6 +14,7 @@ import { trainer } from "./routes/trainer.js";
 import { trainingState } from "./routes/trainingState.js";
 import { wahoo } from "./routes/wahoo.js";
 import { google } from "./routes/google.js";
+import { igpsport } from "./routes/igpsport.js";
 import { intervalsIcu } from "./routes/intervalsIcu.js";
 import { plan } from "./routes/plan.js";
 import { sessions } from "./routes/sessions.js";
@@ -22,6 +23,7 @@ import {
 	runPlanRefreshTick,
 	startPlanRefreshScheduler,
 } from "./lib/planRefreshScheduler.js";
+import { startIgpsportMirror } from "./lib/igpsportMirror.js";
 import { startIntervalsIcuPoller } from "./lib/intervalsIcuImporter.js";
 import { startActivityAnalysisWorker } from "./lib/activityAnalysis.js";
 import { startStravaDescriptionWorker } from "./lib/stravaDescriptionWiring.js";
@@ -62,6 +64,10 @@ void runPlanRefreshTick().catch((err) => {
 // the hourly plan refresh. Rides reach the app the same way Strava's do.
 startIntervalsIcuPoller();
 
+// iGPSPORT device mirror (ADR-0012): upcoming intervals.icu rides are kept in
+// the bike computer's workout library.
+startIgpsportMirror();
+
 // Proactive coach: put interrupted triggers back in line, recover any push
 // left mid-send before the first flush, then register the 15-minute tick and
 // run one catch-up pass.
@@ -96,6 +102,7 @@ app.route("/api/heatmap", heatmap);
 app.route("/api/me", me);
 app.route("/api/strava", strava);
 app.route("/api/google", google);
+app.route("/api/igpsport", igpsport);
 app.route("/api/intervals-icu", intervalsIcu);
 app.route("/api/plan", plan);
 app.route("/api/sessions", sessions);

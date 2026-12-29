@@ -21,6 +21,7 @@ import { TrainingTimezoneField } from "./TrainingTimezoneField";
 import { utcToLocaleString } from "../lib/formatters";
 import { useIntegration } from "../pages/settings/integrationsStatus";
 import {
+	INPUT_CLASS,
 	SettingsSection,
 	useSettingsAction,
 } from "../pages/settings/settingsShared";
@@ -41,9 +42,6 @@ function backfillRangeLabel(days: number | null): string {
 	if (days > 365 && days % 365 === 0) return `the last ${days / 365} years`;
 	return `the last ${days} days`;
 }
-
-const INPUT_CLASS =
-	"px-3 py-2 text-xs bg-[#101114] border border-[rgba(255,255,255,0.12)] text-[#f3f4f6] rounded-xl focus:outline-none focus:border-[rgba(255,255,255,0.25)]";
 
 /**
  * IntervalsIcu connection card. v1 uses a personal API key; OAuth is a later,

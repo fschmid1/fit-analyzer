@@ -8,11 +8,13 @@ import {
 } from "react";
 import type {
 	GoogleCalendarStatus,
+	IgpsportStatus,
 	IntervalsIcuStatus,
 } from "@fit-analyzer/shared";
 import {
 	fetchGoogleCalendarStatus,
 	fetchHaeStatus,
+	fetchIgpsportStatus,
 	fetchIntervalsIcuStatus,
 	fetchStravaStatus,
 	fetchWahooStatus,
@@ -27,6 +29,7 @@ export type SettingsDomainId =
 	| "strava"
 	| "wahoo"
 	| "intervalsIcu"
+	| "igpsport"
 	| "calendar"
 	| "openwearables"
 	| "hae"
@@ -46,6 +49,7 @@ interface IntegrationStatuses {
 	strava: StravaStatus;
 	wahoo: WahooStatus;
 	intervalsIcu: IntervalsIcuStatus;
+	igpsport: IgpsportStatus;
 	calendar: GoogleCalendarStatus;
 	hae: HaeStatus;
 }
@@ -58,6 +62,7 @@ const LOADERS: {
 	strava: fetchStravaStatus,
 	wahoo: fetchWahooStatus,
 	intervalsIcu: fetchIntervalsIcuStatus,
+	igpsport: fetchIgpsportStatus,
 	calendar: fetchGoogleCalendarStatus,
 	hae: fetchHaeStatus,
 };
@@ -164,7 +169,7 @@ function led(on: boolean | null | undefined): LedState {
 
 /** The status light of every settings domain. */
 export function useDomainLeds(): Record<SettingsDomainId, LedState> {
-	const { strava, wahoo, intervalsIcu, calendar, hae } =
+	const { strava, wahoo, intervalsIcu, igpsport, calendar, hae } =
 		useIntegrationsStatus().statuses;
 	const { data } = useSettings();
 	const profile = data?.athleteProfile;
@@ -175,6 +180,10 @@ export function useDomainLeds(): Record<SettingsDomainId, LedState> {
 			intervalsIcu?.keyValid === false
 				? "attention"
 				: led(intervalsIcu?.connected),
+		igpsport:
+			igpsport?.connected && igpsport.lastError
+				? "attention"
+				: led(igpsport?.connected),
 		calendar: led(calendar?.connected),
 		openwearables: led(data && data.openwearables.owUserId != null),
 		hae: led(hae?.configured),

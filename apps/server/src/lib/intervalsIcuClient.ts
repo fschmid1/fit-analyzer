@@ -10,6 +10,12 @@
  */
 
 const BASE = "https://intervals.icu";
+const TIMEOUT_MS = 30_000;
+/**
+ * A bulk write we give up on may still land, without the write mark that tells
+ * it apart from an athlete edit. So wait longer for it than for a read.
+ */
+const BULK_WRITE_TIMEOUT_MS = 120_000;
 
 /** The subset of an intervals.icu event the app reads and writes. */
 export interface IntervalsIcuEvent {
@@ -101,35 +107,51 @@ export const INTERVALS_ICU_STREAM_TYPES = [
 	"distance",
 ] as const;
 
+/**
+ * Returns the body text rather than the Response, so that the timeout, and its
+ * message, also cover a body that stalls after the headers arrived.
+ */
 async function icuFetch(
 	apiKey: string,
 	path: string,
-	init?: RequestInit,
-): Promise<Response> {
-	const res = await fetch(`${BASE}${path}`, {
-		...init,
-		headers: {
-			Authorization: `Basic ${btoa(`API_KEY:${apiKey}`)}`,
-			"Content-Type": "application/json",
-			Accept: "application/json",
-			...(init?.headers ?? {}),
-		},
-	});
-	if (!res.ok) {
-		const body = await res.text();
+	// No caller cancels, and the timeout would replace a signal passed here.
+	init?: Omit<RequestInit, "signal">,
+	timeoutMs = TIMEOUT_MS,
+): Promise<string> {
+	const label = `intervals.icu ${init?.method ?? "GET"} ${path}`;
+	const signal = AbortSignal.timeout(timeoutMs);
+	let res: Response;
+	let body: string;
+	try {
+		res = await fetch(`${BASE}${path}`, {
+			...init,
+			headers: {
+				Authorization: `Basic ${btoa(`API_KEY:${apiKey}`)}`,
+				"Content-Type": "application/json",
+				Accept: "application/json",
+				...(init?.headers ?? {}),
+			},
+			signal,
+		});
+		body = await res.text();
+	} catch (err) {
+		if (!signal.aborted) throw err;
 		throw new Error(
-			`intervals.icu ${init?.method ?? "GET"} ${path} failed: ${res.status} ${body.slice(0, 300)}`,
+			`${label} failed: timed out after ${timeoutMs / 1000} seconds`,
 		);
 	}
-	return res;
+	if (!res.ok) {
+		throw new Error(`${label} failed: ${res.status} ${body.slice(0, 300)}`);
+	}
+	return body;
 }
 
 /** Verify a key and read the athlete it belongs to. */
 export async function fetchIntervalsIcuAthlete(
 	apiKey: string,
 ): Promise<IntervalsIcuAthlete> {
-	const res = await icuFetch(apiKey, "/api/v1/athlete/0");
-	const data = (await res.json()) as {
+	const body = await icuFetch(apiKey, "/api/v1/athlete/0");
+	const data = JSON.parse(body) as {
 		id?: string | number;
 		name?: string | null;
 		athlete_id?: string | number;
@@ -148,13 +170,16 @@ export async function listIntervalsIcuEvents(
 	apiKey: string,
 	oldestDate: string,
 	newestDate: string,
+	/** Add the watts and bpm behind each step target of a `workout_doc`. */
+	options: { resolveTargets?: boolean } = {},
 ): Promise<IntervalsIcuEvent[]> {
 	const params = new URLSearchParams({
 		oldest: oldestDate,
 		newest: newestDate,
+		...(options.resolveTargets ? { resolve: "true" } : {}),
 	});
-	const res = await icuFetch(apiKey, `/api/v1/athlete/0/events?${params}`);
-	return (await res.json()) as IntervalsIcuEvent[];
+	const body = await icuFetch(apiKey, `/api/v1/athlete/0/events?${params}`);
+	return JSON.parse(body) as IntervalsIcuEvent[];
 }
 
 /**
@@ -173,12 +198,13 @@ export async function upsertIntervalsIcuEvents(
 		upsertOnUid: "false",
 		updatePlanApplied: "false",
 	});
-	const res = await icuFetch(
+	const body = await icuFetch(
 		apiKey,
 		`/api/v1/athlete/0/events/bulk?${params}`,
 		{ method: "POST", body: JSON.stringify(events) },
+		BULK_WRITE_TIMEOUT_MS,
 	);
-	return (await res.json()) as IntervalsIcuEvent[];
+	return JSON.parse(body) as IntervalsIcuEvent[];
 }
 
 export async function deleteIntervalsIcuEvents(
@@ -206,8 +232,8 @@ export async function listIntervalsIcuActivities(
 		newest: newestDate,
 		limit: String(limit),
 	});
-	const res = await icuFetch(apiKey, `/api/v1/athlete/0/activities?${params}`);
-	return (await res.json()) as IntervalsIcuActivity[];
+	const body = await icuFetch(apiKey, `/api/v1/athlete/0/activities?${params}`);
+	return JSON.parse(body) as IntervalsIcuActivity[];
 }
 
 /** Per-second streams for one activity, as intervals.icu's JSON stream list. */
@@ -218,9 +244,9 @@ export async function fetchIntervalsIcuStreams(
 	const params = new URLSearchParams({
 		types: INTERVALS_ICU_STREAM_TYPES.join(","),
 	});
-	const res = await icuFetch(
+	const body = await icuFetch(
 		apiKey,
 		`/api/v1/activity/${encodeURIComponent(activityId)}/streams?${params}`,
 	);
-	return (await res.json()) as IntervalsIcuStream[];
+	return JSON.parse(body) as IntervalsIcuStream[];
 }
