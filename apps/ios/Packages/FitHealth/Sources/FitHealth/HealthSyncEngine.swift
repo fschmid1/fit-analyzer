@@ -38,6 +38,9 @@ public actor HealthSyncEngine {
     private let store: HealthSyncStore
     private let zone: @Sendable () -> TimeZone
     private let now: @Sendable () -> Date
+    /// How long a sync may stand still, more than an upload may take.
+    private let patience: Duration
+    private var lastStep = ContinuousClock.now
 
     private var running: (id: UUID, task: Task<Void, Never>)?
     private var waiting: [UUID: CheckedContinuation<Outcome, Never>] = [:]
@@ -46,18 +49,22 @@ public actor HealthSyncEngine {
 
     public init(
         source: any HealthSource, store: HealthSyncStore, zone: @escaping @Sendable () -> TimeZone = { .current },
-        now: @escaping @Sendable () -> Date = { .now }
+        now: @escaping @Sendable () -> Date = { .now }, patience: Duration = .seconds(120)
     ) {
         self.source = source
         self.store = store
         self.zone = zone
         self.now = now
+        self.patience = patience
     }
 
     /// While a sync runs, any number of calls lead to one more after it.
     /// Cancelling the last caller that waits stops the sync.
     public func sync(report: @escaping Report = { _ in }, upload: @escaping Upload) async -> Outcome {
         guard !Task.isCancelled else { return .interrupted }
+        // HealthKit can leave a question unanswered, and all later syncs would
+        // wait for it.
+        if running != nil, lastStep.duration(to: .now) > patience { stop() }
         let id = UUID()
         return await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
@@ -116,6 +123,7 @@ public actor HealthSyncEngine {
 
     private func attempt(_ id: UUID, _ upload: Upload, _ report: Report) async -> Outcome {
         do {
+            step(id)
             var state = try store.load()
             state.plan = try await makePlan(state)
             try await workOff(id, &state, upload, report)
@@ -208,6 +216,7 @@ public actor HealthSyncEngine {
         if plan.total > Self.batchDays || !plan.deletedWorkouts.isEmpty { try save(state, id) }
         while !plan.days.isEmpty || !plan.deletedWorkouts.isEmpty {
             try Task.checkCancellation()
+            step(id)
             await report(Progress(sentDays: plan.total - plan.days.count, totalDays: plan.total))
             let batch = Set(plan.days.suffix(Self.batchDays))
             let samples = HealthDays(source: source, zone: zone())
@@ -227,7 +236,7 @@ public actor HealthSyncEngine {
                 try await send(
                     HealthSyncBody(
                         days: isLast && !isSent ? changed : [], workouts: Array(rest.prefix(HealthSyncBody.maxWorkouts)),
-                        deletedWorkoutIds: Array(deleted.prefix(HealthSyncBody.maxWorkouts))), &state, upload)
+                        deletedWorkoutIds: Array(deleted.prefix(HealthSyncBody.maxWorkouts))), &state, upload, id)
                 if isLast { isSent = true }
                 rest = rest.dropFirst(HealthSyncBody.maxWorkouts)
                 deleted = deleted.dropFirst(HealthSyncBody.maxWorkouts)
@@ -248,7 +257,7 @@ public actor HealthSyncEngine {
         await report(Progress(sentDays: plan.total, totalDays: plan.total))
         // Tells the server once a day that there was nothing: only then a
         // planned workout that is not there counts as missed.
-        if !state.isEmpty, state.lastUpload != today() { try await send(HealthSyncBody(), &state, upload) }
+        if !state.isEmpty, state.lastUpload != today() { try await send(HealthSyncBody(), &state, upload, id) }
         state.anchors = plan.anchors
         state.plan = nil
         let oldest = CalendarDay.string(CalendarDay.adding(-Self.historyDays, to: now(), in: zone()), in: zone())
@@ -257,9 +266,14 @@ public actor HealthSyncEngine {
         try save(state, id)
     }
 
-    private func send(_ body: HealthSyncBody, _ state: inout HealthSyncState, _ upload: Upload) async throws {
+    private func send(_ body: HealthSyncBody, _ state: inout HealthSyncState, _ upload: Upload, _ id: UUID) async throws {
+        step(id)
         _ = try await upload(body)
         state.lastUpload = today()
+    }
+
+    private func step(_ id: UUID) {
+        if running?.id == id { lastStep = .now }
     }
 
     private func today() -> String { CalendarDay.string(now(), in: zone()) }

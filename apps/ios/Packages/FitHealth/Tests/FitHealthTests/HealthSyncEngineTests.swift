@@ -48,10 +48,10 @@ struct HealthSyncEngineTests {
     init() { engine = Self.engine(health, folder) }
 
     private static func engine(
-        _ health: FakeHealth, _ folder: URL, now: String = "2026-12-29 12:00"
+        _ health: FakeHealth, _ folder: URL, now: String = "2026-12-29 12:00", patience: Duration = .seconds(120)
     ) -> HealthSyncEngine {
         HealthSyncEngine(
-            source: health, store: HealthSyncStore(folder: folder), zone: { berlin }, now: { at(now) })
+            source: health, store: HealthSyncStore(folder: folder), zone: { berlin }, now: { at(now) }, patience: patience)
     }
 
     private func sync(_ engine: HealthSyncEngine? = nil) async -> HealthSyncEngine.Outcome {
@@ -267,6 +267,20 @@ struct HealthSyncEngineTests {
         // It can be asked again, even while the last one still ends.
         #expect(await sync() == .done)
         #expect(await Set(inbox.days).count == 100)
+    }
+
+    @Test func aSyncThatStandsStillIsGivenUp() async throws {
+        await addHistory(1)
+        await inbox.hold()
+        let engine = Self.engine(health, folder, patience: .milliseconds(50))
+        let stuck = Task { await sync(engine) }
+        try await until { await !inbox.bodies.isEmpty }
+        try await Task.sleep(for: .milliseconds(100))
+        let next = Task { await sync(engine) }
+        #expect(await stuck.value == .interrupted)
+        try await until { await inbox.bodies.count == 2 }
+        await inbox.release()
+        #expect(await next.value == .done)
     }
 
     @Test func aResetForgetsEverythingEvenDuringASync() async throws {
