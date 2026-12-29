@@ -19,6 +19,7 @@ private struct AppleHealthForm: View {
     @State private var isAsking = false
     @State private var isConfirming = false
     @State private var problem: String?
+    @State private var refresh = UIApplication.shared.backgroundRefreshStatus
 
     /// The same place on every iOS version the app runs on.
     private static let permissions = "Settings > Privacy & Security > Health > FIT Analyzer"
@@ -37,6 +38,9 @@ private struct AppleHealthForm: View {
         .animation(.default, value: health.isOn)
         .problemAlert($problem)
         .task(id: app.signIns) { await health.refreshStatus(connection) }
+        .onReceive(
+            NotificationCenter.default.publisher(for: UIApplication.backgroundRefreshStatusDidChangeNotification)
+        ) { _ in refresh = UIApplication.shared.backgroundRefreshStatus }
     }
 
     private var introduction: some View {
@@ -87,6 +91,18 @@ private struct AppleHealthForm: View {
             Text("Newest day with sleep, resting heart rate or HRV. If a value is missing, check \(Self.permissions).")
         }
         if let trouble = health.problem { troubleSection(trouble) }
+        // Without it iOS never wakes the app for new health data, and nothing else tells.
+        if refresh != .available {
+            Section {
+                Label {
+                    Text(
+                        "Background App Refresh is off, so new data is only sent while the app is open. Turn it on in "
+                            + "Settings > General > Background App Refresh.")
+                } icon: {
+                    Image(systemName: "moon.zzz").foregroundStyle(.secondary)
+                }
+            }
+        }
     }
 
     private func troubleSection(_ trouble: HealthFeature.Problem) -> some View {
