@@ -237,8 +237,8 @@ async function mirrorWeek(
 		return result;
 	}
 
-	const token = await loginToIgpsport(username, connection.password);
-	const library = await listIgpsportWorkouts(token);
+	const session = await loginToIgpsport(username, connection.password);
+	const library = await listIgpsportWorkouts(session);
 
 	// Adopt what earlier creates left behind before anything else is written.
 	for (const { eventId, pendingCreate } of [...attempts.values()]) {
@@ -277,7 +277,7 @@ async function mirrorWeek(
 					],
 				});
 			}
-			const workoutId = await saveIgpsportWorkout(token, workout, existingId);
+			const workoutId = await saveIgpsportWorkout(session, workout, existingId);
 			// Record each write at once: a crash later must not upload it again.
 			saveIgpsportWorkoutLink(userId, username, {
 				eventId,
@@ -297,7 +297,7 @@ async function mirrorWeek(
 		const workoutId = links.get(eventId)?.workoutId;
 		try {
 			if (workoutId != null && library.has(workoutId)) {
-				await deleteIgpsportWorkout(token, workoutId);
+				await deleteIgpsportWorkout(session, workoutId);
 				result.removed += 1;
 			}
 			forgetIgpsportEvent(userId, eventId);

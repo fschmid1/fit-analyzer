@@ -25,6 +25,10 @@ ride: intervals.icu also holds their own workouts and their edits.
   there before, or do not match, are never touched.
 - A ride without structured steps, or with a step iGPSPORT cannot express, is
   left out and reported. A workout is never sent in part.
+- Sign-in goes through the global server, as in iGPSPORT's web app. Its reply
+  names the regional server that holds the account's library, and the mirror
+  uses that one. The older `prod.en` sign-in rejected a valid account held on
+  `prod.eu` with "Password error".
 - iGPSPORT has no public API or API keys. We use the endpoints of its own app,
   and store the athlete's password, because its tokens expire within days. A
   rejected sign-in (code 1002) stops the poll; other failures of a whole pass

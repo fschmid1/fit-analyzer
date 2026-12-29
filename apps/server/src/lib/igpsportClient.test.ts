@@ -22,6 +22,7 @@ beforeEach(() => {
 	requests = 0;
 });
 
+const session = { token: "token", origin: "https://prod.eu.igpsport.com" };
 const ok = (data: unknown) => Response.json({ code: 0, message: "", data });
 const entry = (id: number) => ({ id, title: `W${id}`, totalTime: 600 });
 const entries = (count: number) =>
@@ -35,15 +36,15 @@ const paged =
 		const size = Math.min(cap, Number(url.searchParams.get("PageSize")));
 		return ok({ items: all.slice((page - 1) * size, page * size), ...extra });
 	};
-const list = async () => [...(await listIgpsportWorkouts("token")).keys()];
+const list = async () => [...(await listIgpsportWorkouts(session)).keys()];
 
 describe("iGPSPORT workout list", () => {
 	it("reads ids, titles and lengths from both known shapes", async () => {
 		const expected = new Map([[5, { title: "W5", totalTime: 600 }]]);
 		respond = () => ok({ total: 1, items: [entry(5)] });
-		expect(await listIgpsportWorkouts("token")).toEqual(expected);
+		expect(await listIgpsportWorkouts(session)).toEqual(expected);
 		respond = () => ok([{ workoutId: 5, title: "W5", totalTime: 600 }]);
-		expect(await listIgpsportWorkouts("token")).toEqual(expected);
+		expect(await listIgpsportWorkouts(session)).toEqual(expected);
 	});
 
 	it("accepts missing items only for a total of zero", async () => {
@@ -99,6 +100,60 @@ describe("iGPSPORT workout list", () => {
 	});
 });
 
+describe("iGPSPORT sign-in", () => {
+	const signIn = (reply: object) => {
+		respond = () => Response.json(reply);
+		return loginToIgpsport("me", "pw");
+	};
+
+	it("sends the password as the web app does", async () => {
+		let sent: { url: string; body: Record<string, unknown> } | null = null;
+		const fake = globalThis.fetch;
+		globalThis.fetch = (async (url: string, init: RequestInit) => {
+			sent = { url, body: JSON.parse(String(init.body)) };
+			return Response.json({ access_token: "t" });
+		}) as unknown as typeof fetch;
+		try {
+			await loginToIgpsport("me@example.com", "wrong-Pass1");
+		} finally {
+			globalThis.fetch = fake;
+		}
+		expect(sent).toMatchObject({
+			url: "https://prod.global.igpsport.com/service/web-gateway/account/oauth2/tokenForWeb",
+			body: {
+				userName: "me@example.com",
+				password: "3afd2f14218e0accc0e1fb45895bb2a7",
+			},
+		});
+	});
+
+	it("uses the region the account belongs to", async () => {
+		expect(
+			await signIn({
+				access_token: "t",
+				baseUrl: "https://prod.eu.igpsport.com",
+			}),
+		).toEqual({ token: "t", origin: "https://prod.eu.igpsport.com" });
+		expect(await signIn({ access_token: "t", baseUrl: "" })).toEqual({
+			token: "t",
+			origin: "https://prod.global.igpsport.com",
+		});
+	});
+
+	it("never takes the token to a server outside iGPSPORT", async () => {
+		for (const baseUrl of [
+			"https://evil.example",
+			"https://evil-igpsport.com",
+			"http://prod.eu.igpsport.com",
+			"prod.eu.igpsport.com",
+		]) {
+			await expect(signIn({ access_token: "t", baseUrl })).rejects.toThrow(
+				"unknown server",
+			);
+		}
+	});
+});
+
 describe("iGPSPORT errors", () => {
 	const errorOf = (promise: Promise<unknown>) =>
 		promise.then(
@@ -129,7 +184,7 @@ describe("iGPSPORT errors", () => {
 		const upload = () =>
 			errorOf(
 				saveIgpsportWorkout(
-					"token",
+					session,
 					{
 						title: "T",
 						description: "",

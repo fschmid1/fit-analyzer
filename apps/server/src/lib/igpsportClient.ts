@@ -1,14 +1,29 @@
+import { createCipheriv } from "node:crypto";
+
 /**
  * iGPSPORT REST access: the custom-workout library behind the iGPSPORT app,
  * which the app and the bike computer load workouts from.
  *
- * iGPSPORT publishes no API. These are the endpoints its own app uses, as
- * documented by https://github.com/jorge-huxley/intervalssync (MIT), for
- * accounts on the international service.
+ * iGPSPORT publishes no API. The workout endpoints are those its own app uses,
+ * as documented by https://github.com/jorge-huxley/intervalssync (MIT). The
+ * sign-in is that of https://app.igpsport.com, for international accounts.
  */
 
-const BASE = "https://prod.en.igpsport.com/service";
-const WORKOUTS = "/mobile/api/WorkOut";
+/** Signs in every international account and names the region holding its data. */
+const SIGN_IN_ORIGIN = "https://prod.global.igpsport.com";
+/**
+ * The web app's own client id and password key. Both ship in its public
+ * script, so they are part of the request format and protect nothing.
+ */
+const SIGN_IN_CLIENT = {
+	grant_type: "password",
+	scope:
+		"openid offline_access mobile.api user.api device.api activity.api IdentityServerApi",
+	client_id: "qiwu.mobile",
+	client_secret: "0d9b5544-6871-2999-13a9-59198788054b",
+};
+const PASSWORD_KEY = Buffer.from("c6707611ca7d4b9a2918f44292b44135", "hex");
+const WORKOUTS = "/service/mobile/api/WorkOut";
 const TIMEOUT_MS = 30_000;
 const PAGE_SIZE = 50;
 /** A backstop against a list endpoint that ignores the page number. */
@@ -55,6 +70,12 @@ export interface IgpsportLibraryEntry {
 	totalTime: number;
 }
 
+/** A signed-in account: its token, and the server that holds its library. */
+export interface IgpsportSession {
+	token: string;
+	origin: string;
+}
+
 /** iGPSPORT refused the stored email or password. */
 export class IgpsportAuthError extends Error {}
 
@@ -70,12 +91,18 @@ interface Envelope {
 	data?: unknown;
 }
 
+/** The sign-in answers in OAuth style, and only its errors have a code. */
+interface SignInReply extends Envelope {
+	access_token?: unknown;
+	baseUrl?: unknown;
+}
+
 async function call(
 	label: string,
-	path: string,
+	url: string,
 	init: RequestInit,
 ): Promise<{ status: number; body: Envelope }> {
-	const res = await fetch(`${BASE}${path}`, {
+	const res = await fetch(url, {
 		...init,
 		signal: AbortSignal.timeout(TIMEOUT_MS),
 	});
@@ -86,19 +113,44 @@ async function call(
 	return { status: res.status, body };
 }
 
-/** Sign in and return the bearer token for the calls below. */
+function encryptPassword(password: string): string {
+	const cipher = createCipheriv("aes-128-ecb", PASSWORD_KEY, null);
+	return cipher.update(password, "utf8", "hex") + cipher.final("hex");
+}
+
+/** The account's regional server. Never send its token outside iGPSPORT. */
+function regionOrigin(baseUrl: unknown): string {
+	// The web app stays on the global server when no region is named.
+	if (baseUrl == null || baseUrl === "") return SIGN_IN_ORIGIN;
+	const url = URL.parse(String(baseUrl));
+	if (url?.protocol !== "https:" || !url.hostname.endsWith(".igpsport.com")) {
+		throw new Error("iGPSPORT sign-in named an unknown server");
+	}
+	return url.origin;
+}
+
+/** Sign in and return the session for the calls below. */
 export async function loginToIgpsport(
 	username: string,
 	password: string,
-): Promise<string> {
-	const { status, body } = await call("sign-in", "/auth/account/login", {
-		method: "POST",
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ appId: "igpsport-web", username, password }),
-	});
-	const token = (body.data as { access_token?: unknown } | null | undefined)
-		?.access_token;
-	if (typeof token === "string" && token) return token;
+): Promise<IgpsportSession> {
+	const { status, body } = await call(
+		"sign-in",
+		`${SIGN_IN_ORIGIN}/service/web-gateway/account/oauth2/tokenForWeb`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json", "Accept-Language": "en" },
+			body: JSON.stringify({
+				...SIGN_IN_CLIENT,
+				userName: username,
+				password: encryptPassword(password),
+			}),
+		},
+	);
+	const { access_token: token, baseUrl } = body as SignInReply;
+	if (typeof token === "string" && token) {
+		return { token, origin: regionOrigin(baseUrl) };
+	}
 
 	const message = `iGPSPORT sign-in failed: ${body.message || `HTTP ${status}`}`;
 	// Anything else (outage, rate limit, blocked request) may pass by itself,
@@ -109,19 +161,23 @@ export async function loginToIgpsport(
 }
 
 async function workoutCall(
-	token: string,
+	{ token, origin }: IgpsportSession,
 	label: string,
 	path: string,
 	body?: unknown,
 ): Promise<unknown> {
-	const { status, body: envelope } = await call(label, `${WORKOUTS}${path}`, {
-		method: body === undefined ? "GET" : "POST",
-		headers: {
-			Authorization: `Bearer ${token}`,
-			"Content-Type": "application/json",
+	const { status, body: envelope } = await call(
+		label,
+		`${origin}${WORKOUTS}${path}`,
+		{
+			method: body === undefined ? "GET" : "POST",
+			headers: {
+				Authorization: `Bearer ${token}`,
+				"Content-Type": "application/json",
+			},
+			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 		},
-		...(body === undefined ? {} : { body: JSON.stringify(body) }),
-	});
+	);
 	if (status >= 400 || envelope.code !== 0) {
 		const message = `iGPSPORT ${label} failed: ${envelope.message || `HTTP ${status}`}`;
 		// After a server error the request may still have been carried out.
@@ -137,12 +193,12 @@ async function workoutCall(
  * return part of it: a workout missing here would be uploaded again.
  */
 export async function listIgpsportWorkouts(
-	token: string,
+	session: IgpsportSession,
 ): Promise<Map<number, IgpsportLibraryEntry>> {
 	const library = new Map<number, IgpsportLibraryEntry>();
 	for (let page = 1; page <= MAX_PAGES; page++) {
 		const data = await workoutCall(
-			token,
+			session,
 			"workout list",
 			`/CustomWorkout?PageIndex=${page}&PageSize=${PAGE_SIZE}`,
 		);
@@ -187,11 +243,11 @@ function readPage(data: unknown): { items: ListItem[]; total: number | null } {
 
 /** Create a workout, or replace the one with `existingId`. Returns its id. */
 export async function saveIgpsportWorkout(
-	token: string,
+	session: IgpsportSession,
 	workout: IgpsportWorkout,
 	existingId: number | null,
 ): Promise<number> {
-	const data = (await workoutCall(token, "upload", "/EditCustomWorkOut", {
+	const data = (await workoutCall(session, "upload", "/EditCustomWorkOut", {
 		data: {
 			...workout,
 			structure: withUuids(workout.structure),
@@ -206,11 +262,11 @@ export async function saveIgpsportWorkout(
 }
 
 export async function deleteIgpsportWorkout(
-	token: string,
+	session: IgpsportSession,
 	id: number,
 ): Promise<void> {
 	// Known clients disagree on whether the id goes in the query or the body.
-	await workoutCall(token, "delete", `/CustomWorkOutDel?id=${id}`, { id });
+	await workoutCall(session, "delete", `/CustomWorkOutDel?id=${id}`, { id });
 }
 
 function withUuids(steps: IgpsportStep[]): IgpsportStep[] {

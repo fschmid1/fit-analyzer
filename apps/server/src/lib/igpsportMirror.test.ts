@@ -1,5 +1,6 @@
 import "./testAppDb.js";
 import { afterAll, beforeEach, describe, expect, it } from "bun:test";
+import { createDecipheriv } from "node:crypto";
 import type { IntervalsIcuEvent } from "./intervalsIcuClient.js";
 
 const { db } = await import("../db.js");
@@ -41,6 +42,12 @@ const ok = (data: unknown) => Response.json({ code: 0, message: "", data });
 const refuse = (message: string, code = 1, status = 200) =>
 	Response.json({ code, message }, { status });
 
+const decryptPassword = (hex: string) => {
+	const key = Buffer.from("c6707611ca7d4b9a2918f44292b44135", "hex");
+	const decipher = createDecipheriv("aes-128-ecb", key, null);
+	return decipher.update(hex, "hex", "utf8") + decipher.final("utf8");
+};
+
 async function fakeFetch(input: string, init: RequestInit): Promise<Response> {
 	const url = new URL(input);
 	const body = init.body ? JSON.parse(String(init.body)) : null;
@@ -55,13 +62,17 @@ async function fakeFetch(input: string, init: RequestInit): Promise<Response> {
 			}),
 		);
 	}
-	if (url.pathname.endsWith("/account/login")) {
+	if (url.pathname.endsWith("/account/oauth2/tokenForWeb")) {
 		logins += 1;
 		if (signInReply) return signInReply();
-		return body.password === password
-			? ok({ access_token: "token" })
+		return decryptPassword(body.password) === password
+			? Response.json({
+					access_token: "token",
+					baseUrl: "https://prod.eu.igpsport.com",
+				})
 			: refuse("Password error", 1002, 403);
 	}
+	expect(url.hostname).toBe("prod.eu.igpsport.com");
 	expect(new Headers(init.headers).get("Authorization")).toBe("Bearer token");
 	if (url.pathname.endsWith("/CustomWorkout")) {
 		if (listBroken) return refuse("busy");
