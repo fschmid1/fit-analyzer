@@ -120,8 +120,10 @@ username and latest HRV and sleep times. Add the points marked "look".
       username in the web app; the refresh token should be `yes`.
 - [ ] **Token refresh**: PASS.
 - [ ] **API call /api/me**: PASS with your username.
-- [ ] **HealthKit read**: allow both types when asked. "No samples" can mean
-      denied access or no data.
+- [ ] **HealthKit read**: switch on both types when asked, tap Continue, and on
+      iOS 27 also choose how much history to share. "No samples" can mean denied
+      access or no data. If it says "No source with bundle identifier" right
+      after a reinstall, run it again.
 - [ ] **HealthKit background delivery**: tap Enable, leave the app without
       force-quitting it, and look the next day whether "Last background wake"
       still says never.
@@ -140,6 +142,9 @@ username and latest HRV and sleep times. Add the points marked "look".
   `-H 'Authorization: Bearer <token>'` if the server needs one.)
 - [ ] **Auto-refresh**: note the "Expires" date under Signing. *Look* after 5 to 7
       days: it should have moved, without the USB cable.
+
+In the simulator every probe passes except background refresh, which simulators
+do not support. A failure on the phone therefore points at signing or setup.
 
 If Signing lacks HealthKit or the App Group, or the install itself fails, report
 that first: the next test is installing from Xcode with the same Apple ID.
