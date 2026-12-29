@@ -20,7 +20,7 @@ struct ToolCallCard: View {
                     if isRunning {
                         ProgressView().controlSize(.small)
                     } else {
-                        Image(systemName: style.icon).foregroundStyle(style.color).frame(width: 20)
+                        Image(systemName: style.icon).foregroundStyle(style.color).frame(minWidth: 20)
                     }
                     Text(style.label).fontWeight(.medium)
                     if isError {

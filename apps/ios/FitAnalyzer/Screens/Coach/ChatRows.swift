@@ -132,7 +132,7 @@ struct ThinkingBlock: View {
                 withAnimation(.snappy) { isExpanded.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    Image(systemName: "brain").frame(width: 20)
+                    Image(systemName: "brain").frame(minWidth: 20)
                     Text(isThinking ? "Thinking" : "Reasoning")
                     if isThinking { WaitingDots() }
                     Spacer(minLength: 0)

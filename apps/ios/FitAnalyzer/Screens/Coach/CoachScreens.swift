@@ -101,8 +101,11 @@ struct CoachScreen: View {
                 if !Task.isCancelled { draftProblem = error.localizedDescription }
             }
         } else if isReady, !coach.hasOpenedChat {
-            // The setup comes first for an athlete who never did it.
-            if coach.threads?.isEmpty == true, coach.isOnboarded == false { return }
+            if coach.isOnboarded == false {
+                // The setup comes first for an athlete who never did it. The
+                // list may be an old one from the cache.
+                guard (try? await coach.threadsSource.refresh()) != nil, coach.threads?.isEmpty == false else { return }
+            }
             coach.hasOpenedChat = true
             // Without a connection the list is still worth reading.
             guard let thread = try? await coach.freshThread(), !Task.isCancelled else { return }

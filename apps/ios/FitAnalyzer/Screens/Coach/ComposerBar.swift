@@ -34,7 +34,9 @@ struct ComposerBar: View {
                 attachMenu
                 modelButton
                 Spacer(minLength: 8)
-                if isRunning { stopButton } else { sendButton }
+                Group { if isRunning { stopButton } else { sendButton } }
+                    // Larger, they would not fit their round corner.
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
         }
         .background(Color(.secondarySystemBackground), in: .rect(cornerRadius: 22))
