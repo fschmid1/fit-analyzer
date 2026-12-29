@@ -11,7 +11,11 @@ struct RootView: View {
         case .signedOut:
             SignInScreen()
         case .signedIn, .expired:
-            if let connection = app.connection { MainTabs(connection: connection) }
+            if let connection = app.connection {
+                // Another account gets new screens, without anything loaded
+                // or typed before.
+                MainTabs(connection: connection).id(connection.id)
+            }
         }
     }
 }

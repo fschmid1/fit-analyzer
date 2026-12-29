@@ -18,6 +18,8 @@ struct SignInButton: View {
                     try await app.signIn(using: webAuthenticationSession)
                 } catch ASWebAuthenticationSessionError.canceledLogin {
                     // The user closed the sheet.
+                } catch is CancellationError {
+                    // Signed out, or in from elsewhere, while the sheet was open.
                 } catch {
                     problem = error.localizedDescription
                 }

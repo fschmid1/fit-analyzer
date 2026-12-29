@@ -35,7 +35,8 @@ struct CoachScreen: View {
         .toolbar {
             if coach.threads != nil, coach.isOnboarded == true || coach.threads?.isEmpty == false {
                 Button("New chat", systemImage: "square.and.pencil") {
-                    actions.run { open(try await coach.createThread()) }
+                    let router = app.router
+                    actions.run { open(try await coach.createThread(), in: router) }
                 }
             }
         }
@@ -75,7 +76,7 @@ struct CoachScreen: View {
     }
 
     private func menu(_ thread: TrainerThread) -> some View {
-        ThreadMenu(thread: thread, coach: coach, actions: actions) { open($0) }
+        ThreadMenu(thread: thread, coach: coach, actions: actions) { [router = app.router] in open($0, in: router) }
     }
 
     // MARK: - Opening chats
@@ -88,15 +89,16 @@ struct CoachScreen: View {
     private var isReady: Bool { coach.threads != nil && coach.isOnboarded != nil }
 
     private func openChat() async {
-        if let draft = app.router.chatDraft {
+        let router = app.router
+        if let draft = router.chatDraft {
             do {
                 let thread = try await coach.freshThread()
                 // Another text may have come in the meantime.
-                guard app.router.chatDraft == draft, !Task.isCancelled else { return }
+                guard router.chatDraft == draft, !Task.isCancelled else { return }
                 coach.chat(thread.id).composer.text = draft
-                app.router.chatDraft = nil
+                router.chatDraft = nil
                 coach.hasOpenedChat = true
-                open(thread)
+                open(thread, in: router)
             } catch {
                 if !Task.isCancelled { draftProblem = error.localizedDescription }
             }
@@ -109,22 +111,25 @@ struct CoachScreen: View {
             coach.hasOpenedChat = true
             // Without a connection the list is still worth reading.
             guard let thread = try? await coach.freshThread(), !Task.isCancelled else { return }
-            open(thread)
+            open(thread, in: router)
         }
     }
 
-    private func open(_ thread: TrainerThread) {
-        guard app.router[path: .coach].isEmpty else { return }
-        app.router[path: .coach] = [.thread(thread.id)]
+    /// `router` is the one from before the request: another account that signs
+    /// in meanwhile gets its own.
+    private func open(_ thread: TrainerThread, in router: Router) {
+        guard router[path: .coach].isEmpty else { return }
+        router[path: .coach] = [.thread(thread.id)]
     }
 
     private func finishSetup(prompt: String, model: String?) async throws {
+        let router = app.router
         let thread = try await coach.createThread(name: "Cycling Coach Plan", model: model)
         let chat = coach.chat(thread.id)
         chat.composer.text = prompt
         chat.send()
         coach.hasOpenedChat = true
-        open(thread)
+        open(thread, in: router)
     }
 }
 

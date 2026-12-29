@@ -27,18 +27,20 @@ final class CoachStore {
     @ObservationIgnored let library: FitLibrary
     @ObservationIgnored private let client: APIClient
     @ObservationIgnored private let runs: CoachRuns
+    @ObservationIgnored private let exports: ExportedFiles
     @ObservationIgnored private var chats: [String: ChatModel] = [:]
     @ObservationIgnored private var favoritesSave: Task<Void, any Error>?
     private static let keptChats = 8
 
-    init(client: APIClient, library: FitLibrary, runs: CoachRuns) {
+    init(client: APIClient, library: FitLibrary, runs: CoachRuns, exports: ExportedFiles) {
         self.client = client
         self.library = library
         self.runs = runs
+        self.exports = exports
         images = AttachmentImages(client: client)
     }
 
-    /// For another account.
+    /// Ends everything here for good, for a sign-out.
     func reset() {
         for chat in chats.values { chat.detach() }
         chats = [:]
@@ -138,15 +140,10 @@ final class CoachStore {
     }
 
     /// The thread as a Markdown file to share.
-    func export(_ thread: TrainerThread) async throws -> URL {
+    func export(_ thread: TrainerThread) async throws -> ExportedFile {
         let response = try await client.send(API.Trainer.exportThread(thread.id))
         let name = exportFilename(contentDisposition: response.contentDisposition) ?? "thread-\(thread.id).md"
-        let folder = URL.temporaryDirectory.appending(path: "Export", directoryHint: .isDirectory)
-        try? FileManager.default.removeItem(at: folder)
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let file = folder.appending(path: name)
-        try response.data.write(to: file, options: .completeFileProtection)
-        return file
+        return try exports.write(response.data, name: name)
     }
 
     private func add(_ thread: TrainerThread) {

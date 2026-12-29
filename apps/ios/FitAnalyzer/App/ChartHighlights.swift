@@ -2,7 +2,7 @@ import FitAPI
 import Observation
 
 /// Parts of a ride the coach pointed out, for the chart of that ride. They last
-/// as long as the app runs.
+/// as long as the app runs, or until the account changes.
 @MainActor @Observable
 final class ChartHighlights {
     private var all: [ChartHighlight] = []
@@ -18,6 +18,4 @@ final class ChartHighlights {
     }
 
     func highlights(of activityId: String) -> [ChartHighlight] { all.filter { $0.activityId == activityId } }
-
-    func reset() { all = [] }
 }

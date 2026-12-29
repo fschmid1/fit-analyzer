@@ -1,7 +1,6 @@
 import FitAPI
 import FitCore
 import SwiftUI
-import UIKit
 
 /// What can be done with a whole thread. The list and the open chat offer the
 /// same, so the dialogs live here.
@@ -10,14 +9,9 @@ final class ThreadActions {
     fileprivate var renaming: TrainerThread?
     fileprivate var newName = ""
     fileprivate var deleting: TrainerThread?
-    fileprivate var exported: ExportedThread?
+    fileprivate var exported: ExportedFile?
     fileprivate var notice: String?
     var problem: String?
-
-    fileprivate struct ExportedThread: Identifiable {
-        let id = UUID()
-        let file: URL
-    }
 
     func run(_ action: @escaping @MainActor () async throws -> Void) {
         Task {
@@ -46,7 +40,7 @@ struct ThreadMenu: View {
             actions.run { open(try await coach.fork(thread)) }
         }
         Button("Export", systemImage: "square.and.arrow.up") {
-            actions.run { actions.exported = .init(file: try await coach.export(thread)) }
+            actions.run { actions.exported = try await coach.export(thread) }
         }
         let isCompacting = coach.compacting.contains(thread.id)
         Button(isCompacting ? "Compacting…" : "Compact", systemImage: "arrow.down.right.and.arrow.up.left") {
@@ -104,7 +98,7 @@ private struct ThreadDialogs: ViewModifier {
                 Text(actions.notice ?? "")
             }
             .problemAlert($actions.problem)
-            .sheet(item: $actions.exported) { ShareSheet(file: $0.file).presentationDetents([.medium, .large]) }
+            .shareSheet($actions.exported)
     }
 
     private func isShown<Value>(_ value: ReferenceWritableKeyPath<ThreadActions, Value?>) -> Binding<Bool> {
@@ -114,14 +108,4 @@ private struct ThreadDialogs: ViewModifier {
             if !$0 { actions[keyPath: value] = nil }
         }
     }
-}
-
-private struct ShareSheet: UIViewControllerRepresentable {
-    let file: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [file], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

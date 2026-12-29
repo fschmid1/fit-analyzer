@@ -17,7 +17,8 @@ enum Route: Hashable {
 }
 
 /// Where the user is. It outlives the views, so a link that arrives before
-/// sign-in or during a cold start is still the place shown afterwards.
+/// sign-in or during a cold start is still the place shown afterwards. Every
+/// account gets a new one, so what still runs for the last one moves nobody.
 @MainActor @Observable
 final class Router {
     var tab = AppTab.activities
@@ -58,14 +59,6 @@ final class Router {
     func discuss(_ draft: String) {
         chatDraft = draft
         show(.coach)
-    }
-
-    /// Back to the start, for a sign-out.
-    func reset() {
-        tab = .activities
-        planDate = nil
-        chatDraft = nil
-        paths = [:]
     }
 
     private func show(_ tab: AppTab, _ path: [Route] = []) {
