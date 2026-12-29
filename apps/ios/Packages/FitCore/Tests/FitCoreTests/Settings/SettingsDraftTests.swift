@@ -113,11 +113,10 @@ extension UserSettingsResponse {
         waxedChainReminder: WaxedChainReminderSettings(
             enabled: false, thresholdKm: 300, ntfyTopic: "", accumulatedKm: 0, remainingKm: 300),
         coachModel: CoachModelSettings(coachModel: "m"), coachVerbosity: .concise, coachInstructions: "",
-        coachOnboarded: true, favoriteModels: [], openwearables: OpenwearablesSettings(),
+        coachOnboarded: true, favoriteModels: [],
         planRefresh: PlanRefreshSettings(enabled: false, lastStatus: PlanRefreshStatus(rawValue: "never")),
         proactive: ProactiveSettings(
             enabled: true, kinds: ProactiveKinds(rideDebrief: true, readiness: true, missedWorkout: true), push: true,
             quietStart: "22:00", quietEnd: "07:00", maxPushesPerDay: 2),
-        healthAutoExport: HealthAutoExportSettings(configured: false, healthSource: .openwearables),
         athleteProfile: AthleteProfile(focusAreas: []), stravaAutoDescription: .off)
 }

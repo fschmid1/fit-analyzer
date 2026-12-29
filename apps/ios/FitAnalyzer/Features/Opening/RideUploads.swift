@@ -23,14 +23,16 @@ final class RideUploads: AccountFeature {
 
     @ObservationIgnored private weak var app: AppModel?
     @ObservationIgnored private let files: WaitingRides
+    @ObservationIgnored private let lock: AppLock
     /// Files are taken in the order they came.
     @ObservationIgnored private var adding: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
     /// Where the athlete was when the last file came.
     @ObservationIgnored private var place: Place?
 
-    init(app: AppModel, folder: URL = WaitingRides.defaultFolder) {
+    init(app: AppModel, folder: URL = WaitingRides.defaultFolder, lock: AppLock = .shared) {
         self.app = app
+        self.lock = lock
         files = WaitingRides(folder: folder)
         rides = files.load()
     }
@@ -61,6 +63,8 @@ final class RideUploads: AccountFeature {
     }
 
     /// Copies the files at once, because they may be gone or unreadable later.
+    /// Behind the app lock, everything else waits: whoever holds the phone may
+    /// not add rides to the account.
     func add(_ urls: [URL]) {
         guard let app else { return }
         // Nil while the app still starts, which ends before anyone can sign in.
@@ -85,22 +89,29 @@ final class RideUploads: AccountFeature {
 
     private func add(_ url: URL, _ known: Owner?) async {
         do {
-            var ride = try await files.add(copyOf: url, isClaimed: false)
+            let ride = try await files.add(copyOf: url, isClaimed: false)
             guard let app else { return }
             if known == nil { await app.start() }
-            if let connection = (known ?? Owner(app)).connection {
-                // It came for an account that has signed out since.
-                guard app.isCurrent(connection) else { return files.delete(ride.id) }
-                ride.isClaimed = true
-                try? files.save(ride)
-            }
-            place = Place(app.router)
-            rides.append(ride)
-            sendNext()
+            let owner = known ?? Owner(app)
+            lock.whenUnlocked { [self] in take(ride, for: owner, in: app) }
         } catch {
             let text = "“\(url.lastPathComponent)” was not uploaded. \(error.localizedDescription)"
             problem = [problem, text].compactMap(\.self).joined(separator: "\n\n")
         }
+    }
+
+    private func take(_ ride: WaitingRide, for owner: Owner, in app: AppModel) {
+        var ride = ride
+        if let connection = owner.connection {
+            // It came for an account that has signed out since.
+            guard app.isCurrent(connection) else { return files.delete(ride.id) }
+            ride.isClaimed = true
+            // At worst the next launch asks whose it is.
+            try? files.save(ride)
+        }
+        place = Place(app.router)
+        rides.append(ride)
+        sendNext()
     }
 
     // MARK: - Decisions of the athlete

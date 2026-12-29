@@ -26,8 +26,6 @@ export const env = createEnv({
 		OIDC_ISSUER: z.url().optional(),
 		OIDC_AUDIENCE: z.string().optional(),
 		OIDC_PORT: z.coerce.number().default(3002),
-		OW_API_KEY: z.string().optional(),
-		OW_BASE_URL: z.string().optional(),
 	},
 	runtimeEnv: process.env,
 	emptyStringAsUndefined: true,

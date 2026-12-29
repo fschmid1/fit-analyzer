@@ -172,6 +172,22 @@ struct RideUploadsTests {
         #expect(test.server.keys(of: "alex").contains(Self.upload))
     }
 
+    @Test func behindTheAppLockAFileIsKeptButNotSent() async throws {
+        await app.start()
+        try await test.signIn("alex")
+        let lock = await TestApp.closedLock()
+        let uploads = RideUploads(app: app, folder: folder, lock: lock)
+        let url = try file()
+        _ = uploads.open(url)
+        try await wait("It is copied") { filesLeft() == 1 }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(sent == 0)
+        #expect(uploads.rides.isEmpty)
+        await lock.unlock()
+        try await wait("It is stored") { uploads.changes == 1 }
+        #expect(sent == 1)
+    }
+
     @Test func anotherAccountGetsNothingOfTheLast() async throws {
         await app.start()
         try await test.signIn("alex")

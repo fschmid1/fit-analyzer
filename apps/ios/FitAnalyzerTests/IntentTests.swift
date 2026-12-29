@@ -54,6 +54,29 @@ struct IntentTests {
         try await wait("It is sent again") { runs == 2 }
     }
 
+    @Test func behindTheAppLockAQuestionWaitsAndIsSentOnce() async throws {
+        let lock = await TestApp.closedLock()
+        let connection = try test.connection()
+        for _ in 0..<2 { questions.askWhenUnlocked("How?", in: connection, lock: lock) }
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(runs == 0)
+        #expect(!test.server.keys.contains("GET threads/general"))
+        await lock.unlock()
+        try await wait("It is sent") { runs == 1 }
+        try await wait("The run ends") { !connection.coach.chat("t").isRunning }
+        #expect(runs == 1)
+    }
+
+    @Test func aQuestionOfAnAccountThatIsGoneIsNotSent() async throws {
+        let lock = await TestApp.closedLock()
+        questions.askWhenUnlocked("How?", in: try test.connection(), lock: lock)
+        try await test.app.signOut()
+        lock.nothingToProtect()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(runs == 0)
+        #expect(test.app.router.chatDraft == nil)
+    }
+
     @Test func anEmptyQuestionOnlyOpensTheChat() async throws {
         await questions.ask("  ", in: try test.connection())
         #expect(test.app.router[path: .coach] == [.thread("t")])

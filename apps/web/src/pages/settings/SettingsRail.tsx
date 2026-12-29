@@ -40,7 +40,6 @@ function LedLabel({ state }: { state: LedState }) {
 /** Shorter names for the narrow rail; the pane uses the domain's full name. */
 const RAIL_NAMES: Partial<Record<SettingsDomainId, string>> = {
 	calendar: "Calendar",
-	hae: "Health export",
 	zones: "Zones",
 	waxed: "Chain reminder",
 	changelog: "History",
@@ -48,7 +47,7 @@ const RAIL_NAMES: Partial<Record<SettingsDomainId, string>> = {
 
 /** The one-line detail under each rail entry. */
 function useDomainDetails(): Record<SettingsDomainId, string> {
-	const { strava, wahoo, intervalsIcu, igpsport, calendar, hae } =
+	const { strava, wahoo, intervalsIcu, igpsport, calendar, appleHealth } =
 		useIntegrationsStatus().statuses;
 	const { data } = useSettings();
 	const waxed = data?.waxedChainReminder;
@@ -76,15 +75,14 @@ function useDomainDetails(): Record<SettingsDomainId, string> {
 		calendar: calendar?.connected
 			? (calendar.timezone ?? "Connected")
 			: "Not connected",
-		openwearables: data?.openwearables.owUserId ? "User ID set" : "No user ID",
-		hae: hae?.lastSyncAt
-			? parseUtc(hae.lastSyncAt).toLocaleString(undefined, {
+		appleHealth: appleHealth?.lastSyncAt
+			? parseUtc(appleHealth.lastSyncAt).toLocaleString(undefined, {
 					month: "short",
 					day: "numeric",
 					hour: "2-digit",
 					minute: "2-digit",
 				})
-			: "No sync yet",
+			: "No upload yet",
 		profile:
 			profile?.ftp != null
 				? `${profile.ftp} W${hasGoal ? " · goal set" : ""}`

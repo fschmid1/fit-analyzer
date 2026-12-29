@@ -1,13 +1,13 @@
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The window both health sources use for "current" and "7-day" figures. */
+/** The window behind "current" and "7-day" figures. */
 export const HEALTH_CONTEXT_DAYS = 7;
 
 /**
  * Date-only bounds for a rolling health-history window. The lower bound is
  * `days - 1` days before today, so `days: 7` covers today and the six days
- * before it. The upper bound is tomorrow: sources can push data dated a day
- * ahead when their timezone is ahead of the server, and dropping that would
+ * before it. The upper bound is tomorrow: the phone can send a day dated
+ * ahead when its timezone is ahead of the server, and dropping that would
  * lose the most recent night.
  */
 export function healthHistoryDateRange(

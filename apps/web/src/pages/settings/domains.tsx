@@ -52,15 +52,9 @@ export const SETTINGS_DOMAINS: SettingsDomain[] = [
 		group: "Integrations",
 	},
 	{
-		id: "openwearables",
-		name: "OpenWearables",
-		blurb: "Wearable data (RHR, sleep, HRV) for the coach.",
-		group: "Integrations",
-	},
-	{
-		id: "hae",
-		name: "Health Auto Export",
-		blurb: "Apple Health data pushed from your phone.",
+		id: "appleHealth",
+		name: "Apple Health",
+		blurb: "Sleep, heart rate, HRV and workouts from the iOS app.",
 		group: "Integrations",
 	},
 	{

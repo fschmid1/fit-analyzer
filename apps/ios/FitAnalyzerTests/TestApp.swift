@@ -43,5 +43,15 @@ struct TestApp {
         try await wait("The sign-in ends") { app.state == .expired }
     }
 
+    /// An app lock that is closed and opens for everyone who asks.
+    static func closedLock() async -> AppLock {
+        struct Anyone: Authenticator {
+            func authenticate(_ reason: String) async -> AppLock.Answer { .confirmed }
+        }
+        let defaults = UserDefaults(suiteName: UUID().uuidString)!
+        _ = await AppLock(defaults: defaults, authenticator: Anyone()).turn(on: true)
+        return AppLock(defaults: defaults, authenticator: Anyone())
+    }
+
     func connection() throws -> AppModel.Connection { try #require(app.connection) }
 }

@@ -27,14 +27,20 @@ final class Router {
     /// Text for the composer of a new chat. The coach tab takes it and opens
     /// the chat; the athlete still has to send it.
     var chatDraft: String?
+    @ObservationIgnored private let lock: AppLock
     private var paths: [AppTab: [Route]] = [:]
+
+    init(lock: AppLock = .shared) { self.lock = lock }
 
     subscript(path tab: AppTab) -> [Route] {
         get { paths[tab] ?? [] }
         set { paths[tab] = newValue }
     }
 
-    func open(_ link: DeepLink) {
+    /// Behind the app lock, the link waits: opening a check-in marks it read.
+    func open(_ link: DeepLink) { lock.whenUnlocked { self.go(to: link) } }
+
+    private func go(to link: DeepLink) {
         switch link {
         case .activities: show(.activities)
         case .activity(let id): show(.activities, [.activity(id)])
@@ -47,6 +53,11 @@ final class Router {
         case .checkin(let id): show(.inbox, [.checkin(id)])
         case .more: show(.more)
         }
+    }
+
+    /// Whether this check-in is what the athlete looks at.
+    func isShowing(checkin id: String) -> Bool {
+        !lock.isLocked && tab == .inbox && paths[.inbox]?.last == .checkin(id)
     }
 
     /// Opens a screen on top of the current one.

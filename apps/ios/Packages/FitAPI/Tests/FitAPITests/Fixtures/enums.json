@@ -37,11 +37,6 @@
 		"too_long",
 		"error"
 	],
-	"HealthSource": [
-		"openwearables",
-		"health_auto_export",
-		"auto"
-	],
 	"HealthMetricStatus": [
 		"normal",
 		"lower",
@@ -100,6 +95,10 @@
 		"sent",
 		"skipped",
 		"error"
+	],
+	"CheckinPushTarget": [
+		"web",
+		"app"
 	],
 	"CoachVerbosity": [
 		"concise",

@@ -21,7 +21,7 @@ struct AskCoachIntent: AppIntent {
     @MainActor
     func perform() async throws -> some IntentResult {
         let app = AppModel.shared
-        await CoachQuestions(app: app).ask(question ?? "", in: try await app.connectionForIntent())
+        CoachQuestions(app: app).askWhenUnlocked(question ?? "", in: try await app.connectionForIntent())
         return .result()
     }
 }
@@ -55,6 +55,13 @@ final class CoachQuestions: AccountFeature {
         let at: Date
         /// Nil until there is one.
         var threadId: String?
+    }
+
+    /// Behind the app lock, the question waits and is sent once it opens.
+    func askWhenUnlocked(_ question: String, in connection: AppModel.Connection, lock: AppLock = .shared) {
+        lock.whenUnlocked { [self] in
+            Task { if app.isCurrent(connection) { await ask(question, in: connection) } }
+        }
     }
 
     func ask(_ question: String, in connection: AppModel.Connection, now: Date = .now) async {

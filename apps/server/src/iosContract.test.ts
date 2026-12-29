@@ -78,8 +78,7 @@ function createNormalizer() {
 				value.startsWith("2026-03-") ? value : "2026-03-14 10:00:00",
 			)
 			// The Markdown export prints it in the server's locale and timezone.
-			.replace(/Created: [^\\\n]+/g, "Created: 14/03/2026, 10:00:00")
-			.replace(/"apiKey":"[0-9a-f]{32}"/g, '"apiKey":"test-api-key"');
+			.replace(/Created: [^\\\n]+/g, "Created: 14/03/2026, 10:00:00");
 }
 
 // ─── A provider that answers from a script ───────────────────────────────────
@@ -395,7 +394,11 @@ describe("iOS contract", () => {
 			ftp: 256,
 			goalEventName: null,
 			coachVerbosity: "standard",
-			proactive: { kinds: { readiness: false }, maxPushesPerDay: 3 },
+			proactive: {
+				kinds: { readiness: false },
+				maxPushesPerDay: 3,
+				pushOpens: "app",
+			},
 		});
 		await record("Me.settings", "GET", "/me/settings");
 		await record("Me.profileChanges", "GET", "/me/profile-changes");
@@ -594,6 +597,13 @@ describe("iOS contract", () => {
 
 		await record("Plan.get", "GET", "/plan");
 		await record("Plan.getAround", "GET", "/plan?date=2026-03-14");
+		await record("Health.syncStatus", "GET", "/health/sync");
+		await record(
+			"Health.sync",
+			"POST",
+			"/health/sync",
+			typeExamples.HealthSyncBody[0],
+		);
 		await record("Sessions.list", "GET", "/sessions");
 		await record("TrainingState.notes", "GET", "/training-state/notes");
 		const created = await record(
@@ -630,18 +640,6 @@ describe("iOS contract", () => {
 		await record("Google.status", "GET", "/google/status");
 		await record("IntervalsIcu.status", "GET", "/intervals-icu/status");
 		await record("Igpsport.status", "GET", "/igpsport/status");
-		await record(
-			"HealthAutoExport.generateKey",
-			"POST",
-			"/health-auto-export/generate-key",
-		);
-		await record(
-			"HealthAutoExport.status",
-			"GET",
-			"/health-auto-export/status",
-		);
-		await record("HealthAutoExport.clear", "DELETE", "/health-auto-export");
-
 		await expectFixture("chat.sse", normalize(sse));
 		await expectFixture(
 			"recordings.json",

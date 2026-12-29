@@ -57,6 +57,14 @@ describe("me proactive settings", () => {
 		expect(invalidCap.status).toBe(400);
 		expect((await getProactive()).enabled).toBe(false);
 
+		const invalidTarget = await me.request("/settings", {
+			method: "PATCH",
+			headers,
+			body: JSON.stringify({ proactive: { enabled: true, pushOpens: "ntfy" } }),
+		});
+		expect(invalidTarget.status).toBe(400);
+		expect((await getProactive()).enabled).toBe(false);
+
 		const invalidKind = await me.request("/settings", {
 			method: "PATCH",
 			headers,
@@ -80,6 +88,7 @@ describe("me proactive settings", () => {
 					quietStart: "21:00",
 					quietEnd: "06:30",
 					maxPushesPerDay: 4,
+					pushOpens: "app",
 				},
 			}),
 		});
@@ -92,6 +101,7 @@ describe("me proactive settings", () => {
 			quietStart: "21:00",
 			quietEnd: "06:30",
 			maxPushesPerDay: 4,
+			pushOpens: "app",
 		});
 		expect(await getProactive()).toEqual(body.proactive);
 	});
@@ -128,6 +138,7 @@ describe("me proactive settings", () => {
 					quietStart: "00:00",
 					quietEnd: "23:59",
 					maxPushesPerDay: 0,
+					pushOpens: "app",
 				},
 			}),
 		});
@@ -147,8 +158,9 @@ describe("me proactive settings", () => {
 		expect(await res.json()).toEqual({ ok: true });
 		expect(calls).toHaveLength(1);
 		expect(calls[0]?.url).toBe("https://ntfy.test/proactive-test-topic");
-		const title = new Headers(calls[0]?.init?.headers).get("Title");
-		expect(title).toBeTruthy();
+		const sent = new Headers(calls[0]?.init?.headers);
+		expect(sent.get("Title")).toBeTruthy();
+		expect(sent.get("Click")).toBe("fitanalyzer://inbox");
 		const count = db
 			.prepare("SELECT COUNT(*) AS c FROM coach_checkins WHERE user_id = ?")
 			.get(userId) as { c: number };

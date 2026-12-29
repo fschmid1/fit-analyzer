@@ -56,7 +56,7 @@ The coach's structured report on one Activity, with its fixed sections. The web 
 _Avoid_: ride summary, ride report, AI analysis, review (the summary is the recorded data, not the coach's reading of it)
 
 **Cross-training session**:
-A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu as a summary and shown in Activity History beside the rides, with its notes and tags. Read-only and never charted; the coach uses it as load and scheduling context. Distinct from an **Activity**, which is a ride.
+A completed non-ride training session — strength, run, swim, yoga — imported from intervals.icu or Apple Health as a summary and shown in Activity History beside the rides, with its notes and tags. Read-only and never charted; the coach uses it as load and scheduling context. Distinct from an **Activity**, which is a ride.
 _Avoid_: activity, workout, gym log
 
 ### Training state

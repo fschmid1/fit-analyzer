@@ -53,6 +53,11 @@ export const trainingLoadHandler: ToolHandler = async (args, context) => {
 						`Cross-training load included: ${load.crossTrainingLoad} from ${load.crossTrainingSessions} session(s)`,
 					]
 				: []),
+			...(load.sessionsWithoutLoad > 0
+				? [
+						`Not included: ${load.sessionsWithoutLoad} cross-training session(s) without a reported load, so real fatigue may be higher`,
+					]
+				: []),
 			`Current CTL (fitness): ${current.ctl}`,
 			`Current ATL (fatigue): ${current.atl}`,
 			`Current TSB (form): ${current.tsb} — ${current.form}`,

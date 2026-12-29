@@ -261,6 +261,21 @@ describe("proactivePush", () => {
 		expect(h.checkinRepo.getById("u1", "b")?.pushStatus).toBe("error");
 	});
 
+	it("opens the iOS app when the athlete chose it", async () => {
+		// The app's links do not need the address of the web app.
+		const h = setup({ baseUrl: null });
+		h.settingsRepo.update("u1", { pushOpens: "app", maxPushesPerDay: 5 });
+		h.add("a");
+		await h.push.flushPendingPushes("u1");
+		h.add("b");
+		h.add("c");
+		await h.push.flushPendingPushes("u1");
+		expect(h.sent.map((push) => push.message.clickUrl)).toEqual([
+			"fitanalyzer://checkin/a",
+			"fitanalyzer://inbox",
+		]);
+	});
+
 	it("omits the click header when APP_BASE_URL is absent", async () => {
 		const h = setup({ baseUrl: null });
 		h.add("a");

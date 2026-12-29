@@ -5,15 +5,16 @@ import type {
 	AthleteEstimatesResponse,
 	CheckinKind,
 	CheckinPushStatus,
+	CheckinPushTarget,
 	CheckinStatus,
 	CoachCheckin,
 	CoachCheckinsResponse,
 	CoachVerbosity,
 	CrossTrainingSession,
 	GoogleCalendarStatus,
-	HaeStatus,
 	HealthMetricStatus,
-	HealthSource,
+	HealthSyncBody,
+	HealthSyncStatus,
 	HeatmapResponse,
 	IgpsportStatus,
 	IgpsportSyncResult,
@@ -280,7 +281,8 @@ type TypeExamples = {
 	RouteGpxResponse: Cases<RouteGpxResponse>;
 	StravaStatus: Cases<StravaStatus>;
 	WahooStatus: Cases<WahooStatus>;
-	HaeStatus: Cases<HaeStatus>;
+	HealthSyncBody: Cases<HealthSyncBody>;
+	HealthSyncStatus: Cases<HealthSyncStatus>;
 	SyncResult: Cases<SyncResult>;
 	GoogleCalendarStatus: Cases<GoogleCalendarStatus>;
 	IntervalsIcuStatus: Cases<IntervalsIcuStatus>;
@@ -543,7 +545,6 @@ export const typeExamples: TypeExamples = {
 				peak20minPower: 270,
 				totalWork: 2900,
 			},
-			sourceUsed: "health_auto_export",
 			lastSyncAt: ISO,
 			history: [
 				{
@@ -582,7 +583,6 @@ export const typeExamples: TypeExamples = {
 				peak20minPower: null,
 				totalWork: null,
 			},
-			sourceUsed: null,
 			lastSyncAt: null,
 			history: [
 				{
@@ -636,7 +636,6 @@ export const typeExamples: TypeExamples = {
 				peak20minPower: 1,
 				totalWork: 1,
 			},
-			sourceUsed: "openwearables",
 			lastSyncAt: null,
 			history: [],
 			estimatedFtp: null,
@@ -775,9 +774,77 @@ export const typeExamples: TypeExamples = {
 		},
 		{ connected: false },
 	],
-	HaeStatus: [
-		{ configured: true, lastSyncAt: ISO, healthSource: "auto" },
-		{ configured: false },
+	HealthSyncBody: [
+		{
+			days: [
+				{
+					date: "2026-03-14",
+					restingHeartRate: 52,
+					sleepHeartRate: 48.4,
+					morningHeartRate: 46,
+					hrvMs: 71.5,
+					respiratoryRate: 14.2,
+					spo2: 97.5,
+					temperatureC: 35.9,
+					weightKg: 71.4,
+					sleep: {
+						durationMinutes: 435,
+						inBedMinutes: 470.5,
+						stages,
+						start: "2026-03-13T22:10:00.000Z",
+						end: "2026-03-14T06:00:30.000Z",
+					},
+				},
+			],
+			workouts: [
+				{
+					id: "7b1f3c0e-6f0a-4b0e-9d1c-2a5d8c1e4f60",
+					sport: "Run",
+					date: "2026-03-13",
+					startTime: "18:15",
+					durationSeconds: 1800.5,
+					elapsedSeconds: 1900,
+					distanceKm: 5.25,
+					avgHeartRate: 151,
+					maxHeartRate: 172,
+				},
+			],
+			deletedWorkoutIds: ["0d4b1a52-3c5e-4f77-8a10-9b6e7c2d3f41"],
+		},
+		{
+			days: [
+				{
+					date: "2026-03-14",
+					restingHeartRate: null,
+					sleepHeartRate: null,
+					morningHeartRate: null,
+					hrvMs: null,
+					respiratoryRate: null,
+					spo2: null,
+					temperatureC: null,
+					weightKg: null,
+					sleep: null,
+				},
+			],
+			workouts: [
+				{
+					id: "7b1f3c0e-6f0a-4b0e-9d1c-2a5d8c1e4f60",
+					sport: "WeightTraining",
+					date: "2026-03-13",
+					startTime: "18:15",
+					durationSeconds: 1800,
+					elapsedSeconds: 1800,
+					distanceKm: null,
+					avgHeartRate: null,
+					maxHeartRate: null,
+				},
+			],
+			deletedWorkoutIds: [],
+		},
+	],
+	HealthSyncStatus: [
+		{ lastSyncAt: ISO, newestDate: "2026-03-14" },
+		{ lastSyncAt: null, newestDate: null },
 	],
 	SyncResult: [
 		{ imported: 2, updated: 1, skipped: 3, failed: 1, rateLimited: true },
@@ -980,7 +1047,6 @@ export const typeExamples: TypeExamples = {
 			coachInstructions: "Speak plainly.",
 			coachOnboarded: true,
 			favoriteModels: ["z-ai/glm-5.2"],
-			openwearables: { owUserId: "ow-1" },
 			planRefresh: {
 				enabled: true,
 				refreshedWeek: "2026-W11",
@@ -995,12 +1061,7 @@ export const typeExamples: TypeExamples = {
 				quietStart: "22:00",
 				quietEnd: "07:00",
 				maxPushesPerDay: 2,
-			},
-			healthAutoExport: {
-				apiKey: "••••••••",
-				configured: true,
-				healthSource: "auto",
-				lastSyncAt: ISO,
+				pushOpens: "app",
 			},
 			athleteProfile: {
 				ftp: 256,
@@ -1028,7 +1089,6 @@ export const typeExamples: TypeExamples = {
 			coachInstructions: "",
 			coachOnboarded: false,
 			favoriteModels: [],
-			openwearables: { owUserId: null },
 			planRefresh: {
 				enabled: false,
 				refreshedWeek: null,
@@ -1043,12 +1103,7 @@ export const typeExamples: TypeExamples = {
 				quietStart: "22:00",
 				quietEnd: "07:00",
 				maxPushesPerDay: 0,
-			},
-			healthAutoExport: {
-				apiKey: null,
-				configured: false,
-				healthSource: "openwearables",
-				lastSyncAt: null,
+				pushOpens: "web",
 			},
 			athleteProfile: {
 				ftp: null,
@@ -1180,11 +1235,6 @@ export const enumValues: Record<string, string[]> = {
 		too_long: true,
 		error: true,
 	}),
-	HealthSource: all<HealthSource>({
-		openwearables: true,
-		health_auto_export: true,
-		auto: true,
-	}),
 	HealthMetricStatus: all<HealthMetricStatus>({
 		normal: true,
 		lower: true,
@@ -1238,6 +1288,7 @@ export const enumValues: Record<string, string[]> = {
 		skipped: true,
 		error: true,
 	}),
+	CheckinPushTarget: all<CheckinPushTarget>({ web: true, app: true }),
 	CoachVerbosity: all<CoachVerbosity>({
 		concise: true,
 		standard: true,
