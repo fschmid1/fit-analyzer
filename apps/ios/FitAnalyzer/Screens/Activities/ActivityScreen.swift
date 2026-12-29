@@ -97,9 +97,9 @@ private struct RideDetail: View {
         }
         .background(Color(.systemGroupedBackground))
         .onChange(of: document.loadedAt, initial: true) {
-            guard document.loadedAt != nil else { return }
+            guard let loadedAt = document.loadedAt else { return }
             intervals.load(activity)
-            analysis.load(activity)
+            analysis.load(activity, at: loadedAt)
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { analysis.reconnect() }
@@ -107,6 +107,8 @@ private struct RideDetail: View {
         .onAppear {
             analysis.onHighlight = { [highlights = app.highlights] in highlights.add($0) }
             analysis.onProfileChange = { [app] in app.profileChanged() }
+            // Refreshing the ride does not do it when the server is away.
+            analysis.reconnect()
         }
         .onDisappear { analysis.detach() }
         .task(id: scenePhase) { await watchForDebrief() }
