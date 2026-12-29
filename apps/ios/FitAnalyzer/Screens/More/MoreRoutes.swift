@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The screens behind the More tab.
 enum MoreRoute: Hashable {
-    case stats, zones, heatmap, events, settings, integrations
+    case stats, zones, heatmap, events, settings, integrations, appLock
     case event(StravaClubEvent)
     case setting(SettingsPage)
     case integration(Integration)
@@ -22,6 +22,7 @@ struct MoreDestination: View {
         case .event(let event): EventScreen(connection: connection, event: event)
         case .settings: SettingsScreen()
         case .setting(let page): SettingsPageScreen(connection: connection, page: page)
+        case .appLock: AppLockScreen()
         case .integrations: IntegrationsScreen(library: connection.library)
         case .integration(let integration): IntegrationScreen(connection: connection, integration: integration)
         }

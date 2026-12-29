@@ -8,8 +8,6 @@ enum Probe: String, CaseIterable, Codable {
     case health = "HealthKit read"
     case healthDelivery = "HealthKit background delivery"
     case widget = "Shared Keychain and widget"
-    case backgroundRefresh = "Background refresh"
-    case notification = "Local notification"
     case deepLink = "Deep link"
 }
 
