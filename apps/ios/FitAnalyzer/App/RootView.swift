@@ -48,7 +48,7 @@ private struct MainTabs: View {
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
-        case .activity(let id): ActivityScreen(library: connection.library, id: id).id(route)
+        case .activity(let id): ActivityScreen(library: connection.library, runs: connection.coachRuns, id: id).id(route)
         case .thread(let id): ThreadScreen(library: connection.library, runs: connection.coachRuns, id: id).id(route)
         case .checkin(let id): CheckinScreen(library: connection.library, id: id).id(route)
         case .more(let route): MoreDestination(connection: connection, route: route)

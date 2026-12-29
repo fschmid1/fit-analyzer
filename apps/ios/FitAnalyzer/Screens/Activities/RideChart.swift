@@ -245,7 +245,7 @@ private struct TimeAxis: View {
                 Text(elapsedText(tick))
                     .fixedSize()
                     // Labels stay inside at both ends.
-                    .position(x: min(max(x, 16), geometry.size.width - 16), y: 7)
+                    .position(x: min(max(x, 20), geometry.size.width - 20), y: 7)
             }
         }
         .font(.system(size: 10))
