@@ -56,6 +56,24 @@ struct InboxCacheTests {
         #expect(await library.cachedCheckins(of: .readiness)?.value.checkins.map(\.id) == ["a"])
     }
 
+    @Test func everyCountReachesTheDaySummary() async throws {
+        let today = #"{"date":"2026-12-29","plan":{"status":"ready","workouts":[],"tomorrow":[]},"unreadCheckins":2}"#
+        let (client, _) = try StubServer.client([
+            "GET /api/today": (200, today),
+            "GET /api/coach/checkins/unread-count": (200, #"{"unreadCount":1}"#),
+            all: (200, page([checkin("a", "readiness", "read")], unread: 0)),
+        ])
+        let library = FitLibrary(client: client, store: try await FitStore.inMemory())
+        _ = try await library.unreadCheckinCount()
+        #expect(await library.cached(.today) == nil)
+
+        #expect(try await library.refreshToday().value.unreadCheckins == 2)
+        _ = try await library.unreadCheckinCount()
+        #expect(await library.cached(.today)?.value.unreadCheckins == 1)
+        _ = try await library.refreshCheckins()
+        #expect(await library.cached(.today)?.value.unreadCheckins == 0)
+    }
+
     @Test func aFilterStartsFromWhatIsLoaded() async throws {
         let (client, _) = try StubServer.client([
             all: (200, page([checkin("a", "readiness"), checkin("b", "ride_debrief")], unread: 2, next: "c1"))

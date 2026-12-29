@@ -43,6 +43,7 @@
 	"GET /api/strava/routes/:id/gpx",
 	"GET /api/strava/status",
 	"GET /api/strava/webhook",
+	"GET /api/today",
 	"GET /api/trainer/analyze/:activityId",
 	"GET /api/trainer/attachments/:id",
 	"GET /api/trainer/chat/:streamId",

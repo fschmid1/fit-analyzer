@@ -1595,6 +1595,32 @@
 		"responseText": null
 	},
 	{
+		"name": "Today.get",
+		"method": "GET",
+		"path": "/api/today",
+		"requestBody": null,
+		"requestContentType": null,
+		"status": 200,
+		"responseBody": {
+			"date": "2026-03-14",
+			"timezone": "Europe/Berlin",
+			"plan": {
+				"status": "not_connected",
+				"workouts": [],
+				"tomorrow": []
+			},
+			"load": {
+				"ctl": 0.9,
+				"atl": 3.6,
+				"tsb": -2.7,
+				"form": "balanced"
+			},
+			"readiness": null,
+			"unreadCheckins": 0
+		},
+		"responseText": null
+	},
+	{
 		"name": "Sessions.list",
 		"method": "GET",
 		"path": "/api/sessions",

@@ -594,6 +594,7 @@ describe("iOS contract", () => {
 
 		await record("Plan.get", "GET", "/plan");
 		await record("Plan.getAround", "GET", "/plan?date=2026-03-14");
+		await record("Today.get", "GET", "/today");
 		await record("Sessions.list", "GET", "/sessions");
 		await record("TrainingState.notes", "GET", "/training-state/notes");
 		const created = await record(
