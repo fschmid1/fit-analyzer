@@ -6,9 +6,9 @@ let package = Package(
     // macOS only so that `swift test` runs without a simulator.
     platforms: [.iOS(.v17), .macOS(.v14)],
     products: [.library(name: "FitHealth", targets: ["FitHealth"])],
-    dependencies: [.package(path: "../FitAPI")],
+    dependencies: [.package(path: "../FitAPI"), .package(path: "../FitCore")],
     targets: [
-        .target(name: "FitHealth", dependencies: ["FitAPI"]),
+        .target(name: "FitHealth", dependencies: ["FitAPI", "FitCore"]),
         .testTarget(name: "FitHealthTests", dependencies: ["FitHealth"]),
     ]
 )
