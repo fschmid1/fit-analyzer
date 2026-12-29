@@ -69,6 +69,11 @@ final class CheckinNotifications: AccountFeature {
     func update(_ connection: AppModel.Connection, _ moment: UpdateMoment) async {
         guard isOn, moment != .leaving, let app else { return }
         await refreshPermission()
+        if permission == .notDetermined, moment == .active {
+            // The question got lost, or the switch is from before a restore.
+            await centre.askPermission()
+            await refreshPermission()
+        }
         guard app.isCurrent(connection), isOn else { return }
         // What happens while iOS blocks them is not caught up on later.
         guard isAllowed else { return memory = nil }

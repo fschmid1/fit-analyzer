@@ -26,17 +26,21 @@ struct SystemNotifications: NotificationCentre {
     func askPermission() async { _ = try? await center.requestAuthorization(options: [.alert, .sound, .badge]) }
 
     func show(_ notice: CheckinNotice, at date: Date?) async throws {
+        let trigger = date.map {
+            UNTimeIntervalNotificationTrigger(timeInterval: max(1, $0.timeIntervalSinceNow), repeats: false)
+        }
+        try await center.add(
+            UNNotificationRequest(identifier: Self.prefix + notice.checkinId, content: Self.content(notice), trigger: trigger))
+    }
+
+    nonisolated static func content(_ notice: CheckinNotice) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent()
         content.title = notice.title
         content.body = notice.body
         content.sound = .default
         content.threadIdentifier = "checkins"
-        content.userInfo = [Self.linkKey: "\(DeepLink.scheme)://checkin/\(notice.checkinId)"]
-        let trigger = date.map {
-            UNTimeIntervalNotificationTrigger(timeInterval: max(1, $0.timeIntervalSinceNow), repeats: false)
-        }
-        try await center.add(
-            UNNotificationRequest(identifier: Self.prefix + notice.checkinId, content: content, trigger: trigger))
+        content.userInfo = [linkKey: "\(DeepLink.scheme)://checkin/\(notice.checkinId)"]
+        return content
     }
 
     func shownCheckins() async -> [String] {
@@ -59,7 +63,7 @@ struct SystemNotifications: NotificationCentre {
     func setBadge(_ count: Int) async { try? await center.setBadgeCount(count) }
 
     /// Where tapping a notification leads.
-    nonisolated static func link(of content: UNNotificationContent) -> DeepLink? {
-        (content.userInfo[linkKey] as? String).flatMap(URL.init(string:)).flatMap(DeepLink.init(url:))
+    nonisolated static func link(of content: UNNotificationContent) -> URL? {
+        (content.userInfo[linkKey] as? String).flatMap(URL.init(string:))
     }
 }

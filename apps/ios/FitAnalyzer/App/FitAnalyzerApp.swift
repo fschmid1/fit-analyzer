@@ -12,7 +12,7 @@ struct FitAnalyzerApp: App {
             RootView()
                 .environment(app)
                 .task { await app.start() }
-                .onOpenURL(perform: open)
+                .onOpenURL(perform: app.open)
         }
         .onChange(of: scenePhase, initial: true) { _, phase in
             UserDefaults.standard.set(phase != .background, forKey: LogKey.isForeground)
@@ -28,12 +28,6 @@ struct FitAnalyzerApp: App {
             default: break
             }
         }
-    }
-
-    private func open(_ url: URL) {
-        let link = DeepLink(url: url)
-        app.probes.recordDeepLink(url, link)
-        if let link { app.router.open(link) }
     }
 }
 
@@ -57,7 +51,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification
     ) async -> UNNotificationPresentationOptions {
         let link = SystemNotifications.link(of: notification.request.content)
-        if case .checkin(let id) = link, await AppModel.shared.router.isShowing(checkin: id) { return [] }
+        if case .checkin(let id) = link.flatMap(DeepLink.init(url:)), await AppModel.shared.router.isShowing(checkin: id) { return [] }
         return [.banner, .list, .sound]
     }
 
@@ -66,6 +60,6 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         _ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse
     ) async {
         guard let link = SystemNotifications.link(of: response.notification.request.content) else { return }
-        await AppModel.shared.router.open(link)
+        await AppModel.shared.open(link)
     }
 }

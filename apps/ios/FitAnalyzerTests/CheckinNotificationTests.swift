@@ -83,6 +83,18 @@ struct CheckinNotificationTests {
         #expect(centre.log == ["ask", "new", "busy"])
     }
 
+    @Test func tappingLeadsToTheCheckinAlsoBeforeTheStart() throws {
+        let checkin = CoachCheckin(
+            id: "a1b2-c3", kind: .readiness, title: "T", body: "B", toolCalls: [], subject: .date("2026-12-29"),
+            status: .unread, pushStatus: .none, createdAt: Timestamp(noon), localDate: "2026-12-29")
+        let link = try #require(SystemNotifications.link(of: SystemNotifications.content(CheckinNotice(checkin))))
+        let starting = AppModel(defaults: defaults, tokenStorage: InMemoryTokenStorage())
+        #expect(starting.state == .starting)
+        starting.open(link)
+        #expect(starting.router.isShowing(checkin: "a1b2-c3"))
+        #expect(SystemNotifications.link(of: UNMutableNotificationContent()) == nil)
+    }
+
     @Test func overlappingRunsAnnounceOnce() async throws {
         await launch().turn(on: true)
         answer([("new", "12:30", "none", "unread")])
@@ -136,6 +148,17 @@ struct CheckinNotificationTests {
         centre.fails = false
         await app.updateFeatures(.background)
         #expect(Array(centre.shown.keys) == ["new"])
+    }
+
+    @Test func asksAgainWhenTheQuestionGotLost() async throws {
+        centre.status = .notDetermined
+        let feature = launch()
+        await feature.turn(on: true)
+        answer([])
+        await app.updateFeatures(.background)
+        #expect(centre.log == ["ask"])
+        await app.updateFeatures(.active)
+        #expect(centre.log == ["ask", "ask"])
     }
 
     @Test func signingOutLeavesNothing() async throws {

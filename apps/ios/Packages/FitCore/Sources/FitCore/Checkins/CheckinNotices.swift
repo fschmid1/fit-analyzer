@@ -7,7 +7,7 @@ public struct CheckinNotice: Equatable, Sendable {
     public let title: String
     public let body: String
 
-    init(_ checkin: CoachCheckin) {
+    public init(_ checkin: CoachCheckin) {
         checkinId = checkin.id
         title = checkin.title
         body =
