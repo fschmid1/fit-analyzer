@@ -18,6 +18,7 @@ function fakeRepo() {
 		getState: () => null,
 		markDone: mock(() => {}),
 		markError: mock(() => {}),
+		markStopped: () => {},
 		// Newest first, like the real query.
 		listQueued: () =>
 			[...status.entries()]

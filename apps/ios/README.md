@@ -3,19 +3,21 @@
 The native app of [the iOS plan](../../docs/ios-app-plan.md), for one phone and
 installed with Sideloadly under a free Apple ID.
 
-Phase 1 is the foundation: sign-in, API client, coach stream, offline cache, tab
-bar and deep links. The tabs show plain lists; the real screens are Phase 2. The
-probes from Phase 0 are still in the app, under **More > Diagnostics** and on the
-sign-in screen, until the results from the phone are in.
+It has the screens of the web app (Phase 2). HealthKit sync, widgets, the share
+extension and notifications are Phase 3. The probes from Phase 0 are still in the
+app, under **More > Diagnostics** and on the sign-in screen, until the results
+from the phone are in.
 
 ## Structure
 
 | Path | Holds |
 |---|---|
 | `FitAnalyzer/App` | Sign-in state, tabs, navigation and deep links |
-| `FitAnalyzer/Screens` | The tab contents and what they open |
+| `FitAnalyzer/Screens` | The tab contents and what they open, a folder per tab |
+| `FitAnalyzer/Components` | What several screens show: cached content, markdown, tool cards, map, colours |
 | `FitAnalyzer/Diagnostics` | The Phase 0 probes |
 | `Packages/FitAPI` | Models, endpoints, login and token refresh, coach stream |
+| `Packages/FitCore` | Logic without views: ride and plan maths, grouping, markdown, tool results |
 | `Packages/FitStore` | The offline cache and what fills it |
 | `Widgets`, `Shared` | The probe widget and the App Group file it reads |
 
@@ -47,6 +49,13 @@ changes, `bun run test` fails until the fixtures are written again:
 
 ```bash
 UPDATE_IOS_FIXTURES=1 bun test --isolate apps/server/src/iosContract.test.ts
+```
+
+`Packages/FitCore` ports some of the web app's maths. Its tests compare with
+results that web tests export, which works the same way:
+
+```bash
+UPDATE_IOS_FIXTURES=1 bun test --isolate apps/web/src/lib/ios
 ```
 
 Then run the package tests, and fix the Swift side if they fail.
@@ -156,6 +165,13 @@ Traefik labels, for a router without the Authentik middleware:
 - [ ] Always use the same Apple ID and bundle ID, so an update replaces the app.
       A free account gets 3 installed apps and 10 app IDs per 7 days; this app
       uses 2 app IDs.
+
+### 5. In the app
+
+- [ ] Sign in with issuer, client ID and API URL.
+- [ ] Under **More**, enter the **web address**: the `https` address of the web
+      app, not the API URL. Connecting Strava, Wahoo or Google opens it in a
+      browser sheet, where Authentik asks you to sign in once.
 
 ## Probe checklist
 

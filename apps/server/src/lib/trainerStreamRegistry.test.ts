@@ -116,6 +116,31 @@ describe("trainerStreamRegistry", () => {
 		expect(cancelTrainerStream("unknown")).toBe(false);
 	});
 
+	it.each([
+		["waits for the model", (signal: AbortSignal) => signal.throwIfAborted()],
+		["has just sent something", () => {}],
+	])(
+		"marks a run as over when it is stopped while it %s",
+		async (name, end) => {
+			const id = `stream-stop-${name}`;
+			startTrainerStreamProducer(id, USER, undefined, async function* (signal) {
+				yield { type: "RUN_STARTED" } as ProducerChunk;
+				await new Promise((resolve) =>
+					signal.addEventListener("abort", resolve),
+				);
+				end(signal);
+				yield { type: "TEXT_MESSAGE_CONTENT" } as ProducerChunk;
+			});
+			const watching = readAll(createTrainerStreamConsumer(id));
+			await settle();
+			cancelTrainerStream(id);
+
+			const stopped = 'data: {"type":"RUN_STARTED"}\n\ndata: [DONE]\n\n';
+			expect(await watching).toBe(stopped);
+			expect(await readAll(createTrainerStreamConsumer(id))).toBe(stopped);
+		},
+	);
+
 	it("ends a run that outlives its deadline with an error", async () => {
 		startTrainerStreamProducer(
 			"stream-timeout",

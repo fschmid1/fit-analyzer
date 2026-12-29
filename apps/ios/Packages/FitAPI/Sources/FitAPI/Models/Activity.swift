@@ -91,6 +91,21 @@ public struct Interval: Codable, Hashable, Sendable {
         self.normalizedCadence = normalizedCadence
         self.duration = duration
     }
+
+    /// Missing averages are sent as null, because the server stores intervals
+    /// as they come and the web app expects the fields.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(index, forKey: .index)
+        try container.encode(startSeconds, forKey: .startSeconds)
+        try container.encode(endSeconds, forKey: .endSeconds)
+        try container.encode(avgPower, forKey: .avgPower)
+        try container.encode(normalizedPower, forKey: .normalizedPower)
+        try container.encode(avgHeartRate, forKey: .avgHeartRate)
+        try container.encode(avgCadence, forKey: .avgCadence)
+        try container.encode(normalizedCadence, forKey: .normalizedCadence)
+        try container.encode(duration, forKey: .duration)
+    }
 }
 
 /// One sample of a recorded ride.
@@ -276,11 +291,14 @@ public struct HeatmapPoint: Codable, Hashable, Sendable {
 
 public struct HeatmapResponse: Codable, Hashable, Sendable {
     public var points: [HeatmapPoint]
+    /// Where in `points` each ride begins; nil from a server that does not say.
+    public var rideStarts: [Int]?
 
     public init(
-        points: [HeatmapPoint]
+        points: [HeatmapPoint], rideStarts: [Int]? = nil
     ) {
         self.points = points
+        self.rideStarts = rideStarts
     }
 }
 

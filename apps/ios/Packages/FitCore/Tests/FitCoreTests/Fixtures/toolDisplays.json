@@ -1,0 +1,1524 @@
+[
+	{
+		"call": {
+			"id": "call-training_load",
+			"name": "training_load",
+			"arguments": {
+				"days": 42
+			},
+			"status": "done",
+			"result": {
+				"id": "call-training_load",
+				"name": "training_load",
+				"content": "FTP (athlete profile): 260 W\nLookback: last 42 days (42 daily buckets)\nTotal TSS: 1215\nCross-training load included: 351 from 6 session(s)\nCurrent CTL (fitness): 20.7\nCurrent ATL (fatigue): 26.3\nCurrent TSB (form): -5.6 — balanced",
+				"display": {
+					"ftp": 260,
+					"days": 42,
+					"totalTss": 1215,
+					"crossTrainingLoad": 351,
+					"crossTrainingSessions": 6,
+					"dates": [
+						"2026-11-18",
+						"2026-11-19",
+						"2026-11-20",
+						"2026-11-21",
+						"2026-11-22",
+						"2026-11-23",
+						"2026-11-24",
+						"2026-11-25",
+						"2026-11-26",
+						"2026-11-27",
+						"2026-11-28",
+						"2026-11-29",
+						"2026-11-30",
+						"2026-12-01",
+						"2026-12-02",
+						"2026-12-03",
+						"2026-12-04",
+						"2026-12-05",
+						"2026-12-06",
+						"2026-12-07",
+						"2026-12-08",
+						"2026-12-09",
+						"2026-12-10",
+						"2026-12-11",
+						"2026-12-12",
+						"2026-12-13",
+						"2026-12-14",
+						"2026-12-15",
+						"2026-12-16",
+						"2026-12-17",
+						"2026-12-18",
+						"2026-12-19",
+						"2026-12-20",
+						"2026-12-21",
+						"2026-12-22",
+						"2026-12-23",
+						"2026-12-24",
+						"2026-12-25",
+						"2026-12-26",
+						"2026-12-27",
+						"2026-12-28",
+						"2026-12-29"
+					],
+					"tss": [
+						68,
+						0,
+						0,
+						109,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						174,
+						18,
+						0,
+						0,
+						98,
+						0,
+						61,
+						0,
+						68,
+						0,
+						48,
+						0,
+						151,
+						74,
+						0,
+						99,
+						82,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						0,
+						165,
+						0
+					],
+					"ctl": [
+						9.2,
+						9,
+						8.8,
+						11.1,
+						10.9,
+						10.6,
+						10.4,
+						10.1,
+						9.9,
+						9.6,
+						9.4,
+						13.3,
+						13.4,
+						13.1,
+						12.8,
+						14.8,
+						14.4,
+						15.5,
+						15.2,
+						16.4,
+						16,
+						16.8,
+						16.4,
+						19.5,
+						20.8,
+						20.3,
+						22.2,
+						23.6,
+						23,
+						22.5,
+						22,
+						21.5,
+						20.9,
+						20.5,
+						20,
+						19.5,
+						19,
+						18.6,
+						18.2,
+						17.7,
+						21.2,
+						20.7
+					],
+					"atl": [
+						11.7,
+						10.1,
+						8.8,
+						22.1,
+						19.2,
+						16.6,
+						14.4,
+						12.5,
+						10.8,
+						9.4,
+						8.1,
+						30.2,
+						28.6,
+						24.8,
+						21.5,
+						31.7,
+						27.5,
+						31.9,
+						27.7,
+						33,
+						28.6,
+						31.2,
+						27.1,
+						43.6,
+						47.6,
+						41.3,
+						49,
+						53.4,
+						46.3,
+						40.1,
+						34.8,
+						30.1,
+						26.1,
+						22.6,
+						19.6,
+						17,
+						14.8,
+						12.8,
+						11.1,
+						9.6,
+						30.3,
+						26.3
+					],
+					"tsb": [
+						-2.5,
+						-1.2,
+						0,
+						-11,
+						-8.3,
+						-6,
+						-4.1,
+						-2.4,
+						-1,
+						0.2,
+						1.3,
+						-16.9,
+						-15.2,
+						-11.7,
+						-8.7,
+						-16.9,
+						-13,
+						-16.4,
+						-12.5,
+						-16.6,
+						-12.6,
+						-14.4,
+						-10.7,
+						-24,
+						-26.8,
+						-20.9,
+						-26.8,
+						-29.8,
+						-23.2,
+						-17.6,
+						-12.8,
+						-8.7,
+						-5.2,
+						-2.2,
+						0.3,
+						2.5,
+						4.3,
+						5.8,
+						7.1,
+						8.1,
+						-9.1,
+						-5.6
+					],
+					"current": {
+						"ctl": 20.7,
+						"atl": 26.3,
+						"tsb": -5.6,
+						"form": "balanced"
+					}
+				}
+			}
+		},
+		"web": [
+			"CTL 20.7ATL 26.3TSB -5.6(balanced)",
+			"FTP: 260W · 42d lookback · TSS: 1215 · cross-training: 351 (6)"
+		]
+	},
+	{
+		"call": {
+			"id": "call-power_curve",
+			"name": "power_curve",
+			"arguments": {
+				"activityId": "ride-full"
+			},
+			"status": "done",
+			"result": {
+				"id": "call-power_curve",
+				"name": "power_curve",
+				"content": "Power curve for activity ride-full (2026-12-28) vs all-time bests:\n- 5s: 318 W (best 318 W, 100%)\n- 30s: 294 W (best 294 W, 100%)\n- 60s: 290 W (best 290 W, 100%)\n- 300s: 286 W (best 286 W, 100%)\n- 600s: 262 W (best 275 W, 95%)\n- 1200s: 261 W (best 261 W, 100%)\n- 3600s: 245 W (best 245 W, 100%)",
+				"display": {
+					"activityId": "ride-full",
+					"activityDate": "2026-12-28",
+					"durations": [
+						{
+							"seconds": 5,
+							"current": 318,
+							"allTimeBest": 318,
+							"percentOfBest": 100
+						},
+						{
+							"seconds": 30,
+							"current": 294,
+							"allTimeBest": 294,
+							"percentOfBest": 100
+						},
+						{
+							"seconds": 60,
+							"current": 290,
+							"allTimeBest": 290,
+							"percentOfBest": 100
+						},
+						{
+							"seconds": 300,
+							"current": 286,
+							"allTimeBest": 286,
+							"percentOfBest": 100
+						},
+						{
+							"seconds": 600,
+							"current": 262,
+							"allTimeBest": 275,
+							"percentOfBest": 95
+						},
+						{
+							"seconds": 1200,
+							"current": 261,
+							"allTimeBest": 261,
+							"percentOfBest": 100
+						},
+						{
+							"seconds": 3600,
+							"current": 245,
+							"allTimeBest": 245,
+							"percentOfBest": 100
+						}
+					]
+				}
+			}
+		},
+		"web": [
+			"Power curve · 2026-12-28",
+			"5s",
+			"318W 100%",
+			"30s",
+			"294W 100%",
+			"1m",
+			"290W 100%",
+			"5m",
+			"286W 100%",
+			"10m",
+			"262W 95%",
+			"20m",
+			"261W 100%",
+			"60m",
+			"245W 100%"
+		]
+	},
+	{
+		"call": {
+			"id": "call-weather_history",
+			"name": "weather_history",
+			"arguments": {
+				"date": "2026-12-28",
+				"lat": 52.45,
+				"lng": 13.2
+			},
+			"status": "done",
+			"result": {
+				"id": "call-weather_history",
+				"name": "weather_history",
+				"content": "Historical weather on 2026-12-28 at (52.45, 13.2):\n- High temperature: 6.4°C\n- Low temperature: -1.2°C\n- Feels-like high: 2.9°C\n- Feels-like low: -5.5°C\n- Max humidity: 93%\n- Min humidity: 71%\n- Dew point: 1.8°C\n- Precipitation: 0.6 mm\n- Max wind: 24.1 km/h\n- Dominant wind direction: 252°",
+				"display": {
+					"date": "2026-12-28",
+					"location": {
+						"lat": 52.45,
+						"lng": 13.2
+					},
+					"tempMax": 6.4,
+					"tempMin": -1.2,
+					"feelsLikeMax": 2.9,
+					"feelsLikeMin": -5.5,
+					"humidityMax": 93,
+					"humidityMin": 71,
+					"dewPoint": 1.8,
+					"precip": 0.6,
+					"windMax": 24.1,
+					"windDir": 252,
+					"isForecast": false
+				}
+			}
+		},
+		"web": [
+			"🌧️Weather · 2026-12-28",
+			"High 6.4°C",
+			"Low -1.2°C",
+			"Feels 2.9°C",
+			"Dew 1.8°C",
+			"Humidity 71–93%",
+			"Precip 0.6 mm",
+			"Wind 24.1 km/h W"
+		]
+	},
+	{
+		"call": {
+			"id": "call-zone_analysis",
+			"name": "zone_analysis",
+			"arguments": {
+				"activityId": "ride-full"
+			},
+			"status": "done",
+			"result": {
+				"id": "call-zone_analysis",
+				"name": "zone_analysis",
+				"content": "Zone analysis for activity ride-full (2026-12-28)\nFTP: 260 W, Max HR: 168 bpm\n\nPower Zones:\n  Z1 Recovery: 10m 45s (9%)\n  Z2 Endurance: 63m 8s (53%)\n  Z3 Tempo: 5m 7s (4%)\n  Z4 Threshold: 11m 11s (9%)\n  Z5 VO2max: 25m 21s (21%)\n  Z6 Anaerobic: 3m 28s (3%)\n  Z7 Sprint: 0s (0%)\n  Coasting: 59s (1%)\n\nHeart Rate Zones:\n  Z1 Recovery: 0s (0%)\n  Z2 Endurance: 23s (0%)\n  Z3 Tempo: 66m 42s (56%)\n  Z4 Threshold: 13m 40s (11%)\n  Z5 VO2max: 20m 20s (17%)\n  Z6 Anaerobic: 18m 54s (16%)",
+				"display": {
+					"activityId": "ride-full",
+					"date": "2026-12-28",
+					"ftp": 260,
+					"maxHr": 168,
+					"powerZones": [
+						{
+							"zone": "Z1 Recovery",
+							"seconds": 645,
+							"percent": 9
+						},
+						{
+							"zone": "Z2 Endurance",
+							"seconds": 3788,
+							"percent": 53
+						},
+						{
+							"zone": "Z3 Tempo",
+							"seconds": 307,
+							"percent": 4
+						},
+						{
+							"zone": "Z4 Threshold",
+							"seconds": 671,
+							"percent": 9
+						},
+						{
+							"zone": "Z5 VO2max",
+							"seconds": 1521,
+							"percent": 21
+						},
+						{
+							"zone": "Z6 Anaerobic",
+							"seconds": 208,
+							"percent": 3
+						},
+						{
+							"zone": "Z7 Sprint",
+							"seconds": 0,
+							"percent": 0
+						}
+					],
+					"hrZones": [
+						{
+							"zone": "Z1 Recovery",
+							"seconds": 0,
+							"percent": 0
+						},
+						{
+							"zone": "Z2 Endurance",
+							"seconds": 23,
+							"percent": 0
+						},
+						{
+							"zone": "Z3 Tempo",
+							"seconds": 4002,
+							"percent": 56
+						},
+						{
+							"zone": "Z4 Threshold",
+							"seconds": 820,
+							"percent": 11
+						},
+						{
+							"zone": "Z5 VO2max",
+							"seconds": 1220,
+							"percent": 17
+						},
+						{
+							"zone": "Z6 Anaerobic",
+							"seconds": 1134,
+							"percent": 16
+						}
+					]
+				}
+			}
+		},
+		"web": [
+			"Power zones (FTP: 260W)",
+			"Z1 Recovery10m 45s (9%)",
+			"Z2 Endurance63m 8s (53%)",
+			"Z3 Tempo5m 7s (4%)",
+			"Z4 Threshold11m 11s (9%)",
+			"Z5 VO2max25m 21s (21%)",
+			"Z6 Anaerobic3m 28s (3%)",
+			"Z7 Sprint0s (0%)",
+			"HR zones (Max HR: 168 bpm)",
+			"Z1 Recovery0s (0%)",
+			"Z2 Endurance23s (0%)",
+			"Z3 Tempo66m 42s (56%)",
+			"Z4 Threshold13m 40s (11%)",
+			"Z5 VO2max20m 20s (17%)",
+			"Z6 Anaerobic18m 54s (16%)"
+		]
+	},
+	{
+		"call": {
+			"id": "call-activity_lookup",
+			"name": "activity_lookup",
+			"arguments": {
+				"activityId": "ride-full"
+			},
+			"status": "done",
+			"result": {
+				"id": "call-activity_lookup",
+				"name": "activity_lookup",
+				"content": "Activity ride-full (2026-12-28):\nDuration: 120 min, Distance: 59.36 km\nAvg power: 204 W\nNP: 236 W\nMax power: 321 W\nAvg HR: 144 bpm\nMax HR: 168 bpm\nAvg cadence: 86 rpm\nTotal work: 1466408 kJ\nPeak powers — 5s: 318W, 30s: 294W, 1m: 290W, 5m: 286W, 10m: 262W, 20m: 261W, 60m: 245W",
+				"display": {
+					"id": "ride-full",
+					"date": "2026-12-28",
+					"summary": {
+						"date": "2026-12-28",
+						"totalTimerTime": 7200,
+						"totalDistanceKm": 59.36,
+						"avgPower": 204,
+						"normalizedPower": 236,
+						"maxPower": 321,
+						"avgHeartRate": 144,
+						"maxHeartRate": 168,
+						"avgCadence": 86,
+						"totalWork": 1466408,
+						"locationCity": "Berlin",
+						"locationState": "Berlin",
+						"locationCountry": "Germany",
+						"peak1minPower": 290,
+						"peak5minPower": 286,
+						"peak20minPower": 261
+					},
+					"records": [
+						{
+							"timestamp": "2026-12-28T09:00:00.000Z",
+							"elapsedSeconds": 0,
+							"power": 165,
+							"heartRate": 110,
+							"cadence": 84,
+							"speed": 8.5,
+							"gradient": 0,
+							"lat": 52.45,
+							"lng": 13.312
+						},
+						{
+							"timestamp": "2026-12-28T09:00:01.000Z",
+							"elapsedSeconds": 1,
+							"power": 174,
+							"heartRate": 111,
+							"cadence": 84,
+							"speed": 8.52,
+							"gradient": 0,
+							"lat": 52.45006115315091,
+							"lng": 13.312122129967015
+						}
+					],
+					"intervals": [],
+					"laps": [
+						{
+							"startSeconds": 0,
+							"endSeconds": 1200,
+							"avgPower": 165,
+							"avgHeartRate": 131,
+							"avgCadence": 84
+						},
+						{
+							"startSeconds": 1200,
+							"endSeconds": 2400,
+							"avgPower": 213,
+							"avgHeartRate": 146,
+							"avgCadence": 87
+						},
+						{
+							"startSeconds": 2400,
+							"endSeconds": 3600,
+							"avgPower": 249,
+							"avgHeartRate": 156,
+							"avgCadence": 90
+						},
+						{
+							"startSeconds": 3600,
+							"endSeconds": 4800,
+							"avgPower": 237,
+							"avgHeartRate": 154,
+							"avgCadence": 89
+						},
+						{
+							"startSeconds": 4800,
+							"endSeconds": 6000,
+							"avgPower": 193,
+							"avgHeartRate": 144,
+							"avgCadence": 82
+						},
+						{
+							"startSeconds": 6000,
+							"endSeconds": 7200,
+							"avgPower": 165,
+							"avgHeartRate": 132,
+							"avgCadence": 84
+						}
+					],
+					"peakPowers": {
+						"peak5s": 318,
+						"peak30s": 294,
+						"peak1min": 290,
+						"peak5min": 286,
+						"peak10min": 262,
+						"peak20min": 261,
+						"peak60min": 245
+					}
+				}
+			}
+		},
+		"web": [
+			"Activity · 2026-12-28",
+			"Duration 2h 0m",
+			"Distance 59.36 km",
+			"Avg Power 204W",
+			"NP 236W",
+			"Avg HR 144 bpm",
+			"Peak: 5s=318W · 1m=290W · 5m=286W · 20m=261W · 60m=245W"
+		]
+	},
+	{
+		"call": {
+			"id": "call-event_countdown",
+			"name": "event_countdown",
+			"arguments": {
+				"eventDate": "2027-05-09",
+				"eventName": "Spring Gran Fondo"
+			},
+			"status": "done",
+			"result": {
+				"id": "call-event_countdown",
+				"name": "event_countdown",
+				"content": "Spring Gran Fondo on 2027-05-09:\n- 131 days remaining (18.7 weeks)\n- Suggested phase: Base\n- Guidance: Build aerobic capacity with mostly Zone 2 volume. Add 1-2 short threshold or VO2max sessions per week.",
+				"display": {
+					"eventName": "Spring Gran Fondo",
+					"eventDate": "2027-05-09",
+					"daysRemaining": 131,
+					"weeksRemaining": 18.7,
+					"phase": "Base",
+					"phaseDescription": "Build aerobic capacity with mostly Zone 2 volume. Add 1-2 short threshold or VO2max sessions per week."
+				}
+			}
+		},
+		"web": [
+			"Spring Gran Fondo2027-05-09",
+			"131days(18.7w)",
+			"Base · Build aerobic capacity with mostly Zone 2 volume. Add 1-2 short threshold or VO2max sessions per week."
+		]
+	},
+	{
+		"call": {
+			"id": "call-trend_analysis",
+			"name": "trend_analysis",
+			"arguments": {
+				"metric": "normalizedPower",
+				"days": 90
+			},
+			"status": "done",
+			"result": {
+				"id": "call-trend_analysis",
+				"name": "trend_analysis",
+				"content": "Normalized Power trend (last 90 days, 9 activities):\n- Current: 236.0 W\n- Range: 193.0 W – 248.0 W\n- Trend: stable (+0.34 W/week)\n- R² = 0.004",
+				"display": {
+					"metric": "Normalized Power",
+					"dates": [
+						"2026-10-12",
+						"2026-10-25",
+						"2026-11-21",
+						"2026-11-29",
+						"2026-12-03",
+						"2026-12-07",
+						"2026-12-11",
+						"2026-12-14",
+						"2026-12-28"
+					],
+					"values": [
+						242,
+						210,
+						224,
+						193,
+						205,
+						248,
+						221,
+						236,
+						236
+					],
+					"rollingAvg": [
+						242,
+						226,
+						225.33333333333334,
+						217.25,
+						214.8,
+						220.33333333333334,
+						220.42857142857142,
+						219.57142857142858,
+						223.28571428571428
+					],
+					"trend": {
+						"slope": 0.04797549403473214,
+						"direction": "stable",
+						"r2": 0.004089913811665125,
+						"changePerWeek": 0.335828458243125
+					}
+				}
+			}
+		},
+		"web": [
+			"Normalized Power→ stable",
+			"R\\u00B2 = 0.00 · +0.3/week"
+		]
+	},
+	{
+		"call": {
+			"id": "call-workout_generator",
+			"name": "workout_generator",
+			"arguments": {
+				"focus": "sweet_spot",
+				"durationMinutes": 75
+			},
+			"status": "done",
+			"result": {
+				"id": "call-workout_generator",
+				"name": "workout_generator",
+				"content": "sweet spot workout (61 min) · FTP: 260W\nTraining phase: Build\n\nWarmup: 10 min — Easy spinning, gradual ramp to work intensity\n  Sweet spot interval 1/3: 12 min @ 237W (91% FTP) / 5 min rest\n  Sweet spot interval 2/3: 12 min @ 237W (91% FTP) / 5 min rest\n  Sweet spot interval 3/3: 12 min @ 237W (91% FTP)\nCooldown: 5 min — Easy spinning, gradually decrease effort",
+				"display": {
+					"focus": "sweet spot",
+					"totalDuration": 3660,
+					"ftp": 260,
+					"intervals": [
+						{
+							"description": "Sweet spot interval 1/3",
+							"duration": 720,
+							"targetPower": 237,
+							"targetPowerPercent": 91,
+							"restDuration": 300
+						},
+						{
+							"description": "Sweet spot interval 2/3",
+							"duration": 720,
+							"targetPower": 237,
+							"targetPowerPercent": 91,
+							"restDuration": 300
+						},
+						{
+							"description": "Sweet spot interval 3/3",
+							"duration": 720,
+							"targetPower": 237,
+							"targetPowerPercent": 91,
+							"restDuration": 0
+						}
+					],
+					"warmup": {
+						"duration": 600,
+						"description": "Easy spinning, gradual ramp to work intensity"
+					},
+					"cooldown": {
+						"duration": 300,
+						"description": "Easy spinning, gradually decrease effort"
+					},
+					"phase": "Build"
+				}
+			}
+		},
+		"web": [
+			"sweet spot61min · FTP 260W",
+			"Warmup: 10m — Easy spinning, gradual ramp to work intensity",
+			"1.Sweet spot interval 1/312m @ 237W (91%)ri 5m",
+			"2.Sweet spot interval 2/312m @ 237W (91%)ri 5m",
+			"3.Sweet spot interval 3/312m @ 237W (91%)",
+			"Cooldown: 5m — Easy spinning, gradually decrease effort"
+		]
+	},
+	{
+		"call": {
+			"id": "call-cardiac_drift",
+			"name": "cardiac_drift",
+			"arguments": {
+				"activityId": "ride-full",
+				"minDuration": 300,
+				"powerVariance": 25
+			},
+			"status": "done",
+			"result": {
+				"id": "call-cardiac_drift",
+				"name": "cardiac_drift",
+				"content": "Cardiac drift analysis for activity ride-full (2026-12-28):\n- 0:00–4:59 (5min @ 165W): drift +8.2% — good\n- 5:00–9:59 (5min @ 166W): drift -0.8% — excellent\n- 10:00–14:59 (5min @ 165W): drift -2.5% — excellent\n- 15:00–19:59 (5min @ 165W): drift -1.2% — excellent\n- 20:00–24:59 (5min @ 165W): drift +1.3% — excellent\n- 25:00–29:59 (5min @ 165W): drift +2% — excellent\n- 30:00–34:59 (5min @ 285W): drift +8.2% — good\n- 41:15–46:14 (5min @ 266W): drift +0.1% — excellent\n- 46:15–51:14 (5min @ 255W): drift +22.8% — significant decoupling\n- 52:30–57:29 (5min @ 249W): drift -13.1% — moderate fatigue\n- 57:30–62:29 (5min @ 273W): drift +7.3% — good\n- 65:00–69:59 (5min @ 261W): drift -5.4% — good\n- 70:00–74:59 (5min @ 261W): drift +14.8% — moderate fatigue\n- 76:15–81:14 (5min @ 243W): drift -15.4% — significant decoupling\n- 81:15–86:14 (5min @ 279W): drift +4.4% — excellent\n- 86:15–91:14 (5min @ 165W): drift -8.2% — good\n- 91:15–96:14 (5min @ 165W): drift -1.8% — excellent\n- 96:15–101:14 (5min @ 164W): drift +0.3% — excellent\n- 101:15–106:14 (5min @ 165W): drift +2.4% — excellent\n- 106:15–111:14 (5min @ 165W): drift +1.7% — excellent\n- 111:15–116:14 (5min @ 166W): drift -1.2% — excellent",
+				"display": {
+					"activityId": "ride-full",
+					"blocks": [
+						{
+							"startSeconds": 0,
+							"endSeconds": 299,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.1,
+							"firstHalfRatio": 0.74,
+							"secondHalfRatio": 0.8,
+							"driftPercent": 8.2,
+							"interpretation": "good"
+						},
+						{
+							"startSeconds": 300,
+							"endSeconds": 599,
+							"duration": 300,
+							"avgPower": 166,
+							"powerVariance": 11,
+							"firstHalfRatio": 0.8,
+							"secondHalfRatio": 0.79,
+							"driftPercent": -0.8,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 600,
+							"endSeconds": 899,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.3,
+							"firstHalfRatio": 0.81,
+							"secondHalfRatio": 0.79,
+							"driftPercent": -2.5,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 900,
+							"endSeconds": 1199,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.1,
+							"firstHalfRatio": 0.81,
+							"secondHalfRatio": 0.8,
+							"driftPercent": -1.2,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 1200,
+							"endSeconds": 1499,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.2,
+							"firstHalfRatio": 0.8,
+							"secondHalfRatio": 0.81,
+							"driftPercent": 1.3,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 1500,
+							"endSeconds": 1799,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.2,
+							"firstHalfRatio": 0.79,
+							"secondHalfRatio": 0.81,
+							"driftPercent": 2,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 1800,
+							"endSeconds": 2099,
+							"duration": 300,
+							"avgPower": 285,
+							"powerVariance": 6.5,
+							"firstHalfRatio": 0.54,
+							"secondHalfRatio": 0.59,
+							"driftPercent": 8.2,
+							"interpretation": "good"
+						},
+						{
+							"startSeconds": 2475,
+							"endSeconds": 2774,
+							"duration": 300,
+							"avgPower": 266,
+							"powerVariance": 17.3,
+							"firstHalfRatio": 0.58,
+							"secondHalfRatio": 0.59,
+							"driftPercent": 0.1,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 2775,
+							"endSeconds": 3074,
+							"duration": 300,
+							"avgPower": 255,
+							"powerVariance": 21.9,
+							"firstHalfRatio": 0.58,
+							"secondHalfRatio": 0.72,
+							"driftPercent": 22.8,
+							"interpretation": "significant decoupling"
+						},
+						{
+							"startSeconds": 3150,
+							"endSeconds": 3449,
+							"duration": 300,
+							"avgPower": 249,
+							"powerVariance": 23.4,
+							"firstHalfRatio": 0.65,
+							"secondHalfRatio": 0.57,
+							"driftPercent": -13.1,
+							"interpretation": "moderate fatigue"
+						},
+						{
+							"startSeconds": 3450,
+							"endSeconds": 3749,
+							"duration": 300,
+							"avgPower": 273,
+							"powerVariance": 15.3,
+							"firstHalfRatio": 0.59,
+							"secondHalfRatio": 0.64,
+							"driftPercent": 7.3,
+							"interpretation": "good"
+						},
+						{
+							"startSeconds": 3900,
+							"endSeconds": 4199,
+							"duration": 300,
+							"avgPower": 261,
+							"powerVariance": 20.5,
+							"firstHalfRatio": 0.61,
+							"secondHalfRatio": 0.58,
+							"driftPercent": -5.4,
+							"interpretation": "good"
+						},
+						{
+							"startSeconds": 4200,
+							"endSeconds": 4499,
+							"duration": 300,
+							"avgPower": 261,
+							"powerVariance": 19,
+							"firstHalfRatio": 0.59,
+							"secondHalfRatio": 0.68,
+							"driftPercent": 14.8,
+							"interpretation": "moderate fatigue"
+						},
+						{
+							"startSeconds": 4575,
+							"endSeconds": 4874,
+							"duration": 300,
+							"avgPower": 243,
+							"powerVariance": 24.1,
+							"firstHalfRatio": 0.67,
+							"secondHalfRatio": 0.57,
+							"driftPercent": -15.4,
+							"interpretation": "significant decoupling"
+						},
+						{
+							"startSeconds": 4875,
+							"endSeconds": 5174,
+							"duration": 300,
+							"avgPower": 279,
+							"powerVariance": 11.3,
+							"firstHalfRatio": 0.59,
+							"secondHalfRatio": 0.61,
+							"driftPercent": 4.4,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 5175,
+							"endSeconds": 5474,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.2,
+							"firstHalfRatio": 0.87,
+							"secondHalfRatio": 0.8,
+							"driftPercent": -8.2,
+							"interpretation": "good"
+						},
+						{
+							"startSeconds": 5475,
+							"endSeconds": 5774,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.2,
+							"firstHalfRatio": 0.81,
+							"secondHalfRatio": 0.79,
+							"driftPercent": -1.8,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 5775,
+							"endSeconds": 6074,
+							"duration": 300,
+							"avgPower": 164,
+							"powerVariance": 11.1,
+							"firstHalfRatio": 0.8,
+							"secondHalfRatio": 0.81,
+							"driftPercent": 0.3,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 6075,
+							"endSeconds": 6374,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.2,
+							"firstHalfRatio": 0.79,
+							"secondHalfRatio": 0.81,
+							"driftPercent": 2.4,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 6375,
+							"endSeconds": 6674,
+							"duration": 300,
+							"avgPower": 165,
+							"powerVariance": 11.1,
+							"firstHalfRatio": 0.79,
+							"secondHalfRatio": 0.8,
+							"driftPercent": 1.7,
+							"interpretation": "excellent"
+						},
+						{
+							"startSeconds": 6675,
+							"endSeconds": 6974,
+							"duration": 300,
+							"avgPower": 166,
+							"powerVariance": 11,
+							"firstHalfRatio": 0.8,
+							"secondHalfRatio": 0.79,
+							"driftPercent": -1.2,
+							"interpretation": "excellent"
+						}
+					]
+				}
+			}
+		},
+		"web": [
+			"0:00–4:595m effort165W",
+			"Drift:+8.2%(good)",
+			"5:00–9:595m effort166W",
+			"Drift:-0.8%(excellent)",
+			"10:00–14:595m effort165W",
+			"Drift:-2.5%(excellent)",
+			"15:00–19:595m effort165W",
+			"Drift:-1.2%(excellent)",
+			"20:00–24:595m effort165W",
+			"Drift:+1.3%(excellent)",
+			"25:00–29:595m effort165W",
+			"Drift:+2.0%(excellent)",
+			"30:00–34:595m effort285W",
+			"Drift:+8.2%(good)",
+			"41:15–46:145m effort266W",
+			"Drift:+0.1%(excellent)",
+			"46:15–51:145m effort255W",
+			"Drift:+22.8%(significant decoupling)",
+			"52:30–57:295m effort249W",
+			"Drift:-13.1%(moderate fatigue)",
+			"57:30–62:295m effort273W",
+			"Drift:+7.3%(good)",
+			"65:00–69:595m effort261W",
+			"Drift:-5.4%(good)",
+			"70:00–74:595m effort261W",
+			"Drift:+14.8%(moderate fatigue)",
+			"76:15–81:145m effort243W",
+			"Drift:-15.4%(significant decoupling)",
+			"81:15–86:145m effort279W",
+			"Drift:+4.4%(excellent)",
+			"86:15–91:145m effort165W",
+			"Drift:-8.2%(good)",
+			"91:15–96:145m effort165W",
+			"Drift:-1.8%(excellent)",
+			"96:15–101:145m effort164W",
+			"Drift:+0.3%(excellent)",
+			"101:15–106:145m effort165W",
+			"Drift:+2.4%(excellent)",
+			"106:15–111:145m effort165W",
+			"Drift:+1.7%(excellent)",
+			"111:15–116:145m effort166W",
+			"Drift:-1.2%(excellent)"
+		]
+	},
+	{
+		"call": {
+			"id": "call-ride_recommendation",
+			"name": "ride_recommendation",
+			"arguments": {
+				"availableMinutes": 90,
+				"lat": 52.45,
+				"lng": 13.2,
+				"eventDate": "2027-05-09"
+			},
+			"status": "done",
+			"result": {
+				"id": "call-ride_recommendation",
+				"name": "ride_recommendation",
+				"content": "Recommendation: Sweet spot or threshold intervals\nIntensity: Z3-Z4\nDuration: 90 min\nRationale: Productive fatigue — threshold or sweet spot work is appropriate. Prioritise hydration and consider riding in cooler hours.\nTraining load: CTL 20.7 · ATL 26.3 · TSB -5.6 (balanced)\nTraining phase: Base\nWeather: 6.4°C / -1.2°C, precip 0.6mm, wind 24.1km/h",
+				"display": {
+					"recommendation": "Sweet spot or threshold intervals",
+					"rationale": "Productive fatigue — threshold or sweet spot work is appropriate. Prioritise hydration and consider riding in cooler hours.",
+					"intensity": "Z3-Z4",
+					"duration": 90,
+					"weather": {
+						"tempMax": 6.4,
+						"tempMin": -1.2,
+						"precip": 0.6,
+						"windMax": 24.1
+					},
+					"trainingLoad": {
+						"ctl": 20.7,
+						"atl": 26.3,
+						"tsb": -5.6,
+						"form": "balanced"
+					},
+					"phase": "Base"
+				}
+			}
+		},
+		"web": [
+			"Sweet spot or threshold intervals",
+			"Productive fatigue — threshold or sweet spot work is appropriate. Prioritise hydration and consider riding in cooler hours.",
+			"CTL 20.7ATL 26.3TSB -5.6 (balanced)Phase: Base6.4\\u00B0C0.6mm rain24.1km/h wind"
+		]
+	},
+	{
+		"call": {
+			"id": "call-highlight_chart",
+			"name": "highlight_chart",
+			"arguments": {
+				"activityId": "ride-full",
+				"startSeconds": 1800,
+				"endSeconds": 2280,
+				"label": "First threshold interval"
+			},
+			"status": "done",
+			"result": {
+				"id": "call-highlight_chart",
+				"name": "highlight_chart",
+				"content": "Highlighting 1800s–2280s (First threshold interval) on the chart.",
+				"display": {
+					"activityId": "ride-full",
+					"startSeconds": 1800,
+					"endSeconds": 2280,
+					"label": "First threshold interval",
+					"color": "rgba(139, 92, 246, 0.35)"
+				}
+			}
+		},
+		"web": [
+			"Range:30:00 – 38:00(8m 0s)· First threshold interval→ View on chart"
+		]
+	},
+	{
+		"call": {
+			"id": "call-update_profile",
+			"name": "update_profile",
+			"arguments": {
+				"ftp": 265,
+				"maxHr": 189,
+				"weeklyHours": 8,
+				"goalEventName": "Spring Gran Fondo",
+				"goalEventDate": "2027-05-09",
+				"focusAreas": [
+					"threshold",
+					"climbing"
+				]
+			},
+			"status": "done",
+			"result": {
+				"id": "call-update_profile",
+				"name": "update_profile",
+				"content": "Athlete profile updated:\n- FTP: 265 W\n- Max HR: 189 bpm\n- Goal Event: Spring Gran Fondo on 2027-05-09\n- Weekly Hours: 8",
+				"display": {
+					"updated": [
+						"ftp",
+						"maxHr",
+						"goalEventDate",
+						"goalEventName",
+						"weeklyHours"
+					],
+					"profile": {
+						"ftp": 265,
+						"maxHr": 189,
+						"goalEventDate": "2027-05-09",
+						"goalEventName": "Spring Gran Fondo",
+						"goalDescription": null,
+						"weeklyHours": 8,
+						"focusAreas": [],
+						"location": null
+					}
+				}
+			}
+		},
+		"web": [
+			"FTP: 265 WMax HR: 189 bpm8 h/wkSpring Gran Fondo · 2027-05-09"
+		]
+	},
+	{
+		"call": {
+			"id": "call-set_zones",
+			"name": "set_zones",
+			"arguments": {
+				"powerZones": [
+					{
+						"name": "Z1",
+						"lower": 0,
+						"upper": 146
+					},
+					{
+						"name": "Z2",
+						"lower": 146,
+						"upper": 199
+					},
+					{
+						"name": "Z3",
+						"lower": 199,
+						"upper": 238
+					},
+					{
+						"name": "Z4",
+						"lower": 238,
+						"upper": null
+					}
+				]
+			},
+			"status": "done",
+			"result": {
+				"id": "call-set_zones",
+				"name": "set_zones",
+				"content": "Custom zones saved:\nPower zones:\n  Z1 Recovery: 0–146W\n  Z2 Endurance: 146–199W\n  Z3 Tempo: 199–239W\n  Z4 Threshold: 239–278W\n  Z5 VO2max: 278–318W\n  Z6 Anaerobic: 318–398W\n  Z7 Sprint: 398W+",
+				"display": {
+					"powerZones": [
+						{
+							"name": "Z1 Recovery",
+							"lower": 0,
+							"upper": 146
+						},
+						{
+							"name": "Z2 Endurance",
+							"lower": 146,
+							"upper": 199
+						},
+						{
+							"name": "Z3 Tempo",
+							"lower": 199,
+							"upper": 239
+						},
+						{
+							"name": "Z4 Threshold",
+							"lower": 239,
+							"upper": 278
+						},
+						{
+							"name": "Z5 VO2max",
+							"lower": 278,
+							"upper": 318
+						},
+						{
+							"name": "Z6 Anaerobic",
+							"lower": 318,
+							"upper": 398
+						},
+						{
+							"name": "Z7 Sprint",
+							"lower": 398,
+							"upper": null
+						}
+					],
+					"hrZones": [
+						{
+							"name": "Z1 Recovery",
+							"lower": 0,
+							"upper": 113
+						},
+						{
+							"name": "Z2 Endurance",
+							"lower": 113,
+							"upper": 132
+						},
+						{
+							"name": "Z3 Tempo",
+							"lower": 132,
+							"upper": 151
+						},
+						{
+							"name": "Z4 Threshold",
+							"lower": 151,
+							"upper": 170
+						},
+						{
+							"name": "Z5 VO2max",
+							"lower": 170,
+							"upper": 189
+						},
+						{
+							"name": "Z6 Anaerobic",
+							"lower": 189,
+							"upper": null
+						}
+					],
+					"powerZonesOverridden": false,
+					"hrZonesOverridden": false
+				}
+			}
+		},
+		"web": [
+			"Power:Z1 Recovery: 0–146WZ2 Endurance: 146–199WZ3 Tempo: 199–239WZ4 Threshold: 239–278WZ5 VO2max: 278–318WZ6 Anaerobic: 318–398WZ7 Sprint: 398–nullWHR:Z1 Recovery: 0–113 bpmZ2 Endurance: 113–132 bpmZ3 Tempo: 132–151 bpmZ4 Threshold: 151–170 bpmZ5 VO2max: 170–189 bpmZ6 Anaerobic: 189–null bpm"
+		]
+	},
+	{
+		"call": {
+			"id": "call-reset_zones",
+			"name": "reset_zones",
+			"arguments": {},
+			"status": "done",
+			"result": {
+				"id": "call-reset_zones",
+				"name": "reset_zones",
+				"content": "Custom zones cleared — back to derived defaults.\nPower zones:\n  Z1 Recovery: 0–146W\n  Z2 Endurance: 146–199W\n  Z3 Tempo: 199–239W\n  Z4 Threshold: 239–278W\n  Z5 VO2max: 278–318W\n  Z6 Anaerobic: 318–398W\n  Z7 Sprint: 398W+\nHeart rate zones:\n  Z1 Recovery: 0–113 bpm\n  Z2 Endurance: 113–132 bpm\n  Z3 Tempo: 132–151 bpm\n  Z4 Threshold: 151–170 bpm\n  Z5 VO2max: 170–189 bpm\n  Z6 Anaerobic: 189 bpm+",
+				"display": {
+					"powerZones": [
+						{
+							"name": "Z1 Recovery",
+							"lower": 0,
+							"upper": 146
+						},
+						{
+							"name": "Z2 Endurance",
+							"lower": 146,
+							"upper": 199
+						},
+						{
+							"name": "Z3 Tempo",
+							"lower": 199,
+							"upper": 239
+						},
+						{
+							"name": "Z4 Threshold",
+							"lower": 239,
+							"upper": 278
+						},
+						{
+							"name": "Z5 VO2max",
+							"lower": 278,
+							"upper": 318
+						},
+						{
+							"name": "Z6 Anaerobic",
+							"lower": 318,
+							"upper": 398
+						},
+						{
+							"name": "Z7 Sprint",
+							"lower": 398,
+							"upper": null
+						}
+					],
+					"hrZones": [
+						{
+							"name": "Z1 Recovery",
+							"lower": 0,
+							"upper": 113
+						},
+						{
+							"name": "Z2 Endurance",
+							"lower": 113,
+							"upper": 132
+						},
+						{
+							"name": "Z3 Tempo",
+							"lower": 132,
+							"upper": 151
+						},
+						{
+							"name": "Z4 Threshold",
+							"lower": 151,
+							"upper": 170
+						},
+						{
+							"name": "Z5 VO2max",
+							"lower": 170,
+							"upper": 189
+						},
+						{
+							"name": "Z6 Anaerobic",
+							"lower": 189,
+							"upper": null
+						}
+					],
+					"powerZonesOverridden": false,
+					"hrZonesOverridden": false
+				}
+			}
+		},
+		"web": [
+			"Zones reset to derived defaults"
+		]
+	},
+	{
+		"call": {
+			"id": "call-sync",
+			"name": "sync_training_plan",
+			"arguments": {
+				"workouts": [
+					{
+						"date": "2026-12-30",
+						"focus": "Endurance"
+					}
+				]
+			},
+			"status": "done",
+			"result": {
+				"id": "call-sync",
+				"name": "sync_training_plan",
+				"content": "**Training calendar**\nCreated 2 planned workout(s)",
+				"display": {
+					"targets": [
+						{
+							"target": "google",
+							"created": [
+								{
+									"date": "2026-12-30",
+									"startTime": "17:30",
+									"focus": "Endurance"
+								},
+								{
+									"date": "2027-01-01",
+									"startTime": "09:00",
+									"focus": "Threshold 3x12"
+								}
+							],
+							"updated": [
+								{
+									"date": "2026-12-31",
+									"startTime": "17:30",
+									"focus": "Recovery spin"
+								}
+							],
+							"skipped": [
+								{
+									"date": "2026-12-29",
+									"startTime": "17:30",
+									"focus": "Tempo"
+								}
+							],
+							"overwritten": [
+								{
+									"date": "2027-01-02",
+									"startTime": "08:00",
+									"focus": "Long ride"
+								}
+							],
+							"deleted": 1,
+							"deletedRows": [
+								{
+									"date": "2027-01-03",
+									"startTime": "17:30",
+									"focus": "VO2max 5x4"
+								}
+							],
+							"skippedEdits": 1,
+							"errors": []
+						},
+						{
+							"target": "intervalsIcu",
+							"created": [],
+							"updated": [],
+							"skipped": [],
+							"deleted": 0,
+							"skippedEdits": 0,
+							"errors": [
+								"intervals.icu answered 429"
+							]
+						}
+					],
+					"primary": "google",
+					"errors": [
+						"One target could not be updated"
+					]
+				}
+			}
+		},
+		"web": [
+			"Training plan syncedTraining calendar2 added · 1 updated · 1 removed · 1 overwritten (your edits) · 2 left (started or edited)",
+			"Wed 30 Dec · 17:30 · Endurance",
+			"Fri 1 Jan · 09:00 · Threshold 3x12",
+			"Thu 31 Dec · 17:30 · Recovery spin",
+			"Sat 2 Jan · 08:00 · Long ride",
+			"Sun 3 Jan · 17:30 · VO2max 5x4",
+			"intervals.icu",
+			"intervals.icu answered 429",
+			"One target could not be updated"
+		]
+	},
+	{
+		"call": {
+			"id": "call-remove",
+			"name": "remove_planned_workouts",
+			"arguments": {
+				"fromDate": "2027-01-01",
+				"toDate": "2027-01-07"
+			},
+			"status": "done",
+			"result": {
+				"id": "call-remove",
+				"name": "remove_planned_workouts",
+				"content": "**Training calendar**\nRemoved 2 planned workout(s)",
+				"display": {
+					"targets": [
+						{
+							"target": "google",
+							"removed": [
+								{
+									"date": "2027-01-01",
+									"startTime": "09:00",
+									"focus": "Threshold 3x12"
+								},
+								{
+									"date": "2027-01-02",
+									"startTime": "08:00",
+									"focus": "Long ride"
+								}
+							],
+							"skipped": 1,
+							"overwritten": [
+								{
+									"date": "2027-01-04",
+									"startTime": "17:30",
+									"focus": "Endurance"
+								}
+							]
+						}
+					],
+					"filters": {
+						"fromDate": "2027-01-01",
+						"toDate": "2027-01-07"
+					}
+				}
+			}
+		},
+		"web": [
+			"Planned workouts removedTraining calendar · 2 removed · 1 left (your edits) · 1 overwritten (your edits)",
+			"Fri 1 Jan · 09:00 · Threshold 3x12",
+			"Sat 2 Jan · 08:00 · Long ride",
+			"Mon 4 Jan · 17:30 · Endurance"
+		]
+	}
+]

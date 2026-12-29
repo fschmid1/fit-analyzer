@@ -12,6 +12,8 @@ settings:
 packages:
   FitAPI:
     path: Packages/FitAPI
+  FitCore:
+    path: Packages/FitCore
   FitStore:
     path: Packages/FitStore
 targets:
@@ -27,6 +29,7 @@ targets:
     dependencies:
       - target: Widgets
       - package: FitAPI
+      - package: FitCore
       - package: FitStore
   Widgets:
     type: app-extension
@@ -40,7 +43,8 @@ targets:
   FitAnalyzerTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [FitAnalyzerTests]
+    # The package's server stands in for the real one here, too.
+    sources: [FitAnalyzerTests, Packages/FitAPI/Tests/FitAPITests/StubServer.swift]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: app.fitanalyzer.ios.tests

@@ -1,0 +1,528 @@
+{
+	"days": [
+		{
+			"day": "2026-09-28",
+			"plus45": "2026-11-12",
+			"minus3": "2026-09-25",
+			"index": 0,
+			"isoWeek": "2026-W40",
+			"week": {
+				"key": "2026-W40",
+				"start": "2026-09-28",
+				"end": "2026-10-04"
+			}
+		},
+		{
+			"day": "2026-10-04",
+			"plus45": "2026-11-18",
+			"minus3": "2026-10-01",
+			"index": 6,
+			"isoWeek": "2026-W40",
+			"week": {
+				"key": "2026-W40",
+				"start": "2026-09-28",
+				"end": "2026-10-04"
+			}
+		},
+		{
+			"day": "2026-12-31",
+			"plus45": "2027-02-14",
+			"minus3": "2026-12-28",
+			"index": 3,
+			"isoWeek": "2026-W53",
+			"week": {
+				"key": "2026-W53",
+				"start": "2026-12-28",
+				"end": "2027-01-03"
+			}
+		},
+		{
+			"day": "2027-01-01",
+			"plus45": "2027-02-15",
+			"minus3": "2026-12-29",
+			"index": 4,
+			"isoWeek": "2026-W53",
+			"week": {
+				"key": "2026-W53",
+				"start": "2026-12-28",
+				"end": "2027-01-03"
+			}
+		},
+		{
+			"day": "2027-01-03",
+			"plus45": "2027-02-17",
+			"minus3": "2026-12-31",
+			"index": 6,
+			"isoWeek": "2026-W53",
+			"week": {
+				"key": "2026-W53",
+				"start": "2026-12-28",
+				"end": "2027-01-03"
+			}
+		},
+		{
+			"day": "2027-01-04",
+			"plus45": "2027-02-18",
+			"minus3": "2027-01-01",
+			"index": 0,
+			"isoWeek": "2027-W01",
+			"week": {
+				"key": "2027-W01",
+				"start": "2027-01-04",
+				"end": "2027-01-10"
+			}
+		},
+		{
+			"day": "2024-02-29",
+			"plus45": "2024-04-14",
+			"minus3": "2024-02-26",
+			"index": 3,
+			"isoWeek": "2024-W09",
+			"week": {
+				"key": "2024-W09",
+				"start": "2024-02-26",
+				"end": "2024-03-03"
+			}
+		},
+		{
+			"day": "2025-12-29",
+			"plus45": "2026-02-12",
+			"minus3": "2025-12-26",
+			"index": 0,
+			"isoWeek": "2026-W01",
+			"week": {
+				"key": "2026-W01",
+				"start": "2025-12-29",
+				"end": "2026-01-04"
+			}
+		},
+		{
+			"day": "2021-01-03",
+			"plus45": "2021-02-17",
+			"minus3": "2020-12-31",
+			"index": 6,
+			"isoWeek": "2020-W53",
+			"week": {
+				"key": "2020-W53",
+				"start": "2020-12-28",
+				"end": "2021-01-03"
+			}
+		},
+		{
+			"day": "2020-12-28",
+			"plus45": "2021-02-11",
+			"minus3": "2020-12-25",
+			"index": 0,
+			"isoWeek": "2020-W53",
+			"week": {
+				"key": "2020-W53",
+				"start": "2020-12-28",
+				"end": "2021-01-03"
+			}
+		},
+		{
+			"day": "2026-03-29",
+			"plus45": "2026-05-13",
+			"minus3": "2026-03-26",
+			"index": 6,
+			"isoWeek": "2026-W13",
+			"week": {
+				"key": "2026-W13",
+				"start": "2026-03-23",
+				"end": "2026-03-29"
+			}
+		},
+		{
+			"day": "1969-12-31",
+			"plus45": "1970-02-14",
+			"minus3": "1969-12-28",
+			"index": 2,
+			"isoWeek": "1970-W01",
+			"week": {
+				"key": "1970-W01",
+				"start": "1969-12-29",
+				"end": "1970-01-04"
+			}
+		}
+	],
+	"ftps": [
+		250,
+		263,
+		0,
+		null
+	],
+	"targets": [
+		{
+			"target": {
+				"metric": "power",
+				"pct": 60,
+				"range": null
+			},
+			"label": "60% FTP",
+			"watts": [
+				"150 W",
+				"158 W",
+				null,
+				null
+			]
+		},
+		{
+			"target": {
+				"metric": "power",
+				"pct": 68,
+				"range": {
+					"low": 65,
+					"high": 72
+				}
+			},
+			"label": "65–72% FTP",
+			"watts": [
+				"163–180 W",
+				"171–189 W",
+				null,
+				null
+			]
+		},
+		{
+			"target": {
+				"metric": "power",
+				"pct": 105,
+				"range": {
+					"low": 95,
+					"high": 105
+				}
+			},
+			"label": "95–105% FTP",
+			"watts": [
+				"238–263 W",
+				"250–276 W",
+				null,
+				null
+			]
+		},
+		{
+			"target": {
+				"metric": "power",
+				"pct": 50.5,
+				"range": null
+			},
+			"label": "50.5% FTP",
+			"watts": [
+				"126 W",
+				"133 W",
+				null,
+				null
+			]
+		},
+		{
+			"target": {
+				"metric": "hr",
+				"pct": 80,
+				"range": null
+			},
+			"label": "80% LTHR",
+			"watts": [
+				null,
+				null,
+				null,
+				null
+			]
+		},
+		{
+			"target": {
+				"metric": "pace",
+				"pct": 97.5,
+				"range": {
+					"low": 95,
+					"high": 100
+				}
+			},
+			"label": "95–100% pace",
+			"watts": [
+				null,
+				null,
+				null,
+				null
+			]
+		}
+	],
+	"workouts": [
+		{
+			"steps": [
+				{
+					"kind": "warmup",
+					"durationMinutes": 10,
+					"target": {
+						"metric": "power",
+						"pct": 55,
+						"range": null
+					},
+					"note": null
+				},
+				{
+					"repeat": 4,
+					"steps": [
+						{
+							"kind": "interval",
+							"durationMinutes": 8,
+							"target": {
+								"metric": "power",
+								"pct": 105,
+								"range": null
+							},
+							"note": null
+						},
+						{
+							"kind": "recovery",
+							"durationMinutes": 4,
+							"target": {
+								"metric": "power",
+								"pct": 55,
+								"range": null
+							},
+							"note": null
+						}
+					]
+				},
+				{
+					"kind": "cooldown",
+					"durationMinutes": 5,
+					"target": null,
+					"note": null
+				}
+			],
+			"minutes": 63
+		},
+		{
+			"steps": [
+				{
+					"repeat": 20,
+					"steps": [
+						{
+							"kind": "interval",
+							"durationMinutes": 0.5,
+							"target": null,
+							"note": null
+						},
+						{
+							"kind": "recovery",
+							"durationMinutes": 0.75,
+							"target": null,
+							"note": null
+						}
+					]
+				}
+			],
+			"minutes": 25
+		},
+		{
+			"steps": [
+				{
+					"kind": "free",
+					"durationMinutes": 45.5,
+					"target": null,
+					"note": null
+				}
+			],
+			"minutes": 46
+		},
+		{
+			"steps": [],
+			"minutes": 0
+		}
+	],
+	"minutes": [
+		{
+			"value": 0,
+			"text": "0m"
+		},
+		{
+			"value": 0.4,
+			"text": "0m"
+		},
+		{
+			"value": 45,
+			"text": "45m"
+		},
+		{
+			"value": 59.5,
+			"text": "1h"
+		},
+		{
+			"value": 60,
+			"text": "1h"
+		},
+		{
+			"value": 75,
+			"text": "1h 15m"
+		},
+		{
+			"value": 119.5,
+			"text": "2h"
+		},
+		{
+			"value": -5,
+			"text": "0m"
+		},
+		{
+			"value": 600.2,
+			"text": "10h"
+		}
+	],
+	"drafts": [
+		{
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "ride_debrief",
+				"title": "Ride debrief · Threshold 4×8",
+				"body": "Short.",
+				"toolCalls": [],
+				"subject": {
+					"type": "ride",
+					"rideKey": "strava:123"
+				},
+				"status": "unread",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-12-16T08:00:00.000Z",
+				"localDate": "2026-12-16",
+				"activityId": null,
+				"action": null
+			},
+			"text": "Let's talk about this coach check-in from 2026-12-16:\n\"Ride debrief · Threshold 4×8\"\n\"Short.\"\n\nWhat should I focus on next?"
+		},
+		{
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "ride_debrief",
+				"title": "Ride debrief · Threshold 4×8",
+				"body": "**Ready.** HRV is up.\n\n- Slept 7.5 h\n-  Form +4 \n",
+				"toolCalls": [],
+				"subject": {
+					"type": "ride",
+					"rideKey": "strava:123"
+				},
+				"status": "unread",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-12-16T08:00:00.000Z",
+				"localDate": "2026-12-16",
+				"activityId": null,
+				"action": null
+			},
+			"text": "Let's talk about this coach check-in from 2026-12-16:\n\"Ride debrief · Threshold 4×8\"\n\"**Ready.** HRV is up. - Slept 7.5 h - Form +4\"\n\nWhat should I focus on next?"
+		},
+		{
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "ride_debrief",
+				"title": "Ride debrief · Threshold 4×8",
+				"body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+				"toolCalls": [],
+				"subject": {
+					"type": "ride",
+					"rideKey": "strava:123"
+				},
+				"status": "unread",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-12-16T08:00:00.000Z",
+				"localDate": "2026-12-16",
+				"activityId": null,
+				"action": null
+			},
+			"text": "Let's talk about this coach check-in from 2026-12-16:\n\"Ride debrief · Threshold 4×8\"\n\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n\nWhat should I focus on next?"
+		},
+		{
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "ride_debrief",
+				"title": "Ride debrief · Threshold 4×8",
+				"body": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+				"toolCalls": [],
+				"subject": {
+					"type": "ride",
+					"rideKey": "strava:123"
+				},
+				"status": "unread",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-12-16T08:00:00.000Z",
+				"localDate": "2026-12-16",
+				"activityId": null,
+				"action": null
+			},
+			"text": "Let's talk about this coach check-in from 2026-12-16:\n\"Ride debrief · Threshold 4×8\"\n\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\"\n\nWhat should I focus on next?"
+		},
+		{
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "ride_debrief",
+				"title": "Ride debrief · Threshold 4×8",
+				"body": "word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word ",
+				"toolCalls": [],
+				"subject": {
+					"type": "ride",
+					"rideKey": "strava:123"
+				},
+				"status": "unread",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-12-16T08:00:00.000Z",
+				"localDate": "2026-12-16",
+				"activityId": null,
+				"action": null
+			},
+			"text": "Let's talk about this coach check-in from 2026-12-16:\n\"Ride debrief · Threshold 4×8\"\n\"word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word word…\"\n\nWhat should I focus on next?"
+		},
+		{
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "ride_debrief",
+				"title": "Ride debrief · Threshold 4×8",
+				"body": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa  \n b c d e f",
+				"toolCalls": [],
+				"subject": {
+					"type": "ride",
+					"rideKey": "strava:123"
+				},
+				"status": "unread",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-12-16T08:00:00.000Z",
+				"localDate": "2026-12-16",
+				"activityId": null,
+				"action": null
+			},
+			"text": "Let's talk about this coach check-in from 2026-12-16:\n\"Ride debrief · Threshold 4×8\"\n\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa b…\"\n\nWhat should I focus on next?"
+		},
+		{
+			"checkin": {
+				"id": "checkin-1",
+				"kind": "ride_debrief",
+				"title": "Ride debrief · Threshold 4×8",
+				"body": "🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é",
+				"toolCalls": [],
+				"subject": {
+					"type": "ride",
+					"rideKey": "strava:123"
+				},
+				"status": "unread",
+				"pushStatus": "none",
+				"pushedAt": null,
+				"pushError": null,
+				"createdAt": "2026-12-16T08:00:00.000Z",
+				"localDate": "2026-12-16",
+				"activityId": null,
+				"action": null
+			},
+			"text": "Let's talk about this coach check-in from 2026-12-16:\n\"Ride debrief · Threshold 4×8\"\n\"🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴é🚴…\"\n\nWhat should I focus on next?"
+		}
+	]
+}

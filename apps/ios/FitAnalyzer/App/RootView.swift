@@ -11,7 +11,11 @@ struct RootView: View {
         case .signedOut:
             SignInScreen()
         case .signedIn, .expired:
-            if let connection = app.connection { MainTabs(connection: connection) }
+            if let connection = app.connection {
+                // Another account gets new screens, without anything loaded
+                // or typed before.
+                MainTabs(connection: connection).id(connection.id)
+            }
         }
     }
 }
@@ -25,7 +29,7 @@ private struct MainTabs: View {
         TabView(selection: $router.tab) {
             tab(.activities, "Activities", "bicycle") { ActivitiesScreen(library: connection.library) }
             tab(.plan, "Plan", "calendar") { PlanScreen(library: connection.library, date: $router.planDate) }
-            tab(.coach, "Coach", "bubble.left.and.text.bubble.right") { CoachScreen(library: connection.library) }
+            tab(.coach, "Coach", "bubble.left.and.text.bubble.right") { CoachScreen(coach: connection.coach) }
             tab(.inbox, "Inbox", "tray") { InboxScreen(library: connection.library) }
                 .badge(app.unreadCheckins)
             tab(.more, "More", "ellipsis") { MoreScreen() }
@@ -48,9 +52,12 @@ private struct MainTabs: View {
 
     @ViewBuilder private func destination(_ route: Route) -> some View {
         switch route {
-        case .activity(let id): ActivityScreen(library: connection.library, id: id).id(route)
-        case .thread(let id): ThreadScreen(library: connection.library, runs: connection.coachRuns, id: id).id(route)
+        case .activity(let id): ActivityScreen(library: connection.library, runs: connection.coachRuns, id: id).id(route)
+        case .thread(let id): ThreadScreen(coach: connection.coach, id: id).id(route)
         case .checkin(let id): CheckinScreen(library: connection.library, id: id).id(route)
+        case .workout(let workout): WorkoutScreen(library: connection.library, workout: workout).id(route)
+        case .trainingState: TrainingStateScreen(library: connection.library)
+        case .more(let route): MoreDestination(connection: connection, route: route)
         case .diagnostics: ProbeView()
         }
     }

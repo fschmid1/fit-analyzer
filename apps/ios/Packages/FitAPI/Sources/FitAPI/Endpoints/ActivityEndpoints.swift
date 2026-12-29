@@ -41,17 +41,29 @@ extension API {
                 let text: String?
                 let force: Bool?
             }
-            return Endpoint(
-                .post, "activities", id, "strava-description", "publish", body: .json(Body(text: text, force: force)),
-                timeout: 60)
+            return descriptionAction(
+                Endpoint(
+                    .post, "activities", id, "strava-description", "publish",
+                    body: .json(Body(text: text, force: force)), timeout: 60))
         }
 
         public static func removeStravaDescription(
             _ id: String, force: Bool = false
         ) -> Endpoint<StravaDescriptionPublishResponse> {
-            Endpoint(
-                .delete, "activities", id, "strava-description",
-                query: force ? [URLQueryItem(name: "force", value: "1")] : [], timeout: 60)
+            descriptionAction(
+                Endpoint(
+                    .delete, "activities", id, "strava-description",
+                    query: force ? [URLQueryItem(name: "force", value: "1")] : [], timeout: 60))
+        }
+
+        /// The server says what went wrong in the `status` of the body, and the
+        /// HTTP status only repeats it.
+        private static func descriptionAction(
+            _ endpoint: Endpoint<StravaDescriptionPublishResponse>
+        ) -> Endpoint<StravaDescriptionPublishResponse> {
+            var endpoint = endpoint
+            endpoint.answeringErrors = [404, 409, 502]
+            return endpoint
         }
     }
 

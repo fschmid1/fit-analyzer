@@ -55,6 +55,9 @@ export function resolveAnalysisStatus(row: {
  * activity row itself, so the queue is the table: which rides are waiting
  * survives a restart without a separate jobs table.
  */
+/** What a ride without a report shows after its analysis was stopped. */
+export const STOPPED_MESSAGE = "The analysis was stopped";
+
 export function createActivityAnalysisRepo(database: Database) {
 	const getStmt = database.prepare(
 		`SELECT analysis, analysis_status, analysis_error
@@ -70,6 +73,13 @@ export function createActivityAnalysisRepo(database: Database) {
 	const setDoneStmt = database.prepare(
 		`UPDATE activities
 		  SET analysis = ?, analysis_tool_calls = ?, analysis_status = 'done', analysis_error = NULL
+		  WHERE id = ? AND user_id = ?`,
+	);
+
+	const setStoppedStmt = database.prepare(
+		`UPDATE activities
+		  SET analysis_status = CASE WHEN analysis IS NULL THEN 'error' ELSE 'done' END,
+		      analysis_error = CASE WHEN analysis IS NULL THEN ? ELSE NULL END
 		  WHERE id = ? AND user_id = ?`,
 	);
 
@@ -123,6 +133,16 @@ export function createActivityAnalysisRepo(database: Database) {
 		/** Record why the analysis did not produce a report. */
 		markError(activityId: string, userId: string, error: string): void {
 			setStmt.run("error", error, activityId, userId);
+		},
+
+		/**
+		 * Record that the athlete stopped the run. A ride with a report goes
+		 * back to it. One without stays failed rather than idle: clients start
+		 * an analysis for an idle ride when it is opened, and a stop must not
+		 * lead to a new run behind the athlete's back.
+		 */
+		markStopped(activityId: string, userId: string): void {
+			setStoppedStmt.run(STOPPED_MESSAGE, activityId, userId);
 		},
 
 		/** Waiting activities, most recent ride first. */

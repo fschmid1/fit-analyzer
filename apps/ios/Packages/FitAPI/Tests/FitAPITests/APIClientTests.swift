@@ -122,4 +122,33 @@ private let refusal = StubServer.Response.json(
             try await client.bytes(me)
         }
     }
+
+    @Test func aRefusedDescriptionSaysWhy() async throws {
+        let answers = [
+            StubServer.Response.json(#"{"status":"scope_missing"}"#, status: 409),
+            .json(#"{"error":"Bad gateway"}"#, status: 502),
+        ]
+        for (answer, expected) in zip(answers, [StravaDescriptionActionResult.scopeMissing, nil]) {
+            let server = try await StubServer { _ in answer }
+            let result = try? await server.client().send(API.Activities.publishStravaDescription("a")).status
+            #expect(result == expected)
+        }
+    }
+
+    @Test func intervalsKeepTheirEmptyFields() throws {
+        let interval = Interval(index: 0, startSeconds: 0, endSeconds: 9, duration: 9)
+        let json = String(decoding: try JSONEncoder().encode(interval), as: UTF8.self)
+        #expect(json.components(separatedBy: "null").count == 6)
+    }
+
+    @Test func reportsHowMuchIsUploaded() async throws {
+        let server = try await StubServer { _ in .json("{}") }
+        let (steps, continuation) = AsyncStream.makeStream(of: Double.self)
+        let body = Data(repeating: 1, count: 200_000)
+        _ = try await server.client().send(
+            Endpoint<NoContent>(.post, "x", body: .data(body, contentType: "image/jpeg"))
+        ) { continuation.yield($0) }
+        continuation.finish()
+        #expect(await steps.reduce(into: [Double]()) { $0.append($1) }.last == 1)
+    }
 }

@@ -18,6 +18,10 @@ _Avoid_: signed out (that is deliberate and removes the data)
 The server's second port, where every request carries a Bearer token. The app never talks to the port behind the Authentik proxy.
 _Avoid_: mobile API, app backend
 
+**Web address**:
+The hostname of the web app behind the Authentik proxy. The app opens it in a browser sheet to connect Strava, Wahoo or Google, because a browser cannot send the Bearer token. Everything else goes to the Token API.
+_Avoid_: server URL, API URL (that is the Token API)
+
 ### Data
 
 **Contract fixture**:
@@ -38,8 +42,12 @@ _Avoid_: repository, sync engine
 ### Coach
 
 **Coach run stream**:
-The app's view of a Coach run on the server. It replays the run from its first event, so a dropped connection is attached again without losing or repeating anything. Closing it only stops watching.
+The app's view of a Coach run on the server. It replays the run from its first event, so a dropped connection is attached again without losing or repeating anything. Closing it only stops watching. An open chat outlives its screen, so a reply goes on while the athlete looks at another tab.
 _Avoid_: chat request, generation (the run belongs to the server)
+
+**Chat draft**:
+Text another screen puts into the composer of a new chat, such as a check-in to discuss. Only the athlete sends it.
+_Avoid_: prompt, message
 
 ### Navigation
 
@@ -49,6 +57,24 @@ _Avoid_: universal link (not available on a free Apple ID)
 
 **Login callback**:
 `fitanalyzer://oauth/callback`. It belongs to the login sheet and is never a Deep link.
+
+### Rides and plan
+
+**Training log**:
+The Activities list: rides and cross-training sessions together, newest first, in months.
+_Avoid_: feed, history cache
+
+**Lane**:
+One metric of a ride drawn over the shared time axis. A lane has its own scale; two metrics never share a plot.
+_Avoid_: series, axis
+
+**Chart window**:
+The part of a ride the lanes show. Zooming changes it; the selection and the scrubber work inside it.
+_Avoid_: zoom level, range (that is what the athlete selects)
+
+**Recorded ride**:
+A ride shown on its day in the plan. It says that a ride happened, not that it was the planned workout.
+_Avoid_: matched activity, completed workout
 
 ### Upkeep
 

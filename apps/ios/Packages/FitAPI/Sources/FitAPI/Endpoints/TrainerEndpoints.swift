@@ -32,6 +32,17 @@ extension API {
                 query: regenerate ? [URLQueryItem(name: "regenerate", value: "true")] : [], timeout: streamTimeout)
         }
 
+        /// Streams the analysis in progress and never starts one. 404 when none
+        /// is running.
+        public static func attachAnalysis(_ activityId: String) -> Endpoint<NoContent> {
+            Endpoint(.get, "trainer", "analyze", activityId, timeout: streamTimeout)
+        }
+
+        /// Stops the analysis in progress; the previous report stays.
+        public static func stopAnalysis(_ activityId: String) -> Endpoint<NoContent> {
+            Endpoint(.delete, "trainer", "analyze", activityId)
+        }
+
         public static func models() -> Endpoint<ModelsResponse> {
             Endpoint(.get, "trainer", "models")
         }

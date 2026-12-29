@@ -78,12 +78,31 @@ private let helloChunks = [start, text("Hel"), text("lo"), finished]
         #expect(await server.requests.count == 1)
     }
 
-    @Test func endingCleanlyTwiceAtTheSameEventMeansStopped() async throws {
-        let server = try await server(.events(sse([start, text("a")])))
+    @Test func theEndMarkerAloneMeansStopped() async throws {
+        let server = try await server(.events(sse([start, text("a")], done: true)))
         let (events, error) = await collect(runs(server).attach(streamId: "stream"))
         #expect(events == [.messageStarted(id: "m"), .text(messageId: "m", delta: "a"), .stopped])
         #expect(error == nil)
-        #expect(await server.requests.count == 2)
+        #expect(await server.requests.count == 1)
+    }
+
+    /// Like a proxy that closes quiet connections during a long tool call.
+    @Test func cleanEndsAtTheSameEventAreLostConnections() async throws {
+        let quiet = StubServer.Response.events(sse(Array(helloChunks.prefix(2))))
+        let server = try await server(quiet, quiet, quiet, .events(sse(helloChunks, done: true)))
+        let (events, error) = await collect(runs(server).send(request))
+        #expect(events == hello)
+        #expect(error == nil)
+        #expect(await server.requests.count == 4)
+    }
+
+    /// Such as a stopped run on a server that does not mark its end.
+    @Test func givesUpOnARunThatNeverEnds() async throws {
+        let server = try await server(.events(sse([start])))
+        let (events, error) = await collect(runs(server).send(request))
+        #expect(events == [.messageStarted(id: "m")])
+        #expect(error as? CoachRunError == .connectionLost)
+        #expect(await server.requests.count == 6)
     }
 
     @Test func findsOutWhetherALostMessageArrived() async throws {
@@ -133,23 +152,53 @@ private let helloChunks = [start, text("Hel"), text("lo"), finished]
         #expect(await server.requests.first?.method == "DELETE")
     }
 
-    /// The analysis route starts a new run when none is going, so attaching
-    /// again must look first.
-    @Test(arguments: [("running", hello), ("done", [hello[0], .stopped])])
-    func reattachesToAnAnalysisOnlyWhileItRuns(_ status: String, _ expected: [CoachEvent]) async throws {
-        let posts = Script([
-            .events(sse([start]), end: .dropped), .events(sse(helloChunks, done: true)),
-        ])
+    /// Posting again after the analysis ended would start a new one.
+    @Test(arguments: [("running", hello), ("done", [hello[0], .stopped]), ("idle", [hello[0], .stopped])])
+    func reattachesToAnAnalysisWithoutStartingOne(_ status: String, _ expected: [CoachEvent]) async throws {
         let server = try await StubServer { request in
-            request.method == "GET" ? .json(#"{"analysisStatus":"\#(status)"}"#) : await posts.next()
+            switch (request.method, request.target) {
+            case ("POST", _): .events(sse([start]), end: .dropped)
+            case ("GET", "/api/trainer/analyze/a"):
+                status == "running"
+                    ? .events(sse(helloChunks, done: true)) : .json(#"{"error":"none"}"#, status: 404)
+            default: .json(#"{"analysisStatus":"\#(status)"}"#)
+            }
         }
         let (events, error) = await collect(runs(server).analyze(activityId: "a", regenerate: true))
         #expect(events == expected)
         #expect(error == nil)
         #expect(
             await server.requests.filter { $0.method == "POST" }.map(\.target)
-                == ["/api/trainer/analyze/a?regenerate=true"]
-                + (status == "running" ? ["/api/trainer/analyze/a"] : []))
+                == ["/api/trainer/analyze/a?regenerate=true"])
+    }
+
+    /// The run the app last heard of may be over, and posting would start another.
+    @Test(arguments: [("running", hello), ("done", [CoachEvent.stopped]), ("idle", [.stopped])])
+    func joinsAnAnalysisWithoutEverPosting(_ status: String, _ expected: [CoachEvent]) async throws {
+        let server = try await StubServer { request in
+            switch (request.method, request.target) {
+            case ("GET", "/api/trainer/analyze/a"):
+                status == "running"
+                    ? .events(sse(helloChunks, done: true)) : .json(#"{"error":"none"}"#, status: 404)
+            case ("POST", _): .events(sse(helloChunks, done: true))
+            default: .json(#"{"analysisStatus":"\#(status)"}"#)
+            }
+        }
+        let (events, error) = await collect(runs(server).joinAnalysis(activityId: "a"))
+        #expect(events == expected)
+        #expect(error == nil)
+        #expect(await server.requests.allSatisfy { $0.method == "GET" })
+    }
+
+    @Test func joiningAnAnalysisTheServerLostIsAnInterruption() async throws {
+        let server = try await StubServer { request in
+            request.target == "/api/trainer/analyze/a"
+                ? .json(#"{"error":"none"}"#, status: 404) : .json(#"{"analysisStatus":"running"}"#)
+        }
+        let (events, error) = await collect(runs(server).joinAnalysis(activityId: "a"))
+        #expect(events.isEmpty)
+        #expect(error as? CoachRunError == .interrupted)
+        #expect(await server.requests.allSatisfy { $0.method == "GET" })
     }
 
     @Test func buildsTheReplyLikeTheServer() {

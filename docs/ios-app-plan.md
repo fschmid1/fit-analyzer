@@ -6,7 +6,7 @@ A SwiftUI app in `apps/ios` that sits beside the web UI and talks to the existin
 
 | Decision | Choice | Consequence |
 |---|---|---|
-| UI stack | SwiftUI, native | The UI is re-implemented, including the 14 coach tool cards. In return HealthKit, widgets, Live Activities and App Intents are first-class. |
+| UI stack | SwiftUI, native | The UI is re-implemented, including the 16 coach tool cards. In return HealthKit, widgets, Live Activities and App Intents are first-class. |
 | Signing | Free Apple ID via Sideloadly | The app expires after 7 days (Sideloadly auto-refresh over Wi-Fi renews it). No APNs push, no Siri entitlement, no remote Live Activity updates. At most 3 sideloaded apps and 10 app IDs per week; the app plus each extension counts as one ID. |
 | Reachability | Server is public behind Authentik | No VPN handling needed. |
 | Auth | OIDC with PKCE against Authentik; the server validates the JWT | Small server change in `getUserId`, plus a route for the app that bypasses the proxy's cookie check. The web UI keeps the proxy header. |
@@ -72,7 +72,7 @@ apps/ios/
     FitAPI/              API client, Codable models, SSE client, auth
     FitStore/            SwiftData cache, sync
     FitHealth/           HealthKit reads and upload
-    FitUI/               shared charts, tool cards, markdown rendering
+    FitCore/             logic without views: ride and plan maths, markdown, tool results
   Widgets/               WidgetKit extension + Live Activity
   ShareExtension/        "Open in FIT Analyzer" for .fit files
   scripts/build-ipa.sh   builds an unsigned .ipa for Sideloadly
@@ -106,7 +106,7 @@ Exit criteria: authenticated request succeeds from the phone; HealthKit and widg
 What building it showed, for the later phases:
 
 - A FIT upload always becomes its own row, so the app must not repeat one whose outcome it does not know.
-- The server has no route that only attaches to a running analysis: posting to analyze after the run ended starts a new one. Phase 2 needs an attach-only route, or must accept that small race.
+- Posting to analyze after the run ended starts a new one, so a client that lost its connection could start an analysis nobody asked for. Phase 2 therefore added `GET /api/trainer/analyze/:activityId`, which only attaches, and `DELETE`, which stops the run.
 - CI runs on Linux. It checks the server side of the contract fixtures; the Swift tests run only on a Mac, with `apps/ios/scripts/test.sh`.
 
 ## Phase 2: feature parity with the web app
@@ -120,12 +120,24 @@ What building it showed, for the later phases:
 | Coach chat | `components/trainer/*` | Threads, streaming markdown, thinking blocks, model picker, photo attachments (upload-first via `/api/trainer/attachments`) |
 | Tool cards | `trainer/toolDisplays/*` | One SwiftUI view per tool, collapsed header by default; a generic fallback card for unknown tools |
 | Inbox | `InboxPage.tsx`, `CheckinCard.tsx` | Check-ins grouped by day, kind filters, dismiss, "Discuss with coach" |
-| Training plan | `TrainingPlanPage.tsx`, `PlanWeekCalendar.tsx` | Week view with planned workouts and matched activities |
+| Training plan | `TrainingPlanPage.tsx`, `PlanWeekCalendar.tsx` | Week view with planned workouts and the rides recorded on each day |
 | Stats, zones, events | `StatsPage.tsx`, `ZonesCard.tsx`, `EventsPage.tsx` | Swift Charts; event route map |
 | Settings | `pages/settings/*` | Native forms for profile, zones, coach model, verbosity, instructions, proactive coach, push policy |
 | Integrations | `StravaConnect.tsx`, `GoogleCalendarConnect.tsx`, `IntervalsIcuConnect.tsx`, `WahooConnect.tsx`, `IgpsportConnect.tsx` | Status shown natively; OAuth connect opens the existing web flow in an in-app browser sheet, on the web hostname behind Authentik, because a browser cannot send the app's Bearer token |
 
 Order: history and detail first, then coach chat, then inbox and plan, then the rest.
+
+What differs from the table and from the web app:
+
+- Shared views stayed in the app target (`FitAnalyzer/Components`) instead of a `FitUI` package. The package that was needed is `FitCore`: logic without views, which `swift test` runs on the Mac. Where it ports TypeScript, web tests export the expected results (`apps/web/src/lib/ios*.test.ts`).
+- The chart has one lane per metric over a shared time axis instead of several scales in one plot. It opens on the whole ride, not on the first 30 minutes, and "Show all" replaces the zoom history.
+- Neither app matches a planned workout with a ride. The plan shows the rides recorded on the same day and says no more than that.
+- The plan page of the web app has no calendar, Wahoo or iGPSPORT actions besides "Refresh now", and the training state shows no fitness, fatigue or form. The app follows it.
+- The web app cannot add or edit events, so neither can the app. The goal event is part of the athlete profile.
+- Connecting Strava, Wahoo or Google needs the web app's address in the app's configuration, next to the API URL.
+- The heatmap route now also says where each ride begins (`rideStarts`), so that roads ridden often get darker. Against an older server the app draws one track.
+- Settings are saved with a button; the web app saves some switches at once.
+- Taking a photo for the coach stays in Phase 3; picking one from the library or from Files works.
 
 ## Phase 3: native features
 
