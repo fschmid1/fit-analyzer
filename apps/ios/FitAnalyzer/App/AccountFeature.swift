@@ -31,6 +31,7 @@ extension AppModel {
     static func makeFeatures(_ app: AppModel) -> [any AccountFeature] {
         [
             app.uploads,
+            CoachQuestions(app: app),
         ]
     }
 }
