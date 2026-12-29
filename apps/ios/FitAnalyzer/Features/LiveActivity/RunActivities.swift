@@ -31,8 +31,9 @@ final class RunActivities: AccountFeature {
     private var assertion: BackgroundAssertion?
     private var isWatchingPlace = false
 
-    /// iOS suspends an app about 30 seconds after it was left.
-    private static let staleAfter: TimeInterval = 60
+    /// iOS suspends an app about 30 seconds after it was left, and marks nothing
+    /// as stale before two minutes are over.
+    private static let staleAfter: TimeInterval = 120
     private static let refreshAfter: TimeInterval = 20
 
     init(
@@ -58,6 +59,7 @@ final class RunActivities: AccountFeature {
             assertion = nil
             catchUp(connection)
             await endSeen()
+            await endLeftOver()
             watchPlace()
         case .leaving:
             // A short run may well end in the time this gives.
@@ -249,6 +251,14 @@ final class RunActivities: AccountFeature {
 
     private func endSeen() async {
         for run in center.shown where run.state.phase != .running && isSeen(run) { await center.end(run.id, nil) }
+    }
+
+    /// iOS may have stopped the app between showing a result and ending it,
+    /// which leaves it in the Dynamic Island.
+    private func endLeftOver() async {
+        for run in center.shown where run.state.phase != .running && !run.isOver && following[run.id] == nil {
+            await center.end(run.id, run.state)
+        }
     }
 
     /// Ends a result when the athlete gets to it, for as long as there is one.

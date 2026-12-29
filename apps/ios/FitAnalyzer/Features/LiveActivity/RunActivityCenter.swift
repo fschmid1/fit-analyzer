@@ -9,6 +9,8 @@ struct ShownRun: Identifiable {
     let id: String
     let attributes: CoachRunAttributes
     let state: CoachRunAttributes.ContentState
+    /// It has left the Dynamic Island.
+    var isOver = false
 }
 
 /// The Live Activities there are. Behind a protocol, because tests cannot
@@ -36,7 +38,8 @@ struct SystemRunActivities: RunActivityCenter {
 
     var shown: [ShownRun] {
         Run.activities.filter { $0.activityState != .dismissed }.map {
-            ShownRun(id: $0.id, attributes: $0.attributes, state: $0.content.state)
+            ShownRun(
+                id: $0.id, attributes: $0.attributes, state: $0.content.state, isOver: $0.activityState == .ended)
         }
     }
 

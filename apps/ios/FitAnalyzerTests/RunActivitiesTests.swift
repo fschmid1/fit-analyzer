@@ -29,10 +29,12 @@ private final class PaperActivities: RunActivityCenter {
         change(id, state)
     }
     func end(_ id: String, _ state: CoachRunAttributes.ContentState?) async {
-        if let state { change(id, state) } else { shown.removeAll { $0.id == id } }
+        if let state { change(id, state, isOver: true) } else { shown.removeAll { $0.id == id } }
     }
-    private func change(_ id: String, _ state: CoachRunAttributes.ContentState) {
-        shown = shown.map { $0.id == id ? ShownRun(id: id, attributes: $0.attributes, state: state) : $0 }
+    private func change(_ id: String, _ state: CoachRunAttributes.ContentState, isOver: Bool = false) {
+        shown = shown.map {
+            $0.id == id ? ShownRun(id: id, attributes: $0.attributes, state: state, isOver: isOver) : $0
+        }
     }
 }
 
@@ -165,6 +167,16 @@ struct RunActivitiesTests {
         app.router.open(.thread("t"))
         try await wait("Seen, it goes") { center.shown.isEmpty }
         #expect(server.keys.allSatisfy { $0.hasPrefix("GET") })
+    }
+
+    @Test func aResultLeftBehindLeavesTheDynamicIsland() async throws {
+        let run = CoachRunAttributes(subject: .reply(thread: "t", question: "q"), title: "Base plan", startedAt: .now)
+        let id = try #require(center.start(run, .init(step: "Writing"), staleAt: .now))
+        await center.announce(id, .init(phase: .done), title: "", text: "")
+        await comeBack()
+        #expect(center.shown.map(\.isOver) == [true])
+        #expect(center.shown.map(\.state.phase) == [.done])
+        try await app.signOut()
     }
 
     @Test func offlineTheActivityWaits() async throws {
