@@ -107,6 +107,10 @@ private struct RideDetail: View {
         .onAppear {
             analysis.onHighlight = { [highlights = app.highlights] in highlights.add($0) }
             analysis.onProfileChange = { [app] in app.profileChanged() }
+            analysis.onRunning = { [coach = app.connection?.coach, activity] in
+                coach?.noteAnalysis(
+                    of: activity.id, title: "Ride on \(formatDay(activity.summary.date))", isRunning: $0)
+            }
             // Refreshing the ride does not do it when the server is away.
             analysis.reconnect()
         }

@@ -7,5 +7,6 @@ struct FitWidgets: WidgetBundle {
         WorkoutWidget()
         LoadWidget()
         CheckinsWidget()
+        CoachRunActivity()
     }
 }
