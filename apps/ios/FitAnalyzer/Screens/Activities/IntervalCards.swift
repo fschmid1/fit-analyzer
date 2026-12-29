@@ -82,14 +82,7 @@ struct IntervalsCard: View {
             shown = nil
             model.setMinutes(value)
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if isTyping {
-                    Spacer()
-                    Button("Done") { isTyping = false }
-                }
-            }
-        }
+        .doneButton($isTyping)
     }
 
     private func saveProblem(_ problem: String) -> some View {
@@ -245,14 +238,7 @@ struct DetectionCard: View {
                 ProgressView().frame(maxWidth: .infinity)
             }
         }
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                if isTyping {
-                    Spacer()
-                    Button("Done") { isTyping = false }
-                }
-            }
-        }
+        .doneButton($isTyping)
     }
 
     private func row(_ interval: Interval) -> some View {
@@ -287,4 +273,18 @@ struct DetectionCard: View {
     }
 
     private func add(_ intervals: [Interval]) { model.add(intervals.map { [$0.startSeconds, $0.endSeconds] }) }
+}
+
+extension View {
+    /// A way to put the keyboard away where it has no return key for it.
+    func doneButton(_ isTyping: FocusState<Bool>.Binding) -> some View {
+        toolbar {
+            ToolbarItemGroup(placement: .keyboard) {
+                if isTyping.wrappedValue {
+                    Spacer()
+                    Button("Done") { isTyping.wrappedValue = false }
+                }
+            }
+        }
+    }
 }
