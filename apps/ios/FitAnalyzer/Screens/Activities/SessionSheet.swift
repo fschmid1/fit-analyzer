@@ -3,7 +3,7 @@ import FitCore
 import SwiftUI
 
 /// Everything known about a cross-training session. There is nothing to edit:
-/// intervals.icu owns it.
+/// intervals.icu or Apple Health owns it.
 struct SessionSheet: View {
     let session: CrossTrainingSession
     @Environment(\.dismiss) private var dismiss
@@ -32,7 +32,7 @@ struct SessionSheet: View {
                 }
                 Section {
                     row("Tags", session.tags.isEmpty ? nil : session.tags.joined(separator: ", "))
-                    row("Source", session.source)
+                    row("Source", session.sourceLabel)
                 }
             }
             .navigationTitle(session.title)
@@ -48,6 +48,14 @@ struct SessionSheet: View {
 }
 
 extension CrossTrainingSession {
+    var sourceLabel: String {
+        switch source {
+        case "apple-health": "Apple Health"
+        case "intervals-icu": "intervals.icu"
+        default: source
+        }
+    }
+
     var icon: String {
         switch sport {
         case "WeightTraining", "Crossfit": "dumbbell.fill"

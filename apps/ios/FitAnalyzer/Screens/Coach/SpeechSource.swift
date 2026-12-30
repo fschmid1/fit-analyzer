@@ -1,5 +1,5 @@
 import AVFoundation
-import Speech
+@preconcurrency import Speech
 
 /// Listens and tells what it hears. A test has one of its own.
 protocol SpeechSource: Sendable {
@@ -122,7 +122,8 @@ final class SystemSpeech: SpeechSource, @unchecked Sendable {
                         endsUtterance: $0.isFinal || $0.speechRecognitionMetadata != nil)
                 }
                 let isFinal = result?.isFinal ?? false
-                self?.queue.async { self?.heard(words, isFinal: isFinal, error) }
+                guard let self else { return }
+                queue.async { self.heard(words, isFinal: isFinal, error) }
             }
         }
 
@@ -158,7 +159,8 @@ final class SystemSpeech: SpeechSource, @unchecked Sendable {
                 // Any engine but this one is none of its business.
                 let object = name == .AVAudioEngineConfigurationChange ? engine : nil
                 return center.addObserver(forName: name, object: object, queue: nil) { @Sendable [weak self] _ in
-                    self?.queue.async { self?.endAudio() }
+                    guard let self else { return }
+                    queue.async { self.endAudio() }
                 }
             }
         }
