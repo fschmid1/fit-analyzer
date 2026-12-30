@@ -11,6 +11,7 @@ import {
 	migrateLegacyHaeHistory,
 	migrateLegacyNtfyTopic,
 } from "./lib/legacyDataMigrations.js";
+import { migrateLegacyHealthDays } from "./lib/legacyHealthMigration.js";
 import { STRAVA_DESCRIPTION_SCHEMA } from "./lib/stravaDescriptionSchema.js";
 import { PROACTIVE_SCHEMA } from "./lib/proactiveSchema.js";
 import { rideReferenceFromSourceColumns } from "./lib/rideReference.js";
@@ -95,8 +96,8 @@ db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_activities_user_date ON activities(user_id, date)",
 );
 
-// Completed non-ride training sessions (strength, run, swim, …) imported from
-// intervals.icu as summaries. Distinct from `activities`: no records, no
+// Completed non-ride training sessions (strength, run, swim, …) from
+// intervals.icu and Apple Health as summaries. Distinct from `activities`: no records, no
 // analysis — context for the coach and the athlete's history.
 db.exec(`
   CREATE TABLE IF NOT EXISTS cross_training_sessions (
@@ -545,17 +546,10 @@ try {
 // GET /v1/user response does not include webhook_* fields).
 addColumn("wahoo_tokens", "webhook_enabled INTEGER NOT NULL DEFAULT 0");
 
-// Migration: add ow_user_id to user_settings
-addColumn("user_settings", "ow_user_id TEXT");
-
-// Migration: add Health Auto Export settings to user_settings
-addColumn("user_settings", "hae_api_token TEXT");
-addColumn(
-	"user_settings",
-	"health_source TEXT NOT NULL DEFAULT 'openwearables'",
-);
-addColumn("user_settings", "hae_last_sync_at TEXT");
-addColumn("user_settings", "ow_last_sync_at TEXT");
+// Migration: when the iOS app last uploaded Apple Health data. Older databases
+// also have columns of the health sources before it (ow_user_id, hae_api_token,
+// health_source, …). They are unused, and stay for a rollback (ADR-0013).
+addColumn("user_settings", "apple_health_last_sync_at TEXT");
 
 // Migration: add athlete profile columns to user_settings
 addColumn("user_settings", "athlete_ftp INTEGER");
@@ -582,6 +576,7 @@ db.exec(
 	"CREATE INDEX IF NOT EXISTS idx_health_daily_user_source_date ON health_daily_history(user_id, source, date)",
 );
 migrateLegacyHaeHistory(db);
+migrateLegacyHealthDays(db);
 
 // Athlete zone overrides — per-user custom zone boundaries that replace the
 // derived (FTP / max HR) defaults. Stored as JSON arrays of ZoneRange
@@ -676,6 +671,8 @@ addColumn(
 	"user_settings",
 	"proactive_max_pushes_per_day INTEGER NOT NULL DEFAULT 2",
 );
+// Where a check-in pushed through ntfy opens: the web app, or the iOS app.
+addColumn("user_settings", "proactive_push_opens TEXT NOT NULL DEFAULT 'web'");
 addColumn("user_settings", "proactive_missed_check_date TEXT");
 addColumn("user_settings", "proactive_processed_date TEXT");
 addColumn(

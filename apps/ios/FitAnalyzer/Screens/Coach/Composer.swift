@@ -113,6 +113,15 @@ final class Composer {
         upload(attachment.id)
     }
 
+    /// A photo from the camera. It goes the way of every other one, which also
+    /// removes where it was taken.
+    func add(photo: UIImage) {
+        add(name: "photo.jpg") {
+            guard let data = photo.jpegData(compressionQuality: 0.95) else { throw AttachmentImage.Unreadable() }
+            return data
+        }
+    }
+
     func remove(_ id: UUID) {
         uploads.removeValue(forKey: id)?.cancel()
         attachments.removeAll { $0.id == id }

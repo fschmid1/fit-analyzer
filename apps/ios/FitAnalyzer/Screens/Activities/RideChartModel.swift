@@ -29,6 +29,12 @@ final class RideChartModel {
     /// The range and its averages, once the finger is lifted.
     private(set) var selected: SelectedRange?
 
+    /// Where intervals and marked parts begin and end. The ends of a selection
+    /// snap to them; the cursor only passes them, so it reads every record.
+    @ObservationIgnored private(set) var edges: ChartEdges
+    /// About as far as a finger covers, as a part of the width.
+    private static let snapDistance = 0.02
+
     struct Selection: Equatable {
         /// Stays where it is while the other end follows the finger.
         var anchor: Int
@@ -48,6 +54,15 @@ final class RideChartModel {
         series = content.series
         track = content.track
         window = ChartWindow(content.series.bounds)
+        edges = ChartEdges(in: content.series)
+    }
+
+    func setEdges(_ times: [Double]) { edges = ChartEdges(times, in: series) }
+
+    /// What moving from one record to another should feel like.
+    func tick(from start: Int?, to end: Int?) -> ScrubTick? {
+        guard let start, let end, start != end else { return nil }
+        return .between(seconds(at: start), seconds(at: end), in: window, edges: edges)
     }
 
     var visibleMetrics: [RideMetric] { series.metrics.filter { !hidden.contains($0) } }
@@ -79,8 +94,13 @@ final class RideChartModel {
 
     // MARK: Selection
 
+    private func snappedIndex(at fraction: Double) -> Int {
+        let time = window.time(at: fraction)
+        return series.index(near: edges.nearest(to: time, within: window.span * Self.snapDistance) ?? time)
+    }
+
     func beginSelection(at fraction: Double) {
-        let index = series.index(near: window.time(at: fraction))
+        let index = snappedIndex(at: fraction)
         // Close to an edge, the drag moves that edge.
         if let range = selection?.range {
             let distances = [range.lowerBound, range.upperBound].map {
@@ -97,7 +117,7 @@ final class RideChartModel {
     }
 
     func extendSelection(to fraction: Double) {
-        let index = series.index(near: window.time(at: fraction))
+        let index = snappedIndex(at: fraction)
         if selection?.end != index { selection?.end = index }
     }
 

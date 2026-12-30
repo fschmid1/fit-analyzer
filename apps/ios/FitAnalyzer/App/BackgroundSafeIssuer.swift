@@ -20,8 +20,9 @@ struct BackgroundSafeIssuer: TokenIssuer {
     }
 }
 
+/// Asks iOS for some more seconds after the app left the screen.
 @MainActor
-private final class BackgroundAssertion {
+final class BackgroundAssertion {
     private var id = UIBackgroundTaskIdentifier.invalid
 
     init(name: String) {

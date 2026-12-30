@@ -142,7 +142,7 @@ export interface CreateActivityBody {
 
 /**
  * A completed training session that is not a ride — strength, run, swim, yoga —
- * reduced to the summary intervals.icu reports.
+ * reduced to the summary that intervals.icu or Apple Health gives.
  *
  * Summary-only by design: an **Activity** is analysed from per-second records,
  * while these sessions exist to give the coach load, recovery and scheduling
@@ -152,7 +152,7 @@ export interface CrossTrainingSession {
 	id: string;
 	/** YYYY-MM-DD in the athlete's training timezone. */
 	date: string;
-	/** "HH:MM" local wall time, when intervals.icu reports one. */
+	/** "HH:MM" local wall time, when the source reports one. */
 	startTime: string | null;
 	/** intervals.icu activity type, e.g. "WeightTraining" or "Run". */
 	sport: string;
@@ -171,7 +171,7 @@ export interface CrossTrainingSession {
 	description: string | null;
 	/** Athlete tags on intervals.icu (e.g. "legs", "push"), when present. */
 	tags: string[];
-	/** Where the session was imported from, e.g. "intervals-icu". */
+	/** Where the session came from: "intervals-icu" or "apple-health". */
 	source: string;
 	createdAt: string;
 }
@@ -222,23 +222,6 @@ export interface UpdateCoachModelSettingsBody {
 
 export interface UpdateFavoriteModelsBody {
 	favoriteModels: string[];
-}
-
-export interface OpenwearablesSettings {
-	owUserId: string | null;
-}
-
-export interface UpdateOpenwearablesSettingsBody {
-	owUserId: string;
-}
-
-export type HealthSource = "openwearables" | "health_auto_export" | "auto";
-
-export interface HealthAutoExportSettings {
-	apiKey: string | null;
-	configured: boolean;
-	healthSource: HealthSource;
-	lastSyncAt: string | null;
 }
 
 // --- Training state (ADR-0009) ---
@@ -339,33 +322,6 @@ export interface HealthData {
 		recentNights: RecentNight[];
 		avgDurationMinutes7d: number | null;
 		avgDurationFormatted7d: string | null;
-		avgEfficiencyPercent7d: number | null;
-		avgStages7d: SleepStages | null;
-	} | null;
-	bodyComposition: {
-		weightKg: number | null;
-		asOf: string | null;
-	} | null;
-}
-
-// Internal shape used by both OW and HAE clients
-export interface HealthContext {
-	rhr: HealthMetric | null;
-	hrv: HealthMetric | null;
-	respiratoryRate: HealthMetric | null;
-	spo2: HealthMetric | null;
-	temperature: HealthMetric | null;
-	morningHeartRate: HealthMetric | null;
-	sleep: {
-		recentNights: Array<{
-			date: string;
-			durationMinutes: number;
-			quality: string | null;
-			efficiencyPercent: number | null;
-			stages: SleepStages | null;
-		}>;
-		avgDurationMinutes7d: number | null;
-		avgDurationFormatted7d?: string | null;
 		avgEfficiencyPercent7d: number | null;
 		avgStages7d: SleepStages | null;
 	} | null;

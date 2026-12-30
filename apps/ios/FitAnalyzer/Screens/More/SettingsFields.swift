@@ -350,11 +350,22 @@ struct ProactiveFields: View {
                     + "carry no health numbers. Without a topic, check-ins stay in the app.")
         }
         TopicSection(topic: $draft.ntfyTopic)
+        if draft.pushOpens != nil {
+            Section {
+                Picker("Open check-ins from ntfy in", selection: $draft.pushOpens) {
+                    Text("Web app").tag(CheckinPushTarget?.some(.web))
+                    Text("iOS app").tag(CheckinPushTarget?.some(.app))
+                }
+            } footer: {
+                Text("Save, send a test notification and tap it to see whether ntfy opens this app.")
+            }
+        }
         Section {
             TestButton(form: form, topic: draft.ntfyTopic) { _ = try await client.send(API.Me.sendProactiveTest()) }
         } footer: {
             Text("Ignores quiet hours and the daily limit and creates no check-in.")
         }
+        NotificationsSection()
     }
 
     private func kind(_ title: String, _ blurb: String, _ isOn: Binding<Bool>) -> some View {
@@ -416,25 +427,6 @@ struct ChainFields: View {
         TopicSection(topic: $draft.ntfyTopic)
         Section {
             TestButton(form: form, topic: draft.ntfyTopic) { _ = try await client.send(API.Me.sendWaxedChainTest()) }
-        }
-    }
-}
-
-struct OpenWearablesFields: View {
-    @Binding var draft: OpenWearablesDraft
-
-    var body: some View {
-        Section {
-            TextField("Your OpenWearables user ID", text: $draft.userId)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .accessibilityLabel("User ID")
-        } header: {
-            Text("User ID")
-        } footer: {
-            Text(
-                "Gives the coach resting heart rate, sleep and HRV from your wearable. Empty the field to turn it "
-                    + "off. The API key and address are set up on the server.")
         }
     }
 }

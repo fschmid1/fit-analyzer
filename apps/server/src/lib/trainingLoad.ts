@@ -5,6 +5,9 @@ import { rideMetricsRepo, type RideMetricsRow } from "./rideMetrics.js";
 import { todayInTrainingTimezone } from "./trainingToday.js";
 import { resolveFtp, type ResolvedFtp } from "./zonesService.js";
 
+/** The window the coach and the Today summary look at. */
+export const DEFAULT_LOAD_DAYS = 42;
+
 const CTL_DAYS = 42;
 const ATL_DAYS = 7;
 
@@ -39,7 +42,16 @@ export interface TrainingLoad {
 	totalTss: number;
 	crossTrainingLoad: number;
 	crossTrainingSessions: number;
+	/** Sessions in the window that no source gave a load for. */
+	sessionsWithoutLoad: number;
 	current: { ctl: number; atl: number; tsb: number; form: string };
+}
+
+/** False when the figures are all zero for want of anything to compute with. */
+export function hasTrainingLoad(
+	load: Pick<TrainingLoad, "ftp" | "crossTrainingSessions">,
+): boolean {
+	return load.ftp != null || load.crossTrainingSessions > 0;
 }
 
 /** Training Stress Score of one ride, or null when it carries no power. */
@@ -105,12 +117,17 @@ export function computeTrainingLoad(
 
 	let crossTrainingLoad = 0;
 	let crossTrainingSessions = 0;
+	let sessionsWithoutLoad = 0;
 	for (const session of crossTrainingSessionRepo.loadByDate(
 		userId,
 		warmupStart,
 		today,
 	)) {
-		if (session.trainingLoad == null || session.trainingLoad <= 0) continue;
+		if (session.trainingLoad == null) {
+			if (session.date >= windowStart) sessionsWithoutLoad++;
+			continue;
+		}
+		if (session.trainingLoad <= 0) continue;
 		addLoad(session.date, session.trainingLoad);
 		if (session.date >= windowStart) {
 			crossTrainingLoad += session.trainingLoad;
@@ -144,6 +161,7 @@ export function computeTrainingLoad(
 		totalTss: Math.round(days.reduce((sum, d) => sum + d.tss, 0)),
 		crossTrainingLoad: Math.round(crossTrainingLoad),
 		crossTrainingSessions,
+		sessionsWithoutLoad,
 		current: {
 			ctl: round1(ctl),
 			atl: round1(atl),

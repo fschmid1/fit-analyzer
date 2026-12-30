@@ -5,39 +5,10 @@ import {
 	computeActivityStats,
 	computeAllTimeEstimates,
 } from "../athleteStats.js";
-import { getOwBodySummary, getOwUserId } from "../owClient.js";
 import { readCrossTrainingPrompt } from "../crossTrainingContext.js";
 import { resolveActiveHealthContext } from "../athleteHealthContext.js";
 
 const TRAINER_HEALTH_LOOKBACK_DAYS = 90;
-
-function formatBodyComposition(
-	body: Awaited<ReturnType<typeof getOwBodySummary>>,
-): string {
-	if (!body) return "";
-	const parts: string[] = [];
-	if (body.age != null) parts.push(`- Age: ${body.age}`);
-	if (body.heightCm != null)
-		parts.push(`- Height: ${body.heightCm.toFixed(1)} cm`);
-	if (body.weightKg != null)
-		parts.push(`- Weight: ${body.weightKg.toFixed(1)} kg`);
-	if (body.bodyFatPercent != null)
-		parts.push(`- Body Fat: ${body.bodyFatPercent.toFixed(1)}%`);
-	if (body.muscleMassKg != null)
-		parts.push(`- Muscle Mass: ${body.muscleMassKg.toFixed(1)} kg`);
-	if (body.bmi != null) parts.push(`- BMI: ${body.bmi.toFixed(1)}`);
-	if (body.bloodPressure)
-		parts.push(
-			`- Blood Pressure: ${body.bloodPressure.systolic}/${body.bloodPressure.diastolic} mmHg`,
-		);
-
-	if (parts.length === 0) return "";
-
-	const source = body.source.device
-		? `${body.source.provider} (${body.source.device})`
-		: body.source.provider;
-	return parts.join("\n");
-}
 
 function formatAthleteProfile(
 	profile: Awaited<ReturnType<typeof getAthleteProfile>>,
@@ -120,7 +91,7 @@ function getLookbackDateRange(): { startDate: string; endDate: string } {
 export const healthDataDefinition: ToolDefinition = {
 	name: "health_data",
 	description:
-		"Retrieve the athlete's health and fitness context including wearable health metrics (resting HR, HRV, sleep, SpO2), body composition, user-provided profile (FTP, max HR, goals), recent training history, and cross-training sessions (gym, runs, swims) imported from intervals.icu. Call this when you need athlete context to personalize coaching advice.",
+		"Retrieve the athlete's health and fitness context including Apple Health metrics (resting HR, HRV, sleep, SpO2, weight), user-provided profile (FTP, max HR, goals), recent training history, and cross-training sessions (gym, runs, swims). Call this when you need athlete context to personalize coaching advice.",
 	parameters: {
 		type: "object",
 		properties: {},
@@ -132,7 +103,7 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 	const userId = context.userId;
 
 	try {
-		const resolved = await resolveActiveHealthContext(userId);
+		const resolved = resolveActiveHealthContext(userId);
 		const healthCtx = resolved.context;
 
 		const { startDate, endDate } = getLookbackDateRange();
@@ -158,29 +129,9 @@ export const healthDataHandler: ToolHandler = async (_args, context) => {
 		if (resolved.formatted) {
 			sections.push("## Athlete Health Data");
 			sections.push(
-				"Use this data to contextualize training advice (fatigue, recovery, sleep). Fetched live from the athlete's wearables.",
+				"Use this data to contextualize training advice (fatigue, recovery, sleep).",
 			);
 			sections.push(resolved.formatted);
-		}
-
-		// Body composition is OW-only today
-		if (getOwUserId(userId)) {
-			try {
-				const body = await getOwBodySummary(userId);
-				const bodyText = formatBodyComposition(body);
-				if (bodyText) {
-					const source = body?.source.device
-						? `${body.source.provider} (${body.source.device})`
-						: (body?.source.provider ?? "OpenWearables");
-					sections.push("## Athlete Body Composition");
-					sections.push(
-						`Use these baseline metrics when discussing training load, weight management, or aerobic capacity. Sourced from ${source}.`,
-					);
-					sections.push(bodyText);
-				}
-			} catch (err) {
-				console.warn("[health_data] OW body summary fetch failed:", err);
-			}
 		}
 
 		const sessionText = readCrossTrainingPrompt(userId, startDate);

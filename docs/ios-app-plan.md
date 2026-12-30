@@ -1,6 +1,8 @@
 # Native iOS app plan
 
-A SwiftUI app in `apps/ios` that sits beside the web UI and talks to the existing Bun server. It is installed on one phone with [Sideloadly](https://sideloadly.io) using a free Apple ID.
+A SwiftUI app in `apps/ios` that sits beside the web UI and talks to the existing Bun server. It is installed on one phone with [Sideloadly](https://sideloadly.io) or Xcode using a free Apple ID.
+
+Status: Phases 0 to 3 are built. What only a real phone can show is listed in [the app's README](../apps/ios/README.md).
 
 ## Decisions
 
@@ -15,19 +17,18 @@ A SwiftUI app in `apps/ios` that sits beside the web UI and talks to the existin
 
 ## Constraints of a free, sideloaded build
 
-These are from memory and not yet tested on a device. Phase 0 exists to confirm them.
-
-Sideloadly's changelog offers custom entitlements only for paid Apple Developer accounts. Whether that also affects HealthKit and App Groups declared by the app itself is the main open question of Phase 0.
+A build signed by Xcode with the free profile carries HealthKit, background delivery and Keychain groups. An App Group is refused. Re-signing by Sideloadly has not been tried.
 
 | Feature | Expected on free signing |
 |---|---|
-| HealthKit read and background delivery | Should work; the entitlement must survive Sideloadly re-signing |
-| Widgets | Should work; they share data through an App Group, and re-signing can change the group ID |
+| HealthKit read and background delivery | The entitlements are granted; when iOS wakes the app has to be seen on the phone |
+| App Group | Not available |
+| Widgets | Work; they share data through a Keychain group (`apps/ios/Shared/SharedStore.swift`) |
 | Live Activities | Only started and updated locally by the app |
 | Shortcuts / App Intents | Work; the Siri entitlement itself is not available |
 | Custom URL scheme (`fitanalyzer://`) | Works |
 | Universal links (associated domains) | Not available |
-| Share extension, file handler, Spotlight, Face ID, haptics | Work |
+| File handler, Spotlight, Face ID, haptics | Work |
 | APNs push | Not available |
 
 ## Authentication
@@ -73,8 +74,8 @@ apps/ios/
     FitStore/            SwiftData cache, sync
     FitHealth/           HealthKit reads and upload
     FitCore/             logic without views: ride and plan maths, markdown, tool results
+  Shared/                compiled into the app and the widgets
   Widgets/               WidgetKit extension + Live Activity
-  ShareExtension/        "Open in FIT Analyzer" for .fit files
   scripts/build-ipa.sh   builds an unsigned .ipa for Sideloadly
   CONTEXT.md
   docs/adr/
@@ -141,13 +142,21 @@ What differs from the table and from the web app:
 
 ## Phase 3: native features
 
-1. **HealthKit sync.** Read sleep, HRV, resting heart rate, weight and workouts; upload to the server as a new health source alongside Health Auto Export and Open Wearables (`apps/server/src/lib/healthSource.ts`). Background delivery keeps it current without opening the app.
+1. **HealthKit sync.** Read sleep, HRV, resting heart rate, weight and workouts; upload to the server. The app is the only health source: Health Auto Export and OpenWearables are gone ([ADR 0013](adr/0013-apple-health-comes-from-the-ios-app.md)). Background delivery keeps it current without opening the app.
 2. **Widgets.** Today's planned workout, training load and readiness, unread check-ins. Home Screen and Lock Screen sizes.
-3. **"Open in FIT Analyzer".** Share extension and document type for `.fit`, so files from Files, AirDrop or the iGPSPORT app upload directly.
+3. **"Open in FIT Analyzer".** Document type for `.fit`, so files from Files, AirDrop or the iGPSPORT app upload directly.
 4. **Notifications.** ntfy plus background fetch, see the Notifications section below.
 5. **App Intents.** "Ask coach", "Today's workout", "Log a training note" for Shortcuts, Spotlight and the Action Button.
 6. **Live Activity.** Progress of a running coach run or activity analysis in the Dynamic Island and on the Lock Screen, updated locally while the app is active.
 7. **Smaller touches.** Spotlight indexing of activities, haptics on chart scrubbing and interval snapping, Face ID lock, camera capture for chat attachments, dictation in the chat composer.
+
+What building it showed:
+
+- iOS hands an app only one file when several are shared with it. Taking all of them needs a share extension, which was left out; the picker in Activities takes several.
+- The server answers `GET /api/today` for the widgets, so they need only one request.
+- A Live Activity is updated only while iOS lets the app run. When the app is suspended, it stays as it was until the app wakes.
+- Body composition and blood pressure came only from OpenWearables and are gone.
+- Server and app of this phase belong together: the version before it does not know the changed settings.
 
 ## Notifications
 
@@ -156,7 +165,7 @@ APNs push is not available on a free Apple ID, so two free channels are combined
 **Channel 1: ntfy (instant)**
 
 - The server keeps pushing check-ins through ntfy as today (`apps/server/src/lib/ntfy.ts`, `proactivePush.ts`), under the existing push policy (quiet hours, daily cap).
-- Change: the click URL becomes `fitanalyzer://checkin/<id>`, so tapping the ntfy notification opens the check-in in the app. Whether the ntfy iOS app opens custom URL schemes on tap is checked in Phase 0; if not, the click URL stays the web URL.
+- Change: the click URL becomes `fitanalyzer://checkin/<id>`, so tapping the ntfy notification opens the check-in in the app. Whether the ntfy iOS app opens custom URL schemes on tap is not known yet, so this is a setting and the web URL is the default.
 - These notifications appear under ntfy's name and icon.
 
 **Channel 2: background fetch with local notifications (best effort)**
@@ -193,7 +202,7 @@ The existing ntfy topic and push policy settings stay. The app adds the iOS noti
 
 | Risk | Mitigation |
 |---|---|
-| Sideloadly re-signing drops HealthKit or App Group entitlements | Phase 0 test. If it fails, install from Xcode directly with the same free Apple ID, which has the same 7-day limit. |
+| Sideloadly re-signing drops the HealthKit or Keychain entitlements | Install from Xcode directly with the same free Apple ID, which has the same 7-day limit. |
 | The bypass route trusts a spoofed `x-authentik-username` header | Strip the header at the reverse proxy on that route; the server requires a Bearer token there; covered by a test. |
 | Model drift between TypeScript and Swift | Fixture-based decode tests in CI. |
 | Tool cards are a lot of UI | Generic fallback card first, then port cards by how often the coach uses them. |
@@ -201,5 +210,5 @@ The existing ntfy topic and push policy settings stay. The app adds the iOS noti
 
 ## Open points
 
-- Whether HealthKit sync should replace Health Auto Export or run beside it.
+- Whether the ntfy iOS app opens `fitanalyzer://` links.
 - Minimum iOS version; iOS 17 is assumed for SwiftData and interactive widgets.

@@ -5,11 +5,14 @@ import type {
 	SleepStages,
 } from "@fit-analyzer/shared";
 
-/** Derivations both health sources share, so they summarise alike. */
+/** Derivations of current and 7-day figures from daily values. */
 
 type AveragedMetric = "rhr" | "hrv" | "respiratoryRate" | "spo2";
 
 export const round1 = (value: number): number => Math.round(value * 10) / 10;
+
+export const rounded = (value: number | null): number | null =>
+	value != null ? Math.round(value) : null;
 
 export function mean(values: number[]): number | null {
 	return values.length > 0
@@ -17,7 +20,7 @@ export function mean(values: number[]): number | null {
 		: null;
 }
 
-export function determineStatus(
+function determineStatus(
 	latest: number,
 	avg: number,
 	metric: AveragedMetric,

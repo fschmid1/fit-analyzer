@@ -1,6 +1,7 @@
 import FitAPI
 import FitStore
 import Foundation
+import Security
 import Testing
 
 @testable import FitAnalyzer
@@ -72,6 +73,36 @@ struct AppModelTests {
         try await wait("The reply starts") { coach.chat("running").reply?.text == "Ride" }
         _ = try await connection().library.refreshActivities()
         return try connection().exports.write(Data(), name: "Chat.md")
+    }
+
+    private final class RecordingFeature: AccountFeature {
+        private(set) var log: [String] = []
+        var isCurrent: () -> Bool = { false }
+
+        func update(_ connection: AppModel.Connection, _ moment: UpdateMoment) async { log.append("\(moment)") }
+        func forgetAccount() async { log.append(isCurrent() ? "forgets too late" : "forget") }
+    }
+
+    @Test func featuresFollowTheAccount() async throws {
+        let feature = RecordingFeature()
+        app.features = [feature]
+        await app.updateFeatures(.background)
+        #expect(feature.log.isEmpty)
+
+        try await signIn("alex")
+        try await wait("The feature starts") { feature.log == ["forget", "active"] }
+        let connection = try connection()
+        feature.isCurrent = { [app] in app.isCurrent(connection) }
+        #expect(app.isCurrent(connection))
+
+        // The same account goes on, another one starts anew.
+        try await expire()
+        await app.updateFeatures(.background)
+        try await signIn("alex")
+        try await wait("It goes on") { feature.log == ["forget", "active", "active"] }
+        try await signIn("sam")
+        try await wait("It starts anew") { feature.log == ["forget", "active", "active", "forget", "forget", "active"] }
+        #expect(!app.isCurrent(connection))
     }
 
     @Test func anotherAccountFindsNothingOfTheLast() async throws {
@@ -190,5 +221,127 @@ struct AppModelTests {
         app.router.open(.checkin("1"))
         try await signIn("alex")
         #expect(app.router[path: .inbox] == [.checkin("1")])
+    }
+}
+
+/// What a start does when the phone cannot be read, as before the first unlock.
+@MainActor
+struct StartTests {
+    /// A cache that fails, or keeps everyone waiting.
+    @MainActor
+    private final class Cache {
+        var fails = false
+        var isHeld = false
+        private(set) var opened = 0
+
+        func open() async throws -> FitStore {
+            opened += 1
+            while isHeld { try await Task.sleep(for: .milliseconds(5)) }
+            if fails { throw CocoaError(.fileReadNoPermission) }
+            return try await FitStore.inMemory()
+        }
+    }
+
+    /// The Keychain of a phone that was not unlocked since it started.
+    private struct LockedStorage: TokenStorage {
+        func load() throws -> TokenSet? {
+            throw AuthError.keychain(status: errSecInteractionNotAllowed, detail: "locked")
+        }
+        func save(_ tokens: TokenSet) throws {}
+        func delete() throws {}
+    }
+
+    private let cache = Cache()
+    private let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    private let tokens = InMemoryTokenStorage()
+
+    private func makeApp(signedIn: Bool, storage: (any TokenStorage)? = nil) -> AppModel {
+        defaults.set("https://issuer.test", forKey: SettingKey.issuer)
+        defaults.set("client", forKey: SettingKey.clientID)
+        defaults.set("https://api.test", forKey: SettingKey.apiURL)
+        defaults.set(signedIn, forKey: SettingKey.wasSignedIn)
+        if signedIn { tokens.save(TokenSet(accessToken: "t", refreshToken: nil, expiresAt: .now + 3600)) }
+        return AppModel(
+            defaults: defaults, tokenStorage: storage ?? tokens, makeURLSession: ScriptedServer.makeURLSession,
+            openCache: { [cache] in try await cache.open() }, exportFolder: temporaryFolder())
+    }
+
+    @Test func aFailedStartIsTriedAgain() async throws {
+        let app = makeApp(signedIn: true)
+        cache.fails = true
+        await app.start()
+        #expect(app.state == .starting)
+        #expect(app.startProblem != nil)
+        #expect(app.connection == nil)
+        #expect(defaults.bool(forKey: SettingKey.wasSignedIn))
+        #expect(tokens.load() != nil)
+        await #expect(throws: IntentProblem.self) { try await app.connectionForIntent() }
+        // Signing in would take everything of the account along.
+        await #expect(throws: CocoaError.self) { try await app.signIn { $0 } }
+        #expect(defaults.bool(forKey: SettingKey.wasSignedIn))
+
+        cache.fails = false
+        await app.start()
+        #expect(app.state == .signedIn)
+        #expect(app.startProblem == nil)
+        let connection = try #require(app.connection)
+        let opened = cache.opened
+        await app.start()
+        #expect(app.connection?.id == connection.id)
+        #expect(cache.opened == opened)
+    }
+
+    @Test func whoeverAsksAtOnceSharesOneStart() async throws {
+        let app = makeApp(signedIn: true)
+        cache.fails = true
+        for count in 1...2 {
+            async let one: Void = app.start()
+            async let two: Void = app.start()
+            async let three: Void = app.start()
+            _ = await (one, two, three)
+            #expect(cache.opened == count)
+            cache.fails = false
+        }
+        #expect(app.state == .signedIn)
+    }
+
+    @Test func whoeverNeverSignedInCanSignIn() async {
+        let app = makeApp(signedIn: false)
+        cache.fails = true
+        await app.start()
+        #expect(app.state == .signedOut)
+    }
+
+    @Test func withoutAConfigurationTheSignInScreenAsksForIt() async {
+        for key in [SettingKey.issuer, SettingKey.apiURL] {
+            let app = makeApp(signedIn: true)
+            defaults.removeObject(forKey: key)
+            await app.start()
+            #expect(app.state == .signedOut)
+        }
+    }
+
+    @Test func beforeTheFirstUnlockMissingSettingsSayNothing() async {
+        let app = makeApp(signedIn: false, storage: LockedStorage())
+        defaults.removeObject(forKey: SettingKey.issuer)
+        await app.start()
+        #expect(app.state == .starting)
+        #expect(app.startProblem != nil)
+    }
+
+    @Test func aLateStartDoesNotReplaceASignIn() async throws {
+        let test = try TestApp(openCache: { [cache] in try await cache.open() })
+        cache.isHeld = true
+        let start = Task { await test.app.start() }
+        try await wait("The start waits") { cache.opened == 1 }
+        let signIn = Task { try await test.signIn("alex") }
+        try await Task.sleep(for: .milliseconds(50))
+        cache.isHeld = false
+        try await signIn.value
+        await start.value
+        await test.app.start()
+        #expect(test.app.state == .signedIn)
+        #expect(test.app.account == "alex")
+        #expect(try await test.connection().session.isSignedIn)
     }
 }

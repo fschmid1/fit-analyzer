@@ -47,10 +47,6 @@ extension CacheKey where Value == IgpsportStatus {
     public static var igpsport: Self { Self(name: "status/igpsport", isDetail: false) }
 }
 
-extension CacheKey where Value == HaeStatus {
-    public static var healthAutoExport: Self { Self(name: "status/health-auto-export", isDetail: false) }
-}
-
 extension CacheKey where Value == StatsResponse {
     public static func stats(_ range: StatsRange) -> Self {
         Self(name: "stats/\(range.cacheName)", isDetail: range.isCustom)

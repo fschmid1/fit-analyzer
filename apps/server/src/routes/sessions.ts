@@ -4,8 +4,8 @@ import { crossTrainingSessionRepo } from "../lib/crossTrainingSessionRepo.js";
 
 /**
  * Cross-training sessions: completed non-ride activities (strength, run, swim,
- * …) imported from intervals.icu as summaries. Read-only — the source of truth
- * is intervals.icu, and the coach never writes here.
+ * …) from intervals.icu and Apple Health as summaries. Read-only: they belong
+ * to those sources, and the coach never writes here.
  */
 
 const sessions = new Hono();

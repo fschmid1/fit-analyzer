@@ -29,6 +29,9 @@ final class CoachStore {
     @ObservationIgnored private let runs: CoachRuns
     @ObservationIgnored private let exports: ExportedFiles
     @ObservationIgnored private var chats: [String: ChatModel] = [:]
+    /// Rides whose analysis was going when their screen last knew, and what a
+    /// Live Activity says about them.
+    @ObservationIgnored private var analyses: [String: CoachRunAttributes] = [:]
     @ObservationIgnored private var favoritesSave: Task<Void, any Error>?
     private static let keptChats = 8
 
@@ -44,6 +47,7 @@ final class CoachStore {
     func reset() {
         for chat in chats.values { chat.detach() }
         chats = [:]
+        analyses = [:]
         images.reset()
         threads = nil
         defaultModel = nil
@@ -60,6 +64,30 @@ final class CoachStore {
         }
         chats[id] = chat
         return chat
+    }
+
+    // MARK: - Runs
+
+    /// Notes that the analysis of a ride begins or ends. One whose screen went
+    /// away is still going.
+    func noteAnalysis(of ride: String, title: String, isRunning: Bool) {
+        guard isRunning else { return analyses[ride] = nil }
+        if analyses[ride] == nil {
+            analyses[ride] = CoachRunAttributes(subject: .analysis(ride: ride), title: title, startedAt: .now)
+        }
+    }
+
+    /// The runs going on, as far as the app knows.
+    var runsGoing: [CoachRunAttributes] {
+        analyses = analyses.filter { $0.value.startedAt > .now - CoachRunAttributes.longestRun }
+        return analyses.values
+            + chats.values.compactMap { chat in
+                chat.going.map {
+                    CoachRunAttributes(
+                        subject: .reply(thread: chat.id, question: $0.question), title: chat.thread?.name ?? "Chat",
+                        startedAt: $0.startedAt)
+                }
+            }
     }
 
     // MARK: - Reading

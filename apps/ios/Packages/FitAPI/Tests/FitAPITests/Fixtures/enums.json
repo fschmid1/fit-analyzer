@@ -37,11 +37,6 @@
 		"too_long",
 		"error"
 	],
-	"HealthSource": [
-		"openwearables",
-		"health_auto_export",
-		"auto"
-	],
 	"HealthMetricStatus": [
 		"normal",
 		"lower",
@@ -101,10 +96,19 @@
 		"skipped",
 		"error"
 	],
+	"CheckinPushTarget": [
+		"web",
+		"app"
+	],
 	"CoachVerbosity": [
 		"concise",
 		"standard",
 		"detailed"
+	],
+	"TodayPlanStatus": [
+		"ready",
+		"not_connected",
+		"unavailable"
 	],
 	"PlannedSport": [
 		"Ride",

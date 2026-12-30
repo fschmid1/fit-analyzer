@@ -132,14 +132,15 @@ export interface MissedWorkoutLoaderDeps {
 		oldest: string,
 		newest: string,
 	) => ProactiveSessionSummary[];
-	isIntervalsIcuConnected: (userId: string) => boolean;
+	/** Whether a missing session means a missed workout on that day. */
+	areSessionsKnown: (userId: string, date: string, timezone: string) => boolean;
 }
 
 export interface MissedWorkoutContext {
 	unmatched: PlanWorkout[];
 	activities: ActivityForProactiveMatching[];
 	sessions: ProactiveSessionSummary[];
-	intervalsIcuConnected: boolean;
+	sessionsKnown: boolean;
 }
 
 /** Shared missed-workout loader + matcher for scheduler candidates and runner rechecks. */
@@ -156,18 +157,22 @@ export function loadMissedWorkoutContext(
 	const newest = addDays(input.date, 1);
 	const activities = deps.loadActivitiesInWindow(input.userId, oldest, newest);
 	const sessions = deps.loadSessionsInWindow(input.userId, oldest, newest);
-	const intervalsIcuConnected = deps.isIntervalsIcuConnected(input.userId);
+	const sessionsKnown = deps.areSessionsKnown(
+		input.userId,
+		input.date,
+		input.timezone,
+	);
 	return {
 		activities,
 		sessions,
-		intervalsIcuConnected,
+		sessionsKnown,
 		unmatched: findUnmatchedPlannedWorkouts({
 			workouts: input.workouts,
 			date: input.date,
 			activities,
 			sessions,
 			timezone: input.timezone,
-			intervalsIcuConnected,
+			sessionsKnown,
 		}),
 	};
 }

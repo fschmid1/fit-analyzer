@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import type { ProactiveSettings } from "@fit-analyzer/shared";
 import {
 	deriveCheckinPresentation,
 	isQuietHours,
@@ -10,13 +11,14 @@ import {
 } from "./proactivePolicy.js";
 import { localDateInTimezone, localTimeInTimezone } from "./wallClock.js";
 
-const baseSettings = {
+const baseSettings: ProactiveSettings = {
 	enabled: true,
 	kinds: { rideDebrief: true, readiness: true, missedWorkout: true },
 	push: true,
 	quietStart: "22:00",
 	quietEnd: "07:00",
 	maxPushesPerDay: 2,
+	pushOpens: "web",
 };
 
 describe("quiet hours", () => {

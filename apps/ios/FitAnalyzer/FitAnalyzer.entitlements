@@ -6,9 +6,10 @@
 	<true/>
 	<key>com.apple.developer.healthkit.background-delivery</key>
 	<true/>
-	<key>com.apple.security.application-groups</key>
+	<key>keychain-access-groups</key>
 	<array>
-		<string>group.app.fitanalyzer.ios</string>
+		<string>$(AppIdentifierPrefix)app.fitanalyzer.ios</string>
+		<string>$(AppIdentifierPrefix)app.fitanalyzer.shared</string>
 	</array>
 </dict>
 </plist>

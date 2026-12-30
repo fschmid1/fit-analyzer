@@ -5,9 +5,25 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        content
+            .announcesUploads(app)
+            .opensSearchResults(app)
+    }
+
+    @ViewBuilder private var content: some View {
         switch app.state {
         case .starting:
-            Color(.systemBackground).ignoresSafeArea()
+            if let problem = app.startProblem {
+                ContentUnavailableView {
+                    Label("Could not open your data", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(problem.localizedDescription)
+                } actions: {
+                    Button("Try again") { Task { await app.activate() } }
+                }
+            } else {
+                Color(.systemBackground).ignoresSafeArea()
+            }
         case .signedOut:
             SignInScreen()
         case .signedIn, .expired:
@@ -43,8 +59,9 @@ private struct MainTabs: View {
         return NavigationStack(path: $router[path: tab]) {
             root().navigationDestination(for: Route.self, destination: destination)
         }
-        .safeAreaInset(edge: .top) {
+        .below {
             if app.state == .expired { SignInAgainBanner() }
+            UploadBanner()
         }
         .tabItem { Label(title, systemImage: icon) }
         .tag(tab)

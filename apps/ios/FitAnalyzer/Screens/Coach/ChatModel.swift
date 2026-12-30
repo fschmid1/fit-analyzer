@@ -33,6 +33,8 @@ final class ChatModel: Identifiable {
     private(set) var reply: CoachReply?
     private(set) var liveMessageId: String?
     private(set) var activity = Activity.idle
+    /// A run is over, and what became of it is being read from the server.
+    private(set) var isCheckingEnd = false
     /// Why the last run or action failed.
     private(set) var problem: String?
     /// The last run ended without a word.
@@ -64,6 +66,9 @@ final class ChatModel: Identifiable {
 
     private struct Run {
         let streamId: String
+        /// The id of the message it answers.
+        let question: String
+        let startedAt: Date
         /// The message to give back when it does not arrive.
         var unsent: ChatUserMessage?
         var task: Task<Void, Never>?
@@ -82,6 +87,8 @@ final class ChatModel: Identifiable {
     }
 
     var isRunning: Bool { activity != .idle }
+    /// The run in progress: the message it answers, and since when.
+    var going: (question: String, startedAt: Date)? { run.map { ($0.question, $0.startedAt) } }
     /// Nothing here would be lost with the model.
     var isDisposable: Bool { !isRunning && !isEditing && composer.isEmpty && composer.unconfirmed == nil }
 
@@ -107,7 +114,12 @@ final class ChatModel: Identifiable {
             if revision == self.revision, run == nil {
                 show(fresh)
                 hasReadHistory = true
-                if let streamId = fresh.value.activeStreamId { watch(runs.attach(streamId: streamId), streamId) }
+                if let streamId = fresh.value.activeStreamId {
+                    let question = fresh.value.messages.last { $0.role == .user }
+                    watch(
+                        runs.attach(streamId: streamId), streamId, question: question?.id ?? "",
+                        startedAt: question?.createdAt.date ?? .now)
+                }
                 return true
             } else if !hasReadHistory {
                 // The first message went out before the thread was read.
@@ -205,7 +217,7 @@ final class ChatModel: Identifiable {
     private func ask(_ message: ChatUserMessage, unsent: ChatUserMessage? = nil) {
         let request = ChatRequest(threadId: id, message: message)
         sends += 1
-        watch(runs.send(request), request.streamId, unsent: unsent)
+        watch(runs.send(request), request.streamId, question: message.id, startedAt: .now, unsent: unsent)
     }
 
     // MARK: - Running
@@ -235,7 +247,10 @@ final class ChatModel: Identifiable {
         composer.clear()
     }
 
-    private func watch(_ events: CoachRuns.Events, _ streamId: String, unsent: ChatUserMessage? = nil) {
+    private func watch(
+        _ events: CoachRuns.Events, _ streamId: String, question: String, startedAt: Date,
+        unsent: ChatUserMessage? = nil
+    ) {
         run?.task?.cancel()
         revision += 1
         problem = nil
@@ -244,7 +259,7 @@ final class ChatModel: Identifiable {
         reply = CoachReply()
         liveMessageId = nil
         activity = .sending
-        run = Run(streamId: streamId, unsent: unsent)
+        run = Run(streamId: streamId, question: question, startedAt: startedAt, unsent: unsent)
         run?.task = Task { [weak self] in
             var last = CoachReply()
             var failure: (any Error)?
@@ -277,6 +292,8 @@ final class ChatModel: Identifiable {
     }
 
     private func end(_ last: CoachReply, _ failure: (any Error)?) async {
+        isCheckingEnd = true
+        defer { isCheckingEnd = false }
         // A message that did not arrive is in the composer again.
         let hasArrived = run?.unsent == nil
         settle(last)

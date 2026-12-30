@@ -5,11 +5,7 @@ enum Probe: String, CaseIterable, Codable {
     case login = "OIDC login"
     case refresh = "Token refresh"
     case api = "API call /api/me"
-    case health = "HealthKit read"
-    case healthDelivery = "HealthKit background delivery"
-    case widget = "App Group and widget"
-    case backgroundRefresh = "Background refresh"
-    case notification = "Local notification"
+    case widget = "Shared Keychain and widget"
     case deepLink = "Deep link"
 }
 

@@ -1,12 +1,13 @@
 # FIT Analyzer for iOS
 
 The native app of [the iOS plan](../../docs/ios-app-plan.md), for one phone and
-installed with Sideloadly under a free Apple ID.
+installed under a free Apple ID.
 
-It has the screens of the web app (Phase 2). HealthKit sync, widgets, the share
-extension and notifications are Phase 3. The probes from Phase 0 are still in the
-app, under **More > Diagnostics** and on the sign-in screen, until the results
-from the phone are in.
+It has the screens of the web app, and what only a phone can do: Apple Health
+sync, widgets, a Live Activity for coach runs, notifications for check-ins,
+opening `.fit` files, shortcuts, Spotlight, an app lock, camera and dictation.
+**More > Diagnostics** shows what iOS allows on this build and when it last woke
+the app.
 
 ## Structure
 
@@ -15,11 +16,17 @@ from the phone are in.
 | `FitAnalyzer/App` | Sign-in state, tabs, navigation and deep links |
 | `FitAnalyzer/Screens` | The tab contents and what they open, a folder per tab |
 | `FitAnalyzer/Components` | What several screens show: cached content, markdown, tool cards, map, colours |
-| `FitAnalyzer/Diagnostics` | The Phase 0 probes |
+| `FitAnalyzer/Features` | What works beside the screens, a folder each: `Health`, `Widgets`, `LiveActivity`, `Notifications`, `Lock`, `Opening`, `Intents`, `Spotlight` |
+| `FitAnalyzer/Diagnostics` | Probes, background refresh and its log |
 | `Packages/FitAPI` | Models, endpoints, login and token refresh, coach stream |
 | `Packages/FitCore` | Logic without views: ride and plan maths, grouping, markdown, tool results |
 | `Packages/FitStore` | The offline cache and what fills it |
-| `Widgets`, `Shared` | The probe widget and the App Group file it reads |
+| `Packages/FitHealth` | Turns Apple Health samples into days and workouts, and decides what to send |
+| `Widgets` | The widgets and the Live Activity |
+| `Shared` | Compiled into both, with the Keychain item the widgets read |
+
+A feature that keeps something of the account implements `AccountFeature` and is
+listed in `AppModel.makeFeatures`, so that a sign-out reaches it.
 
 [CONTEXT.md](./CONTEXT.md) explains the terms.
 
@@ -42,6 +49,8 @@ scripts/test.sh                # packages on the Mac, then the app on "iPhone 17
 scripts/test.sh "iPhone Air"   # another simulator
 scripts/test.sh --packages     # packages only
 ```
+
+Turn the app lock off in the simulator first; some tests fail while it is on.
 
 The Swift models are checked against JSON that the server tests export to
 `Packages/FitAPI/Tests/FitAPITests/Fixtures`. When a shared type or a route
@@ -166,53 +175,53 @@ Traefik labels, for a router without the Authentik middleware:
       A free account gets 3 installed apps and 10 app IDs per 7 days; this app
       uses 2 app IDs.
 
+Or install from Xcode, over the installed app: a Release build with your own
+`DEVELOPMENT_TEAM` and `CODE_SIGN_STYLE=Automatic`, then
+`xcrun devicectl device install app`. It also expires after 7 days.
+
+A free Apple ID cannot have an App Group. App and widgets share a Keychain group
+instead, which needs no setup.
+
 ### 5. In the app
 
 - [ ] Sign in with issuer, client ID and API URL.
 - [ ] Under **More**, enter the **web address**: the `https` address of the web
       app, not the API URL. Connecting Strava, Wahoo or Google opens it in a
       browser sheet, where Authentik asks you to sign in once.
+- [ ] **More > Integrations > Apple Health**: connect, allow every type and
+      choose all recorded data. The server has to be as new as the app.
+- [ ] Keep **Background App Refresh** on in the iOS settings of the app.
+- [ ] To upload several `.fit` files at once, use **+** in Activities. iOS passes
+      on only one when several are shared with the app.
 
-## Probe checklist
+## Checks on the phone
 
-Enter issuer, client ID and API URL on the sign-in screen. The probes are under
-**Diagnostics**, there and in the More tab. When done, tap the **share button**
-there and send back the report. It holds no tokens, but does hold your
-username and latest HRV and sleep times. Add the points marked "look".
+The simulator cannot show these. The **share button** under Diagnostics makes a
+report; it holds no tokens, but does hold your username.
 
-- [ ] **Signing**: the entitlement list should name `healthkit`,
-      `healthkit.background-delivery` and `application-groups`.
-- [ ] **OIDC login**: `alg` should be RS256; `preferred_username` must equal your
-      username in the web app; the refresh token should be `yes`.
-- [ ] **Token refresh**: PASS.
-- [ ] **API call /api/me**: PASS with your username.
-- [ ] **HealthKit read**: switch on both types when asked, tap Continue, and on
-      iOS 27 also choose how much history to share. "No samples" can mean denied
-      access or no data. If it says "No source with bundle identifier" right
-      after a reinstall, run it again.
-- [ ] **HealthKit background delivery**: tap Enable, leave the app without
-      force-quitting it, and look the next day whether "Last background wake"
-      still says never.
-- [ ] **App Group and widget**: tap the button, add the "FIT Probe" widget. *Look:*
-      does it show PASS and the same number? Can it be added at all?
-- [ ] **Background refresh**: tap Schedule, leave the app without force-quitting
-      it, and look the next day for "Last background run".
-- [ ] **Local notification**: *look* whether the banner appears after 5 seconds.
-- [ ] **Deep link**: open `fitanalyzer://checkin/test-1` in Safari. The Inbox tab opens and
-      says that the check-in was not found, which is right for a made-up id.
-      Diagnostics then shows PASS with id `test-1`.
+- [ ] **Signing**: the entitlement list names `healthkit`,
+      `healthkit.background-delivery` and `keychain-access-groups`.
+- [ ] **OIDC login**, **Token refresh**, **API call /api/me**: PASS.
+- [ ] **Shared Keychain and widget**: PASS, and a widget on the Home Screen shows
+      the same numbers as the app.
+- [ ] **Apple Health**: values and nights match the Health app. The next morning,
+      "Last background wake" under Diagnostics has a time.
+- [ ] **Background refresh**: leave the app without force-quitting it, and look
+      the next day for "Last run".
+- [ ] **Live Activity**: ask the coach something long and lock the phone.
+- [ ] **App lock**: Face ID, and the passcode after it failed.
+- [ ] **Shortcuts and search**: ask Siri for today's workout, find a ride in
+      Spotlight. After a sign-out the rides are gone there.
+- [ ] **Files**: open a `.fit` file from Files, AirDrop and the bike app.
+- [ ] **Coach**: take a photo, dictate a message, feel the haptics on a chart.
 - [ ] **ntfy**: send this to your topic, then tap the notification:
 
       curl -H 'Title: Probe' -H 'Click: fitanalyzer://checkin/ntfy-1' \
         -d 'Tap me' https://NTFY_HOST/TOPIC
 
-  *Look:* does FIT Analyzer open, and does Diagnostics show the id `ntfy-1`? (Add
-  `-H 'Authorization: Bearer <token>'` if the server needs one.)
+  *Look:* does FIT Analyzer open, and does Diagnostics show the id `ntfy-1`? Then
+  check-in notifications can open the app: change it in the settings under
+  **Proactive coach**. (Add `-H 'Authorization: Bearer <token>'` if the server
+  needs one.)
 - [ ] **Auto-refresh**: note the "Expires" date under Signing. *Look* after 5 to 7
-      days: it should have moved, without the USB cable.
-
-In the simulator every probe passes except background refresh, which simulators
-do not support. A failure on the phone therefore points at signing or setup.
-
-If Signing lacks HealthKit or the App Group, or the install itself fails, report
-that first: the next test is installing from Xcode with the same Apple ID.
+      days: with Sideloadly it should have moved, without the USB cable.

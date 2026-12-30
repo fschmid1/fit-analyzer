@@ -43,7 +43,12 @@ const RIDE_TYPES = new Set([
 export function isIntervalsIcuRide(
 	activity: IntervalsIcuActivity | IntervalsIcuEvent,
 ): boolean {
-	return activity.type != null && RIDE_TYPES.has(activity.type);
+	return activity.type != null && isRideType(activity.type);
+}
+
+/** Whether an intervals.icu activity type is a kind of ride. */
+export function isRideType(type: string): boolean {
+	return RIDE_TYPES.has(type);
 }
 
 /** True when intervals.icu is only relaying a Strava ride. */

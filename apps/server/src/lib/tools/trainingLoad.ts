@@ -1,8 +1,10 @@
 import type { ToolDefinition } from "@fit-analyzer/shared";
-import { computeTrainingLoad } from "../trainingLoad.js";
+import {
+	computeTrainingLoad,
+	DEFAULT_LOAD_DAYS,
+	hasTrainingLoad,
+} from "../trainingLoad.js";
 import { toolError, type ToolHandler } from "./registry.js";
-
-const DEFAULT_LOOKBACK_DAYS = 42;
 
 export const trainingLoadDefinition: ToolDefinition = {
 	name: "training_load",
@@ -24,16 +26,16 @@ export const trainingLoadHandler: ToolHandler = async (args, context) => {
 	const userId = context.userId;
 	try {
 		const daysRaw =
-			typeof args.days === "number" ? args.days : DEFAULT_LOOKBACK_DAYS;
+			typeof args.days === "number" ? args.days : DEFAULT_LOAD_DAYS;
 		const days =
 			Number.isFinite(daysRaw) && daysRaw > 0
 				? Math.min(365, Math.floor(daysRaw))
-				: DEFAULT_LOOKBACK_DAYS;
+				: DEFAULT_LOAD_DAYS;
 
 		const load = computeTrainingLoad(userId, days);
 		const { ftp, current } = load;
 
-		if (ftp == null && load.crossTrainingSessions === 0) {
+		if (!hasTrainingLoad(load)) {
 			return toolError(
 				"training_load",
 				"Could not estimate FTP — the athlete has no power data yet. Ask them for their FTP before calculating training load.",
@@ -51,6 +53,11 @@ export const trainingLoadHandler: ToolHandler = async (args, context) => {
 			...(load.crossTrainingLoad > 0
 				? [
 						`Cross-training load included: ${load.crossTrainingLoad} from ${load.crossTrainingSessions} session(s)`,
+					]
+				: []),
+			...(load.sessionsWithoutLoad > 0
+				? [
+						`Not included: ${load.sessionsWithoutLoad} cross-training session(s) without a reported load, so real fatigue may be higher`,
 					]
 				: []),
 			`Current CTL (fitness): ${current.ctl}`,

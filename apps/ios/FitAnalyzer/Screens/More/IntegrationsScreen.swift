@@ -4,7 +4,7 @@ import FitStore
 import SwiftUI
 
 enum Integration: String, Hashable, CaseIterable, Identifiable {
-    case strava, wahoo, intervalsIcu, igpsport, google, openWearables, healthAutoExport
+    case strava, wahoo, intervalsIcu, igpsport, google, appleHealth
 
     var id: Self { self }
 
@@ -15,8 +15,7 @@ enum Integration: String, Hashable, CaseIterable, Identifiable {
         case .intervalsIcu: "intervals.icu"
         case .igpsport: "iGPSPORT"
         case .google: "Google Calendar"
-        case .openWearables: "OpenWearables"
-        case .healthAutoExport: "Health Auto Export"
+        case .appleHealth: "Apple Health"
         }
     }
 
@@ -27,8 +26,7 @@ enum Integration: String, Hashable, CaseIterable, Identifiable {
         case .intervalsIcu: "Coach-planned workouts and completed ride import"
         case .igpsport: "Planned rides on your bike computer"
         case .google: "The training plan in a calendar of its own"
-        case .openWearables: "Resting heart rate, sleep and HRV for the coach"
-        case .healthAutoExport: "Apple Health data pushed from your phone"
+        case .appleHealth: "Sleep, heart rate, HRV, weight and workouts from this phone"
         }
     }
 
@@ -38,8 +36,7 @@ enum Integration: String, Hashable, CaseIterable, Identifiable {
         case .intervalsIcu: "chart.xyaxis.line"
         case .igpsport: "location"
         case .google: "calendar"
-        case .openWearables: "applewatch"
-        case .healthAutoExport: "heart.text.square"
+        case .appleHealth: "heart.text.square"
         }
     }
 }
@@ -82,10 +79,7 @@ struct IntegrationsScreen: View {
                 $0.connected && ($0.lastError != nil || $0.credentialsValid == false) ? .attention : .init($0.connected)
             }
             IntegrationRow(.google, .document(library, .google, API.Google.status())) { .init($0.connected) }
-            IntegrationRow(.openWearables, .settings(library)) { .init($0.openwearables.owUserId != nil) }
-            IntegrationRow(.healthAutoExport, .document(library, .healthAutoExport, API.HealthAutoExport.status())) {
-                .init($0.configured)
-            }
+            AppleHealthRow()
         }
         .navigationTitle("Integrations")
         .navigationBarTitleDisplayMode(.inline)
@@ -107,33 +101,49 @@ private struct IntegrationRow<Status: Sendable>: View {
     }
 
     var body: some View {
-        NavigationLink(value: Route.more(.integration(integration))) {
-            VStack(alignment: .leading, spacing: 4) {
-                IconRow(title: integration.title, detail: integration.blurb, icon: integration.icon)
-                stateLabel.font(.footnote).padding(.leading, 40)
-            }
-        }
-        .accessibilityElement(children: .combine)
+        IntegrationLink(integration: integration) { stateLabel }
         // Also runs when the athlete comes back from the screen behind it.
         .task(id: app.signIns) { await model.open(source) }
     }
 
     @ViewBuilder private var stateLabel: some View {
         if let status = model.value {
-            let state = state(status)
-            let suffix = model.problem == nil ? "" : " · not up to date"
-            HStack(spacing: 6) {
-                switch state {
-                case .connected: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good)
-                case .attention: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.gradient)
-                case .off: Image(systemName: "circle").foregroundStyle(.secondary)
-                }
-                Text(state.title + suffix)
-            }
+            IntegrationStateLabel(state: state(status), suffix: model.problem == nil ? "" : " · not up to date")
         } else if model.problem != nil {
             Text("Status unknown").foregroundStyle(.secondary)
         } else {
             Text("Checking…").foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct IntegrationLink<Status: View>: View {
+    let integration: Integration
+    @ViewBuilder let status: Status
+
+    var body: some View {
+        NavigationLink(value: Route.more(.integration(integration))) {
+            VStack(alignment: .leading, spacing: 4) {
+                IconRow(title: integration.title, detail: integration.blurb, icon: integration.icon)
+                status.font(.footnote).padding(.leading, 40)
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct IntegrationStateLabel: View {
+    let state: IntegrationState
+    var suffix = ""
+
+    var body: some View {
+        HStack(spacing: 6) {
+            switch state {
+            case .connected: Image(systemName: "checkmark.circle.fill").foregroundStyle(Color.good)
+            case .attention: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.gradient)
+            case .off: Image(systemName: "circle").foregroundStyle(.secondary)
+            }
+            Text(state.title + suffix)
         }
     }
 }
@@ -155,9 +165,7 @@ struct IntegrationScreen: View {
         case .intervalsIcu: IntervalsIcuScreen(connection: connection)
         case .igpsport: IgpsportScreen(connection: connection)
         case .google: GoogleCalendarScreen(connection: connection)
-        case .openWearables:
-            SettingsForm(library: connection.library, saved: "OpenWearables updated.") { OpenWearablesFields(draft: $1) }
-        case .healthAutoExport: HealthAutoExportScreen(connection: connection)
+        case .appleHealth: AppleHealthScreen(connection: connection)
         }
     }
 }

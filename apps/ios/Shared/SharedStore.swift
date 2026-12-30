@@ -1,41 +1,59 @@
 import Foundation
+import Security
 
-/// The value the app hands to the widget through the App Group container.
+/// Small values the app leaves for its widgets.
 ///
-/// A file rather than `UserDefaults(suiteName:)`, which silently falls back to
-/// private storage when the group entitlement is missing.
+/// They go through a shared Keychain group and not an App Group, because Apple
+/// gives a free account profiles without the App Group but with every Keychain
+/// group of the team. That suits a few kilobytes, no more.
 enum SharedStore {
-    static let builtGroupID = "group.app.fitanalyzer.ios"
-
     struct Failure: LocalizedError {
-        let errorDescription: String?
-    }
-
-    /// Re-signing can rename the group, so ask the profile before assuming the
-    /// id the project was built with.
-    static func container() throws -> (groupID: String, url: URL) {
-        let signed = SigningInfo().appGroups.sorted()
-        let candidates =
-            signed.filter { $0.contains(builtGroupID) }
-            + signed.filter { !$0.contains(builtGroupID) }
-            + [builtGroupID]
-        for id in candidates {
-            if let url = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: id) {
-                return (id, url)
-            }
+        let status: OSStatus
+        var errorDescription: String? {
+            "Shared Keychain: \(SecCopyErrorMessageString(status, nil) as String? ?? "unknown") (\(status))"
         }
-        throw Failure(errorDescription: "No App Group container. Tried: \(candidates.joined(separator: ", "))")
     }
 
-    /// Returns the group id used.
-    static func write(_ value: String) throws -> String {
-        let (groupID, url) = try container()
-        try Data(value.utf8).write(to: url.appending(path: "probe.txt"), options: .atomic)
-        return groupID
+    /// The team in front depends on who signed the build.
+    static let group = SigningInfo().appIDPrefix + "app.fitanalyzer.shared"
+
+    /// Nil when there is nothing. Throws before the first unlock after a restart.
+    static func read(_ key: String) throws -> Data? {
+        var item = query(key)
+        item[kSecReturnData as String] = true
+        var result: CFTypeRef?
+        let status = SecItemCopyMatching(item as CFDictionary, &result)
+        if status == errSecItemNotFound { return nil }
+        try check(status)
+        return result as? Data
     }
 
-    static func read() throws -> String {
-        let (_, url) = try container()
-        return try String(contentsOf: url.appending(path: "probe.txt"), encoding: .utf8)
+    /// Nil removes the value.
+    static func write(_ value: Data?, for key: String) throws {
+        guard let value else {
+            let status = SecItemDelete(query(key) as CFDictionary)
+            if status != errSecItemNotFound { try check(status) }
+            return
+        }
+        let status = SecItemUpdate(query(key) as CFDictionary, [kSecValueData as String: value] as CFDictionary)
+        guard status == errSecItemNotFound else { return try check(status) }
+        var item = query(key)
+        item[kSecValueData as String] = value
+        // Widgets on the Lock Screen read it while the phone is locked.
+        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        try check(SecItemAdd(item as CFDictionary, nil))
+    }
+
+    private static func query(_ key: String) -> [String: Any] {
+        [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: "app.fitanalyzer.shared",
+            kSecAttrAccount as String: key,
+            kSecAttrAccessGroup as String: group,
+        ]
+    }
+
+    private static func check(_ status: OSStatus) throws {
+        if status != errSecSuccess { throw Failure(status: status) }
     }
 }

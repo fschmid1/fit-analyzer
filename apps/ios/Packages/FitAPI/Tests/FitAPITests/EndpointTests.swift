@@ -9,7 +9,6 @@ import Testing
     /// Routes the app has no endpoint for, and why.
     static let excludedRoutes: [String: String] = [
         "POST /api/activities": "takes rides parsed by the web app; the app sends the FIT file",
-        "POST /api/health-auto-export": "called by the Health Auto Export app with its own key",
         "GET /api/strava/webhook": "called by Strava",
         "POST /api/strava/webhook": "called by Strava",
         "POST /api/wahoo/webhook": "called by Wahoo",
@@ -38,6 +37,8 @@ import Testing
             try AnyEndpoint(API.Sessions.list()),
             try AnyEndpoint(API.Heatmap.get(start: "2026-01-01", end: "2026-01-02")),
             try AnyEndpoint(API.Health.stats(start: "2026-01-01", end: "2026-01-02")),
+            try AnyEndpoint(API.Health.syncStatus()),
+            try AnyEndpoint(API.Health.sync(HealthSyncBody())),
             try AnyEndpoint(API.Coach.checkins()),
             try AnyEndpoint(API.Coach.checkin("a")),
             try AnyEndpoint(API.Coach.unreadCount()),
@@ -52,6 +53,7 @@ import Testing
             try AnyEndpoint(API.Plan.get()),
             try AnyEndpoint(API.Plan.getAround("2026-01-01")),
             try AnyEndpoint(API.Plan.refresh()),
+            try AnyEndpoint(API.Today.get()),
             try AnyEndpoint(API.Trainer.chat(ChatRequest(threadId: "a", message: ChatUserMessage(text: "a")))),
             try AnyEndpoint(API.Trainer.attach("a")),
             try AnyEndpoint(API.Trainer.cancelRun("a")),
@@ -110,9 +112,6 @@ import Testing
             try AnyEndpoint(API.Igpsport.connect(.init(username: "a", password: "b"))),
             try AnyEndpoint(API.Igpsport.sync()),
             try AnyEndpoint(API.Igpsport.disconnect()),
-            try AnyEndpoint(API.HealthAutoExport.status()),
-            try AnyEndpoint(API.HealthAutoExport.generateKey()),
-            try AnyEndpoint(API.HealthAutoExport.clear()),
         ]
     }
 
@@ -153,7 +152,7 @@ import Testing
                 API.Me.updateSettings(
                     UserSettingsPatch(
                         ftp: .set(256), goalEventName: .clear, coachVerbosity: .standard,
-                        proactive: .init(kinds: .init(readiness: false), maxPushesPerDay: 3))))
+                        proactive: .init(kinds: .init(readiness: false), maxPushesPerDay: 3, pushOpens: .app))))
         },
         "Me.settings": { _ in try AnyEndpoint(API.Me.settings()) },
         "Me.profileChanges": { _ in try AnyEndpoint(API.Me.profileChanges()) },
@@ -216,6 +215,8 @@ import Testing
         "Health.stats": {
             try AnyEndpoint(API.Health.stats(start: $0.query("startDate") ?? "", end: $0.query("endDate") ?? ""))
         },
+        "Health.syncStatus": { _ in try AnyEndpoint(API.Health.syncStatus()) },
+        "Health.sync": { try AnyEndpoint(API.Health.sync($0.body())) },
         "Coach.checkins": {
             try AnyEndpoint(
                 API.Coach.checkins(
@@ -230,6 +231,7 @@ import Testing
         "Coach.markAllRead": { _ in try AnyEndpoint(API.Coach.markAllRead()) },
         "Plan.get": { _ in try AnyEndpoint(API.Plan.get()) },
         "Plan.getAround": { try AnyEndpoint(API.Plan.getAround($0.query("date") ?? "")) },
+        "Today.get": { _ in try AnyEndpoint(API.Today.get()) },
         "Sessions.list": { _ in try AnyEndpoint(API.Sessions.list()) },
         "TrainingState.notes": { _ in try AnyEndpoint(API.TrainingState.notes()) },
         "TrainingState.createNote": { try AnyEndpoint(API.TrainingState.createNote($0.body())) },
@@ -245,9 +247,6 @@ import Testing
         "Google.status": { _ in try AnyEndpoint(API.Google.status()) },
         "IntervalsIcu.status": { _ in try AnyEndpoint(API.IntervalsIcu.status()) },
         "Igpsport.status": { _ in try AnyEndpoint(API.Igpsport.status()) },
-        "HealthAutoExport.status": { _ in try AnyEndpoint(API.HealthAutoExport.status()) },
-        "HealthAutoExport.generateKey": { _ in try AnyEndpoint(API.HealthAutoExport.generateKey()) },
-        "HealthAutoExport.clear": { _ in try AnyEndpoint(API.HealthAutoExport.clear()) },
     ]
 
     @Test func endpointsReproduceWhatTheServerAnswered() throws {

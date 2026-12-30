@@ -20,7 +20,7 @@ Keep the two kinds of recorded training separate:
 - **Activity**: a recorded ride, imported from per-second records and analysed
   by the app (unchanged).
 - **Cross-training session**: any other completed activity from intervals.icu
-  (strength, run, swim, row, yoga, …), stored **summary-only** in
+  or, since ADR-0013, from Apple Health through the iOS app (strength, run, swim, row, yoga, …), stored **summary-only** in
   `cross_training_sessions`: date, sport, name, moving/elapsed time, distance,
   average and max heart rate, intervals.icu training load, kilograms lifted
   where the provider reports it, plus the athlete's own notes and tags.
@@ -30,9 +30,11 @@ Consequences of that split:
 - The importer routes each intervals.icu activity: rides go through the existing
   stream importer; everything else goes through the summary adapter. Strava
   relays are skipped for both, for the same terms reason.
-- Sessions are **read-only in the app**. intervals.icu owns the data; there is
-  no upload, edit or delete path, and disconnecting leaves them in place like
-  imported rides.
+- Sessions are **read-only in the app**. The source owns the data; the athlete
+  cannot add, edit or delete one here. Disconnecting intervals.icu leaves its
+  sessions in place like imported rides; a workout deleted in Apple Health is
+  removed. A workout known from both shows once, as the intervals.icu session
+  (ADR-0013).
 - The coach gets a **Cross-Training Sessions** block in its athlete context:
   the last sessions (with their notes and tags) plus 7- and 28-day
   duration/load aggregates. The block says explicitly that these are summaries,
@@ -40,7 +42,8 @@ Consequences of that split:
 - `training_load` adds the sessions' intervals.icu load to the same daily
   buckets as ride TSS. The scale is comparable and omitting them would
   understate fatigue. If the athlete has no FTP but does have session load, the
-  tool still works from the session load alone.
+  tool still works from the session load alone. Apple Health workouts carry no
+  load, so they are left out and the tool says how many.
 - The athlete sees them in **Activity History** as a Cross-training section,
   separate from the ride list. Mobile stays first: no new page, same scroll.
 - **Planning** opens up with the same model: a planned workout may carry any of

@@ -45,7 +45,7 @@ extension CoachCheckin {
 }
 
 /// `text` on one line, shortened to `max` UTF-16 units like in JavaScript.
-private func excerpt(_ text: String, max: Int) -> String {
+func excerpt(_ text: String, max: Int) -> String {
     let flat = text.unicodeScalars.split(whereSeparator: isJSSpace).map { String($0) }.joined(separator: " ")
     guard flat.utf16.count > max else { return flat }
     var units = Array(flat.utf16.prefix(max - 1))

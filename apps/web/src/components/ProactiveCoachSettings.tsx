@@ -171,6 +171,27 @@ function ProactiveCoachForm({ saved }: { saved: ProactiveSettings }) {
 				helperText="Shared with waxed-chain reminders and the weekly plan refresh."
 			/>
 
+			<label className="flex flex-col gap-1.5">
+				<span className="text-xs font-medium text-[#d5d8de]">
+					Open check-ins from ntfy in
+				</span>
+				<select
+					value={settings.pushOpens}
+					disabled={disabled}
+					onChange={(e) =>
+						savePatch({ pushOpens: e.target.value === "app" ? "app" : "web" })
+					}
+					className={inputClass}
+				>
+					<option value="web">Web app</option>
+					<option value="app">iOS app</option>
+				</select>
+				<span className="text-xs text-[#9ca1ab]">
+					The iOS app has to be installed on the phone that gets the push. Send
+					a test notification and tap it to try.
+				</span>
+			</label>
+
 			<div className="flex flex-wrap items-center gap-3">
 				<AnimatedButton
 					onClick={handleTest}
@@ -198,7 +219,7 @@ function ProactiveCoachForm({ saved }: { saved: ProactiveSettings }) {
 				<p className="mt-1">
 					Pushes go to your ntfy topic. Readiness pushes are intentionally
 					generic (no health numbers) for privacy. Non-ride missed-session
-					checks require intervals.icu connected.
+					checks need intervals.icu or workouts from the iOS app.
 				</p>
 			</div>
 		</SettingsSection>

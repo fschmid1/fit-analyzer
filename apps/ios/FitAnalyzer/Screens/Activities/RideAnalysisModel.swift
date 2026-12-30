@@ -15,7 +15,10 @@ final class RideAnalysisModel {
         case failed(String)
     }
 
-    private(set) var state = State.unknown
+    private(set) var state = State.unknown {
+        // Unknown again means that only the watching ended.
+        didSet { if state != oldValue, state != .unknown { onRunning(isRunning) } }
+    }
     /// The stored report.
     private(set) var report: String?
     private(set) var toolCalls: [UIToolCall] = []
@@ -27,6 +30,10 @@ final class RideAnalysisModel {
 
     @ObservationIgnored var onHighlight: (ChartHighlight) -> Void = { _ in }
     @ObservationIgnored var onProfileChange: () -> Void = {}
+    /// Hears when a run begins and when it is over.
+    @ObservationIgnored var onRunning: (Bool) -> Void = { _ in } {
+        didSet { if isRunning { onRunning(true) } }
+    }
     @ObservationIgnored private let id: String
     @ObservationIgnored private let library: FitLibrary
     @ObservationIgnored private let runs: CoachRuns

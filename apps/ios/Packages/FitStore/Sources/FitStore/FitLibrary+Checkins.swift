@@ -31,9 +31,12 @@ extension FitLibrary {
     public func refreshCheckins(of kind: CheckinKind? = nil) async throws -> Cached<CoachCheckinsResponse> {
         let loaded = await store.value(for: .checkins(of: kind))?.value.checkins.count ?? 0
         let limit = loaded > Self.pageSize ? min(loaded, Self.pageLimit) : nil
-        return try await refresh(
+        let epoch = await store.epoch
+        let list = try await refresh(
             .checkins(of: kind), API.Coach.checkins(CheckinQuery(limit: limit, kind: kind))
         ) { $0 }
+        await keepUnreadCount(list.value.unreadCount, epoch: epoch)
+        return list
     }
 
     /// Adds the next older page to the cached ones, if there is one.
@@ -95,7 +98,10 @@ extension FitLibrary {
 
     /// Counts on the server, because the cache may hold only the newest page.
     public func unreadCheckinCount() async throws -> Int {
-        try await client.send(API.Coach.unreadCount()).unreadCount
+        let epoch = await store.epoch
+        let count = try await client.send(API.Coach.unreadCount()).unreadCount
+        await keepUnreadCount(count, epoch: epoch)
+        return count
     }
 
     private func changeCheckin(

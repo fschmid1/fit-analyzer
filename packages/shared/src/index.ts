@@ -26,10 +26,6 @@ export type {
 	TrainerAttachmentRef,
 	TrainerChatHistory,
 	AppendTrainerMessagesBody,
-	OpenwearablesSettings,
-	UpdateOpenwearablesSettingsBody,
-	HealthAutoExportSettings,
-	HealthSource,
 	TrainingNote,
 	TrainingNoteType,
 	TrainingNoteAuthor,
@@ -39,7 +35,6 @@ export type {
 	PlanRefreshLogEntry,
 	PlanRefreshLogResponse,
 	HealthData,
-	HealthContext,
 	HealthMetric,
 	HealthMetricStatus,
 	ActivityStats,
@@ -99,9 +94,29 @@ export type {
 } from "./types.js";
 
 export type {
+	HealthSyncBody,
+	HealthSyncClearable,
+	HealthSyncDay,
+	HealthSyncSleep,
+	HealthSyncStatus,
+	HealthSyncWorkout,
+} from "./healthSync.js";
+
+export type {
+	TodayLoad,
+	TodayPlan,
+	TodayPlanStatus,
+	TodayReadiness,
+	TodayResponse,
+	TodaySleep,
+	TodayWorkout,
+} from "./today.js";
+
+export type {
 	CheckinKind,
 	CheckinStatus,
 	CheckinPushStatus,
+	CheckinPushTarget,
 	CheckinSubject,
 	CheckinAction,
 	CoachCheckin,
@@ -115,6 +130,7 @@ export {
 	DEFAULT_PROACTIVE_KINDS,
 	DEFAULT_PROACTIVE_SETTINGS,
 	isCheckinKind,
+	isCheckinPushTarget,
 	isQuietTime,
 	isKindEnabled,
 } from "./proactive.js";
@@ -238,7 +254,6 @@ export type {
 	SyncResult,
 	StravaEventsPage,
 	WahooStatus,
-	HaeStatus,
 	ProfileChangesResponse,
 	UserSettingsPatch,
 	IntervalsIcuSyncResult,

@@ -2,6 +2,7 @@ import FitAPI
 import FitStore
 import Foundation
 import Observation
+import Security
 
 /// UserDefaults keys. The first three are as old as the Phase 0 probe app, so
 /// its configuration and login carry over.
@@ -19,7 +20,16 @@ enum SettingKey {
 /// refresh token.
 @MainActor @Observable
 final class AppModel {
+    /// The one of the running app. Background tasks and App Intents start
+    /// without a scene, so it does not belong to the view tree.
+    static let shared: AppModel = {
+        let app = AppModel()
+        app.features = makeFeatures(app)
+        return app
+    }()
+
     enum State {
+        /// Also after a start that failed, see `startProblem`.
         case starting
         case signedOut
         case signedIn
@@ -41,8 +51,13 @@ final class AppModel {
 
     private(set) var router = Router()
     let probes: ProbeModel
+    /// Files on their way to the server. Set before the start, too.
+    @ObservationIgnored lazy var uploads = RideUploads(app: self)
     private(set) var highlights = ChartHighlights()
     private(set) var state = State.starting
+    /// Why the last start failed although somebody may be signed in. The next
+    /// one tries again.
+    private(set) var startProblem: (any Error)?
     private(set) var connection: Connection?
     /// The username the server knows, once it has told.
     private(set) var account: String?
@@ -53,6 +68,10 @@ final class AppModel {
     /// it, so that whatever depends on them loads again.
     private(set) var profileChanges = 0
 
+    /// Goes up when the coach changed the plan, which the cached one does not
+    /// have yet.
+    @ObservationIgnored private(set) var planChanges = 0
+
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let tokenStorage: any TokenStorage
     @ObservationIgnored private let makeURLSession: () -> URLSession
@@ -60,6 +79,10 @@ final class AppModel {
     @ObservationIgnored private let exportFolder: URL
     @ObservationIgnored private var store: FitStore?
     @ObservationIgnored private var sessionEvents: Task<Void, Never>?
+    @ObservationIgnored private var isSigningOut = false
+    @ObservationIgnored private var starting: Task<Void, Never>?
+    /// Set once, before the start.
+    @ObservationIgnored var features: [any AccountFeature] = []
 
     /// The parameters are for tests.
     init(
@@ -76,9 +99,21 @@ final class AppModel {
         self.exportFolder = exportFolder
     }
 
-    /// Picks up where the last launch ended. Later calls do nothing.
+    /// Picks up where the last launch ended. Whoever comes later waits for the
+    /// same start: a scene, a background task and an intent can all ask. Does
+    /// nothing once it is known whether somebody is signed in.
     func start() async {
         guard state == .starting else { return }
+        let start = starting ?? Task {
+            await performStart()
+            starting = nil
+        }
+        starting = start
+        await start.value
+    }
+
+    private func performStart() async {
+        startProblem = nil
         account = defaults.string(forKey: SettingKey.account)
         let wasSignedIn = defaults.bool(forKey: SettingKey.wasSignedIn)
         do {
@@ -86,17 +121,36 @@ final class AppModel {
             // An unreadable Keychain says nothing about the sign-in.
             let isSignedIn = (try? await connection.session.isSignedIn) ?? wasSignedIn
             state = isSignedIn ? .signedIn : wasSignedIn ? .expired : .signedOut
+        } catch where mayBeSignedIn(error, wasSignedIn: wasSignedIn) {
+            startProblem = error
         } catch {
             state = .signedOut
         }
         if state == .signedIn {
             defaults.set(true, forKey: SettingKey.wasSignedIn)
-            await activate()
+        }
+    }
+
+    /// Whether a start that failed with `error` says nothing about the sign-in.
+    private func mayBeSignedIn(_ error: any Error, wasSignedIn: Bool) -> Bool {
+        var hasTokens = false
+        do {
+            hasTokens = try tokenStorage.load() != nil
+        } catch AuthError.keychain(status: errSecInteractionNotAllowed, detail: _) {
+            // Before the first unlock the settings may be missing just as well.
+            return true
+        } catch {}
+        switch error {
+        // Only the sign-in screen can change that.
+        case AuthError.invalidConfiguration, APIError.invalidConfiguration: return false
+        default: return wasSignedIn || hasTokens
         }
     }
 
     /// Fetches the little that is shown outside the screens.
     func activate() async {
+        uploads.loadLeftOver()
+        await start()
         guard state == .signedIn, let connection else { return }
         if account == nil, let me = try? await connection.client.send(API.Me.get()),
             connection.id == self.connection?.id
@@ -104,9 +158,31 @@ final class AppModel {
             setAccount(me.username)
         }
         await refreshUnreadCheckins()
+        await updateFeatures(.active)
+    }
+
+    /// For the moments nobody looks at a screen, and at the end of `activate`.
+    func updateFeatures(_ moment: UpdateMoment) async {
+        guard state == .signedIn, !isSigningOut, let connection else { return }
+        await withTaskGroup(of: Void.self) { group in
+            for feature in features { group.addTask { await feature.update(connection, moment) } }
+        }
+    }
+
+    /// Whether `connection` still is the one of the account that is signed in.
+    /// No longer from the moment a sign-out begins.
+    func isCurrent(_ connection: Connection) -> Bool { !isSigningOut && connection.id == self.connection?.id }
+
+    /// For links from outside: another app, or a notification.
+    func open(_ url: URL) {
+        if uploads.open(url) { return }
+        let link = DeepLink(url: url)
+        probes.recordDeepLink(url, link)
+        if let link { router.open(link) }
     }
 
     func profileChanged() { profileChanges += 1 }
+    func planChanged() { planChanges += 1 }
 
     func refreshUnreadCheckins() async {
         guard let connection else { return }
@@ -129,6 +205,9 @@ final class AppModel {
     /// The same account goes on where it was when its sign-in ended. Another
     /// one starts as after a sign-out.
     func signIn(authenticate: (URL) async throws -> URL) async throws {
+        // A start that ends later would replace the new connection and state.
+        await start()
+        if state == .starting, let startProblem { throw startProblem }
         let before = connection?.id
         let oidc = try makeOIDCClient()
         let received = try await oidc.signIn(authenticate: authenticate)
@@ -154,7 +233,7 @@ final class AppModel {
             if state != .signedOut { try? await signOut() }
             let connection = try await connect()
             // Signed out, the server may be another one by now.
-            await store?.wipe()
+            await wipe()
             try await connection.session.signIn(with: tokens)
             setAccount(username)
         }
@@ -162,6 +241,7 @@ final class AppModel {
         state = .signedIn
         signIns += 1
         await refreshUnreadCheckins()
+        Task { await updateFeatures(.active) }
     }
 
     /// Forgets the account and everything of it: the cache, the open screens
@@ -169,7 +249,9 @@ final class AppModel {
     /// its session, so that what still runs for the account can neither send
     /// nor show anything later.
     func signOut() async throws {
+        isSigningOut = true
         defer {
+            isSigningOut = false
             sessionEvents?.cancel()
             connection?.coach.reset()
             connection?.exports.close()
@@ -187,10 +269,15 @@ final class AppModel {
         do {
             try await session?.signOut()
         } catch {
-            await store?.wipe()
+            await wipe()
             throw error
         }
+        await wipe()
+    }
+
+    private func wipe() async {
         await store?.wipe()
+        for feature in features { await feature.forgetAccount() }
     }
 
     private func setAccount(_ username: String?) {
@@ -248,6 +335,12 @@ final class AppModel {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try directory.setResourceValues(values)
-        return try await FitStore.open(at: directory.appending(path: "cache.store"))
+        let file = directory.appending(path: "cache.store")
+        // `FitStore` replaces what it cannot open, but before the first unlock
+        // nothing is wrong with it.
+        do {
+            try FileHandle(forReadingFrom: file).close()
+        } catch where error.isNoSuchFile {}
+        return try await FitStore.open(at: file)
     }
 }
