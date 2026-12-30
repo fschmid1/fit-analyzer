@@ -17,6 +17,10 @@ struct ComposerBar: View {
     @State private var isPickingFiles = false
     @State private var photos: [PhotosPickerItem] = []
     @State private var problem: String?
+    @State private var isTakingPhoto = false
+    @State private var isCameraDenied = false
+    @State private var dictation = Dictation()
+    @Environment(\.scenePhase) private var scenePhase
     @FocusState private var isFocused: Bool
 
     var body: some View {
@@ -34,6 +38,7 @@ struct ComposerBar: View {
                 attachMenu
                 modelButton
                 Spacer(minLength: 8)
+                DictationButton(dictation: dictation, composer: composer)
                 Group { if isRunning { stopButton } else { sendButton } }
                     // Larger, they would not fit their round corner.
                     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
@@ -73,10 +78,24 @@ struct ComposerBar: View {
             }
         }
         .problemAlert("Could not open the file", $problem)
+        .fullScreenCover(isPresented: $isTakingPhoto) {
+            CameraPicker { composer.add(photo: $0) }.ignoresSafeArea()
+        }
+        .settingsAlert(
+            "No access to the camera", isPresented: $isCameraDenied,
+            message: "Allow the camera for FIT Analyzer in Settings to take photos for your coach.")
+        .onChange(of: composer.text) { dictation.textChanged() }
+        .onChange(of: scenePhase) { _, phase in if phase == .background { dictation.stop() } }
+        .onDisappear { dictation.stop() }
     }
 
     private var attachMenu: some View {
         Menu {
+            if CameraPicker.isAvailable {
+                Button("Camera", systemImage: "camera") {
+                    Task { if await CameraPicker.isAllowed() { isTakingPhoto = true } else { isCameraDenied = true } }
+                }
+            }
             Button("Photos", systemImage: "photo.on.rectangle") { isPickingPhotos = true }
             Button("Files", systemImage: "folder") { isPickingFiles = true }
         } label: {
@@ -103,7 +122,11 @@ struct ComposerBar: View {
     }
 
     private var sendButton: some View {
-        Button(action: send) {
+        Button {
+            // What is still being recognised must not end up in the empty field.
+            dictation.stop()
+            send()
+        } label: {
             Image(systemName: "arrow.up.circle.fill").font(.title).frame(width: 44, height: 44).contentShape(.rect)
         }
         .disabled(!composer.canSend)

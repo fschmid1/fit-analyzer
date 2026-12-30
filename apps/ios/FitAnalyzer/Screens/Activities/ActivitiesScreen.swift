@@ -6,7 +6,7 @@ import SwiftUI
 /// Rides and cross-training sessions, newest first.
 struct ActivitiesScreen: View {
     let library: FitLibrary
-    @State private var upload = RideUpload()
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         CachedScreen(
@@ -23,10 +23,10 @@ struct ActivitiesScreen: View {
                     : nil
             }
         ) { history in
-            HistoryList(library: library, loaded: history, uploads: upload.finished)
+            HistoryList(library: library, loaded: history, uploads: app.uploads.changes)
         }
         .navigationTitle("Activities")
-        .toolbar { UploadButton(library: library, upload: upload) }
+        .toolbar { UploadButton() }
     }
 
     fileprivate static func history(_ log: Cached<TrainingLog>) -> Cached<RideHistory> {
@@ -40,7 +40,7 @@ struct ActivitiesScreen: View {
 private struct HistoryList: View {
     let library: FitLibrary
     let loaded: RideHistory
-    /// Goes up with every ride uploaded from this screen.
+    /// Goes up with every ride uploaded.
     let uploads: Int
 
     @State private var changed: RideHistory?

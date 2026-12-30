@@ -5,6 +5,12 @@ struct RootView: View {
     @Environment(AppModel.self) private var app
 
     var body: some View {
+        content
+            .announcesUploads(app)
+            .opensSearchResults(app)
+    }
+
+    @ViewBuilder private var content: some View {
         switch app.state {
         case .starting:
             Color(.systemBackground).ignoresSafeArea()
@@ -43,8 +49,9 @@ private struct MainTabs: View {
         return NavigationStack(path: $router[path: tab]) {
             root().navigationDestination(for: Route.self, destination: destination)
         }
-        .safeAreaInset(edge: .top) {
+        .below {
             if app.state == .expired { SignInAgainBanner() }
+            UploadBanner()
         }
         .tabItem { Label(title, systemImage: icon) }
         .tag(tab)

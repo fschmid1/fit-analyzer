@@ -79,6 +79,7 @@ struct SignInScreen: View {
             .navigationTitle("FIT Analyzer")
             .navigationDestination(for: Route.self) { _ in ProbeView() }
         }
+        .below { UploadBanner() }
     }
 }
 
@@ -130,8 +131,12 @@ struct MoreScreen: View {
                 }
             }
         } message: {
-            Text("The data saved on this phone is removed. Nothing changes on the server.")
+            Text("The data saved on this phone is removed. Nothing changes on the server." + unsentFiles)
         }
+    }
+
+    private var unsentFiles: String {
+        app.uploads.rides.isEmpty ? "" : " FIT files that are not uploaded yet are removed, too."
     }
 
     private func link(_ title: String, _ detail: String, _ icon: String, _ route: MoreRoute) -> some View {

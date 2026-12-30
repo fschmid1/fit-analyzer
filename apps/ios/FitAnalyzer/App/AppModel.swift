@@ -49,6 +49,8 @@ final class AppModel {
 
     private(set) var router = Router()
     let probes: ProbeModel
+    /// Files on their way to the server. Set before the start, too.
+    @ObservationIgnored lazy var uploads = RideUploads(app: self)
     private(set) var highlights = ChartHighlights()
     private(set) var state = State.starting
     private(set) var connection: Connection?
@@ -143,6 +145,7 @@ final class AppModel {
 
     /// For links from outside: another app, or a notification.
     func open(_ url: URL) {
+        if uploads.open(url) { return }
         let link = DeepLink(url: url)
         probes.recordDeepLink(url, link)
         if let link { router.open(link) }

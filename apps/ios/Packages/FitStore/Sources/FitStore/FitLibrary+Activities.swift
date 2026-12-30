@@ -50,8 +50,25 @@ extension FitLibrary {
 
     /// Uploads a .fit file and answers with the id of its ride. Never repeat it
     /// when the answer got lost: every upload becomes a ride of its own.
-    public func uploadFit(_ data: Data) async throws -> String {
-        try await client.send(API.Activities.uploadFit(data)).id
+    /// - Parameter onUpload: How much has been sent, from 0 to 1.
+    public func uploadFit(
+        _ data: Data, onUpload: @escaping @Sendable (Double) -> Void = { _ in }
+    ) async throws(SendOnceError) -> String {
+        do {
+            // Asked for alone, so that failing here is known to be harmless.
+            _ = try await client.session.accessToken()
+        } catch {
+            throw .notSent(error.localizedDescription)
+        }
+        let sent = SentData()
+        do {
+            return try await client.send(API.Activities.uploadFit(data)) { progress in
+                sent.note()
+                onUpload(progress)
+            }.id
+        } catch {
+            throw SendOnceError(error, hasSentData: sent.value)
+        }
     }
 
     /// Deletes a ride. One that is already gone is fine.

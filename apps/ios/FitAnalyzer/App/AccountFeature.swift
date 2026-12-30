@@ -34,6 +34,9 @@ extension AppModel {
             WidgetFeature(app),
             RunActivities(app),
             HealthFeature(app: app),
+            app.uploads,
+            SpotlightIndex(),
+            CoachQuestions(app: app),
         ]
     }
 
