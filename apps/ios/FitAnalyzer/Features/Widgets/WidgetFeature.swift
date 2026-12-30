@@ -36,15 +36,26 @@ final class WidgetFeature: AccountFeature {
         if await needsServer(library, moment) {
             // First what is here: asking may take longer than iOS allows.
             if moment == .leaving { await leaveSnapshot(connection) }
-            let changes = app.planChanges
-            do {
-                _ = try await library.refreshToday()
-                knownPlanChanges = changes
-            } catch {
-                logger.notice("Today is not up to date: \(error)")
-            }
+            await refresh(connection, app)
         }
         await leaveSnapshot(connection)
+    }
+
+    /// The server has something new for today that did not come from here.
+    func todayChanged(_ connection: AppModel.Connection) async {
+        guard let app else { return }
+        await refresh(connection, app)
+        await leaveSnapshot(connection)
+    }
+
+    private func refresh(_ connection: AppModel.Connection, _ app: AppModel) async {
+        let changes = app.planChanges
+        do {
+            _ = try await connection.library.refreshToday()
+            knownPlanChanges = changes
+        } catch {
+            logger.notice("Today is not up to date: \(error)")
+        }
     }
 
     func forgetAccount() async {

@@ -100,6 +100,25 @@ struct HealthFeatureTests {
         #expect(access.onChange != nil)
     }
 
+    /// They ask for today beside the sync, so possibly before the upload is there.
+    @Test func theWidgetsAskAgainOnceTheUploadArrived() async throws {
+        server["GET today"] = .json(
+            200,
+            #"{"date":"2026-12-29","timezone":"Europe/Berlin","unreadCheckins":0,"plan":{"status":"ready","tomorrow":[],"workouts":[]}}"#)
+        let feature = makeFeature()
+        var shown: Data?
+        app.features.append(
+            WidgetFeature(app, store: .init(read: { shown }, write: { shown = $0 }, reloadWidgets: {})))
+        let connection = try #require(app.connection)
+        try await feature.connect(connection)
+        #expect(server.keys == [Self.route, "GET today"])
+        #expect(shown != nil)
+
+        // Nothing new was sent.
+        await feature.sync(connection)
+        #expect(server.keys.filter { $0 == "GET today" }.count == 1)
+    }
+
     @Test func aRefusedSheetChangesNothing() async throws {
         let feature = makeFeature()
         access.refusal = URLError(.unknown)

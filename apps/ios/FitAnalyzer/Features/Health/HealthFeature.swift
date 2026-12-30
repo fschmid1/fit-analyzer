@@ -47,6 +47,8 @@ final class HealthFeature: AccountFeature {
     @ObservationIgnored private let access: any HealthAccess
     @ObservationIgnored private let engine: HealthSyncEngine
     @ObservationIgnored private var isWaking = false
+    /// The server got values the widgets do not have yet.
+    @ObservationIgnored private var hasUploaded = false
 
     init(app: AppModel, defaults: UserDefaults, access: any HealthAccess, engine: HealthSyncEngine) {
         self.app = app
@@ -77,6 +79,7 @@ final class HealthFeature: AccountFeature {
         saved = Saved()
         problem = nil
         progress = nil
+        hasUploaded = false
         for key in [LogKey.healthLastSync, LogKey.healthLastError] { defaults.removeObject(forKey: key) }
         access.stopObserving()
         await engine.reset()
@@ -134,11 +137,18 @@ final class HealthFeature: AccountFeature {
         } upload: { [weak self] body in
             let status = try await Self.send(body, client)
             await self?.show(status, connection)
+            await self?.noteUpload()
             return status
         }
         syncs -= 1
         if syncs == 0 { progress = nil }
-        if isOn, isCurrent(connection) { finish(outcome) }
+        guard isOn, isCurrent(connection) else { return }
+        finish(outcome)
+        // The widgets may have asked before the server had the new values.
+        if hasUploaded {
+            hasUploaded = false
+            await app?.feature(WidgetFeature.self)?.todayChanged(connection)
+        }
     }
 
     // MARK: - Internal
@@ -158,6 +168,8 @@ final class HealthFeature: AccountFeature {
         // A few days are done before anybody could read it.
         self.progress = progress.totalDays > 60 && progress.sentDays < progress.totalDays ? progress : nil
     }
+
+    private func noteUpload() { hasUploaded = true }
 
     private func show(_ status: HealthSyncStatus, _ connection: AppModel.Connection) {
         if isCurrent(connection) { saved.newestDay = status.newestDate }

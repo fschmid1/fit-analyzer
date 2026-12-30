@@ -20,13 +20,13 @@ struct TodaysWorkoutIntent: AppIntent {
 /// The plan for today from the server, or the saved one when it does not
 /// answer soon.
 struct TodaysAnswer {
-    let plan: TodayPlan
+    let plan: TodaysWorkouts
     /// When a saved plan was loaded.
     let savedAt: Date?
 
     init(library: FitLibrary, limit: Duration = .seconds(8)) async throws {
         do {
-            plan = TodayPlan(try await within(limit) { try await library.refreshPlan() }.value)
+            plan = TodaysWorkouts(try await within(limit) { try await library.refreshPlan() }.value)
             savedAt = nil
         } catch where error.isSignedOut {
             throw IntentProblem.signedOut
@@ -35,7 +35,7 @@ struct TodaysAnswer {
                 let reason = error is CancellationError ? "The server did not answer." : error.localizedDescription
                 throw IntentProblem("Could not load your plan. \(reason)")
             }
-            plan = TodayPlan(saved.value, isSaved: true)
+            plan = TodaysWorkouts(saved.value, isSaved: true)
             savedAt = saved.updatedAt
         }
     }

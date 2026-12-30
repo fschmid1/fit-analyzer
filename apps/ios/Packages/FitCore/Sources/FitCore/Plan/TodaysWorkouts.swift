@@ -2,7 +2,7 @@ import FitAPI
 import Foundation
 
 /// What the plan says about today, for a short answer.
-public struct TodayPlan: Hashable, Sendable {
+public struct TodaysWorkouts: Hashable, Sendable {
     public let today: String
     public let workouts: [PlanWorkout]
     /// The first workout after today.
