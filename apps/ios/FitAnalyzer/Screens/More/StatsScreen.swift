@@ -67,13 +67,15 @@ struct RangePicker: View {
 struct StatsScreen: View {
     let library: FitLibrary
     @State private var range = StatsRange.last(30)
+    @Environment(AppModel.self) private var app
 
     var body: some View {
         CachedScreen(
             source: ScreenSource(
                 cached: { await library.cached(.stats(range)) }, refresh: { try await library.refreshStats(range) }),
             empty: { stats in
-                stats.activityStats.count == 0 && stats.health == nil && stats.history.isEmpty
+                // Without Apple Health, the content says how to connect it.
+                stats.activityStats.count == 0 && !stats.hasHealth && app.health?.isOn != false
                     ? EmptyNote(
                         title: "No data for this period", icon: "chart.bar",
                         detail: "Choose a longer period, or upload a ride.") : nil
@@ -93,8 +95,12 @@ private struct StatsContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                if let health = stats.health { HealthCard(health: health, source: source) }
+                if let health = stats.health { HealthCard(health: health) }
                 if !stats.history.isEmpty { HealthTrendCard(history: stats.history) }
+                if !stats.hasHealth { HealthHint() }
+                if stats.activityStats.count == 0 {
+                    Text("No rides in this period.").foregroundStyle(.secondary).card()
+                }
                 if stats.activityStats.count > 0 {
                     RideFigures(stats: stats)
                     ZonesCard(library: library)
@@ -114,23 +120,18 @@ private struct StatsContent: View {
         }
         .background(Color(.systemGroupedBackground))
     }
+}
 
-    private var source: String {
-        guard let sync = stats.lastSyncAt?.date else { return "Apple Health" }
-        return "Apple Health · \(sync.formatted(date: .abbreviated, time: .shortened))"
-    }
+extension StatsResponse {
+    fileprivate var hasHealth: Bool { health != nil || !history.isEmpty }
 }
 
 private struct HealthCard: View {
     let health: HealthData
-    let source: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Health now").font(.headline)
-                if let source { Text(source).font(.caption).foregroundStyle(.secondary) }
-            }
+            Text("Health now").font(.headline)
             StatGrid {
                 ForEach(HealthTile.tiles(health)) { tile in
                     VStack(alignment: .leading, spacing: 4) {

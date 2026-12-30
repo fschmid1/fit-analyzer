@@ -33,6 +33,7 @@ extension AppModel {
             CheckinNotifications(app),
             WidgetFeature(app),
             RunActivities(app),
+            HealthFeature(app: app),
         ]
     }
 

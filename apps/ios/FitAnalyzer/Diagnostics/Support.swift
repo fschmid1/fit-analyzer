@@ -14,8 +14,8 @@ func describe(_ error: Error) -> String {
 
 enum LogKey {
     static let isForeground = "isForeground"
-    static let healthDeliveryEnabled = "healthDeliveryEnabled"
     static let healthLastWake = "healthLastWake"
+    static let healthLastSync = "healthLastSync"
     static let healthLastError = "healthLastError"
     static let refreshRegistered = "refreshRegistered"
     static let refreshLastRun = "refreshLastRun"

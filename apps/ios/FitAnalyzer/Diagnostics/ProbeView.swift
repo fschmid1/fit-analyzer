@@ -11,6 +11,7 @@ struct ProbeView: View {
     @Environment(\.webAuthenticationSession) private var webAuthenticationSession
 
     @AppStorage(LogKey.healthLastWake) private var healthLastWake = "never"
+    @AppStorage(LogKey.healthLastSync) private var healthLastSync = "never"
     @AppStorage(LogKey.healthLastError) private var healthLastError = ""
     @AppStorage(LogKey.refreshLastRun) private var refreshLastRun = "never"
     @AppStorage(LogKey.refreshProblem) private var refreshProblem = ""
@@ -52,10 +53,7 @@ struct ProbeView: View {
         section(.login, button: "Sign in", action: signIn)
         section(.refresh, button: "Refresh the token") { try await refreshToken() }
         section(.api, button: "Call /api/me") { try await callMe() }
-        section(.health, button: "Read sleep and HRV") { try await HealthProbe.read() }
-        section(.healthDelivery, button: "Enable", log: healthLog) {
-            try await HealthProbe.enableBackgroundDelivery()
-        }
+        Section("Apple Health sync") { Text(healthLog).font(.footnote).textSelection(.enabled) }
         section(.widget, button: "Check", action: checkSharedKeychain)
         section(.deepLink, log: "Open fitanalyzer://checkin/test-1 from Safari, Notes or ntfy.")
     }
@@ -150,7 +148,8 @@ struct ProbeView: View {
     }
 
     private var healthLog: String {
-        "Last background wake: \(healthLastWake)" + (healthLastError.isEmpty ? "" : "\nLast error: \(healthLastError)")
+        "Last background wake: \(healthLastWake)\nLast sync: \(healthLastSync)"
+            + (healthLastError.isEmpty ? "" : "\nLast error: \(healthLastError)")
     }
 
     private var signingSummary: String {
@@ -175,7 +174,7 @@ struct ProbeView: View {
         }
         return
             (["iOS \(device.systemVersion)", "## Signing\n\(signingSummary)"] + results + [
-                "## Logs\n\(healthLog)\n\n## Background refresh\n\(refreshLog)\n\n## Notifications\n\(notifications)"
+                "## Apple Health sync\n\(healthLog)\n\n## Background refresh\n\(refreshLog)\n\n## Notifications\n\(notifications)"
             ]).joined(separator: "\n\n")
     }
 }

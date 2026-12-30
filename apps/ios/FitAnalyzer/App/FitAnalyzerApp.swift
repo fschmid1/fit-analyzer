@@ -42,7 +42,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         BackgroundRefresh.register()
         cover = LockCover(.shared, .shared)
-        HealthProbe.resumeObservers()
+        AppModel.shared.health?.resume()
         return true
     }
 
