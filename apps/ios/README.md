@@ -180,7 +180,9 @@ Or install from Xcode, over the installed app: a Release build with your own
 `xcrun devicectl device install app`. It also expires after 7 days.
 
 A free Apple ID cannot have an App Group. App and widgets share a Keychain group
-instead, which needs no setup.
+instead, which needs no setup. Sideloadly drops that group and signs with
+`TEAMID.*`, which `SharedStore` then uses. Changing between Sideloadly and Xcode
+changes the groups, so the app may ask you to sign in again.
 
 ### 5. In the app
 

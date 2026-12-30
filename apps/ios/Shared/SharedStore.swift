@@ -15,7 +15,20 @@ enum SharedStore {
     }
 
     /// The team in front depends on who signed the build.
-    static let group = SigningInfo().appIDPrefix + "app.fitanalyzer.shared"
+    static let group = group(prefix: SigningInfo().appIDPrefix) { group in
+        var item = query("probe", in: group)
+        item[kSecReturnAttributes as String] = true
+        return SecItemCopyMatching(item as CFDictionary, nil)
+    }
+
+    /// Our own group, unless the signature lacks it. Sideloadly signs with the
+    /// groups of the profile instead of ours, and for a free account that is
+    /// "TEAM123456.*". iOS takes it literally, as one group with that name, but
+    /// app and widgets both have it.
+    static func group(prefix: String, status: (String) -> OSStatus) -> String {
+        let own = prefix + "app.fitanalyzer.shared"
+        return status(own) == errSecMissingEntitlement ? prefix + "*" : own
+    }
 
     /// Nil when there is nothing. Throws before the first unlock after a restart.
     static func read(_ key: String) throws -> Data? {
@@ -44,7 +57,7 @@ enum SharedStore {
         try check(SecItemAdd(item as CFDictionary, nil))
     }
 
-    private static func query(_ key: String) -> [String: Any] {
+    private static func query(_ key: String, in group: String = group) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "app.fitanalyzer.shared",

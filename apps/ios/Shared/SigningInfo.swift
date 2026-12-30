@@ -2,7 +2,8 @@ import Foundation
 
 /// What the provisioning profile embedded in the running bundle allows. The
 /// profile is written by whoever signed the build (Sideloadly), so it shows
-/// which entitlements survived re-signing. The simulator has none.
+/// which entitlements re-signing could keep; the signature may hold fewer. The
+/// simulator has none.
 struct SigningInfo {
     let bundleID = Bundle.main.bundleIdentifier ?? "unknown"
     let entitlements: [String: Any]
