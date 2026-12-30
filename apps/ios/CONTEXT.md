@@ -1,6 +1,6 @@
 # iOS
 
-Native SwiftUI app for one athlete's phone. Owns the sign-in against Authentik, the typed API client, the offline cache and in-app navigation. Everything it shows lives on the server; terms of the training domain are defined in [Server](../server/CONTEXT.md).
+Native SwiftUI app for one athlete's phone. Owns the sign-in against Authentik, the typed API client, the offline cache and in-app navigation. It is also the only source of Apple Health data. Everything it shows lives on the server; terms of the training domain are defined in [Server](../server/CONTEXT.md).
 
 ## Language
 
@@ -39,7 +39,47 @@ _Avoid_: entity, local record, offline edit (the app does not write offline)
 What the screens read from: a Cached document at once, then the server's answer, which replaces it. A failed refresh changes nothing.
 _Avoid_: repository, sync engine
 
+**Account feature**:
+Something beside the screens that keeps a part of the account on the phone, such as the widgets or the search index. The app updates them all together and a sign-out clears them all.
+_Avoid_: service, manager
+
+**Widget snapshot**:
+The small copy of today that the app leaves for the widgets in a shared Keychain group. Widgets only read it; they hold no token and never ask the server.
+_Avoid_: widget cache, App Group (not available on a free Apple ID)
+
+### Health
+
+**Health sync**:
+Sending Apple Health data to the server, once the athlete connected it. Its place in Apple Health moves on only after the server accepted the data, so an interrupted sync repeats rather than skips.
+_Avoid_: import, export
+
+**Backfill**:
+The first Health sync, a year in batches.
+
+**Night**:
+The longest sleep that ended on a day. Shorter sleep in the daytime is a nap and is left out.
+
+**Twin workout**:
+One workout two apps recorded. It is sent once.
+_Avoid_: duplicate
+
+### From outside
+
+**Announcement**:
+A local notification for a check-in that ntfy did not deliver. Each check-in is announced once, by one of the two.
+_Avoid_: push (not available on a free Apple ID)
+
+**App lock**:
+Asks for Face ID or the passcode. Whatever comes from outside, such as a link, a file or a shortcut, waits until it is open.
+_Avoid_: sign-in (the Session goes on behind it)
+
+**Waiting ride**:
+A `.fit` file another app handed over, kept until it is uploaded or refused. An upload whose outcome is unknown is never repeated by itself, because every upload becomes a ride of its own.
+
 ### Coach
+
+**Run activity**:
+The Live Activity of a Coach run or ride analysis. It shows the run; ending it does not stop the run.
 
 **Coach run stream**:
 The app's view of a Coach run on the server. It replays the run from its first event, so a dropped connection is attached again without losing or repeating anything. Closing it only stops watching. An open chat outlives its screen, so a reply goes on while the athlete looks at another tab.
@@ -79,5 +119,5 @@ _Avoid_: matched activity, completed workout
 ### Upkeep
 
 **Probe**:
-A check under Diagnostics that shows whether iOS allows something on this build, such as HealthKit after re-signing. It answers a question about the phone and is removed once that is answered.
+A check under Diagnostics that shows whether iOS allows something on this build, such as the shared Keychain group after re-signing.
 _Avoid_: test (tests run on the Mac), health check
