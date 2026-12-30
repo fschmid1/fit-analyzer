@@ -73,10 +73,10 @@ struct SnapshotView<Content: View>: View {
                 WidgetNote(icon: "hand.tap", title: "Open the app", detail: "FIT Analyzer fills this widget once you open it.")
             case .signedOut:
                 WidgetNote(icon: "person.crop.circle", title: "Signed out", detail: "Sign in to FIT Analyzer to see your training.")
-            case .unreadable:
+            case .unreadable(let reason):
                 WidgetNote(
                     icon: "lock.iphone", title: "Not available",
-                    detail: "Unlock your iPhone and open FIT Analyzer to bring this back.")
+                    detail: "Unlock your iPhone and open FIT Analyzer to bring this back.", age: reason)
             }
         }
         .containerBackground(.background, for: .widget)
