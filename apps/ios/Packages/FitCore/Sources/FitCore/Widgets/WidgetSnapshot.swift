@@ -45,7 +45,7 @@ public enum WidgetContent: Equatable, Sendable {
     case signedOut
     /// There is something, but it cannot be read: the phone was not unlocked
     /// since it started, or another version of the app wrote it.
-    case unreadable
+    case unreadable(reason: String)
     case day(WidgetDay)
 
     public init(_ snapshot: WidgetSnapshot, at now: Date, locale: Locale = .current, timeZone: TimeZone = .current) {
@@ -76,7 +76,7 @@ public struct WidgetTimeline: Equatable, Sendable {
             struct Version: Decodable { let version: Int }
             let decoder = JSONDecoder()
             guard try decoder.decode(Version.self, from: data).version == WidgetSnapshot.currentVersion else {
-                entries = [(now, .unreadable)]
+                entries = [(now, .unreadable(reason: "Written by another version"))]
                 return
             }
             let snapshot = try decoder.decode(WidgetSnapshot.self, from: data)
@@ -84,7 +84,7 @@ public struct WidgetTimeline: Equatable, Sendable {
                 ($0, WidgetContent(snapshot, at: $0, locale: locale, timeZone: timeZone))
             }
         } catch {
-            entries = [(now, .unreadable)]
+            entries = [(now, .unreadable(reason: error.localizedDescription))]
             // The first unlock after a restart makes it readable.
             retry = now + 15 * 60
         }

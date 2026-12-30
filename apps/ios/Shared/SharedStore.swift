@@ -10,7 +10,7 @@ enum SharedStore {
     struct Failure: LocalizedError {
         let status: OSStatus
         var errorDescription: String? {
-            "Shared Keychain: \(SecCopyErrorMessageString(status, nil) as String? ?? "unknown") (\(status))"
+            "Keychain error \(status): \(SecCopyErrorMessageString(status, nil) as String? ?? "unknown")"
         }
     }
 
@@ -31,8 +31,11 @@ enum SharedStore {
     }
 
     /// Nil when there is nothing. Throws before the first unlock after a restart.
+    ///
+    /// Looks in every group the signature has, so a widget need not know which
+    /// one the app wrote to.
     static func read(_ key: String) throws -> Data? {
-        var item = query(key)
+        var item = query(key, in: nil)
         item[kSecReturnData as String] = true
         var result: CFTypeRef?
         let status = SecItemCopyMatching(item as CFDictionary, &result)
@@ -57,13 +60,14 @@ enum SharedStore {
         try check(SecItemAdd(item as CFDictionary, nil))
     }
 
-    private static func query(_ key: String, in group: String = group) -> [String: Any] {
-        [
+    private static func query(_ key: String, in group: String? = group) -> [String: Any] {
+        var item: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: "app.fitanalyzer.shared",
             kSecAttrAccount as String: key,
-            kSecAttrAccessGroup as String: group,
         ]
+        if let group { item[kSecAttrAccessGroup as String] = group }
+        return item
     }
 
     private static func check(_ status: OSStatus) throws {

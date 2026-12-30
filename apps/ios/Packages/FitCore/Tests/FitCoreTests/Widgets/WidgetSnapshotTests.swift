@@ -115,8 +115,8 @@ struct WidgetSnapshotTests {
             return (timeline.entries.first?.content, timeline.retry)
         }
         #expect(content { nil } == (.neverOpened, nil))
-        #expect(content { throw Locked() } == (.unreadable, now + 900))
-        #expect(content { Data(#"{"version":99}"#.utf8) } == (.unreadable, nil))
+        #expect(content { throw Locked() } == (.unreadable(reason: Locked().localizedDescription), now + 900))
+        #expect(content { Data(#"{"version":99}"#.utf8) } == (.unreadable(reason: "Written by another version"), nil))
         let signedOut = try JSONEncoder().encode(WidgetSnapshot(today: nil, updatedAt: now))
         #expect(content { signedOut } == (.signedOut, nil))
     }
