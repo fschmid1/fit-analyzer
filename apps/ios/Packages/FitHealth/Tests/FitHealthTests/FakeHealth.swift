@@ -14,10 +14,20 @@ actor FakeHealth: HealthSource {
     private var workoutSamples: [WorkoutSample] = []
     private var wrist: [NightlyValue] = []
     var problem: HealthSourceError?
+    /// Kinds without permission.
+    private var hidden: Set<HealthKind> = []
     private(set) var askedSleep: [DateInterval] = []
 
     func fail(_ problem: HealthSourceError?) { self.problem = problem }
     func forgetQuestions() { askedSleep = [] }
+
+    func hide(_ kinds: HealthKind...) { hidden = Set(kinds) }
+
+    func deleteSleep(endingAt end: Date) {
+        let gone = sleepSamples.filter { $0.end == end }
+        sleepSamples.removeAll { $0.end == end }
+        log[.sleep, default: []] += gone.map { _ in .deleted(UUID()) }
+    }
 
     func add(_ samples: SleepSample...) {
         sleepSamples += samples
@@ -53,6 +63,7 @@ actor FakeHealth: HealthSource {
         try check()
         let all = log[kind] ?? []
         let seen = anchor.flatMap { Int(String(decoding: $0, as: UTF8.self)) } ?? 0
+        if hidden.contains(kind) { return HealthChanges(anchor: anchor ?? Data("0".utf8)) }
         var changes = HealthChanges(anchor: Data("\(all.count)".utf8))
         for change in all[seen...] {
             switch change {
@@ -66,11 +77,13 @@ actor FakeHealth: HealthSource {
     func sleep(in interval: DateInterval) async throws -> [SleepSample] {
         try check()
         askedSleep.append(interval)
+        if hidden.contains(.sleep) { return [] }
         return sleepSamples.filter { $0.start < interval.end && $0.end > interval.start }
     }
 
     func dailyValues(of kind: HealthKind, in interval: DateInterval, zone: TimeZone) async throws -> [String: Double] {
         try check()
+        if hidden.contains(kind) { return [:] }
         let own = (quantities[kind] ?? []).filter { interval.contains($0.date) }
         return Dictionary(grouping: own) { CalendarDay.string($0.date, in: zone) }.mapValues { values in
             kind == .weight
@@ -80,6 +93,7 @@ actor FakeHealth: HealthSource {
 
     func wristTemperatures(in interval: DateInterval) async throws -> [NightlyValue] {
         try check()
+        if hidden.contains(.wristTemperature) { return [] }
         return wrist.filter { interval.contains($0.end) }
     }
 

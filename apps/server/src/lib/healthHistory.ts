@@ -32,6 +32,20 @@ export function createHealthHistoryRepo(database: Database) {
 		   data = excluded.data,
 		   updated_at = excluded.updated_at`,
 	);
+	const deleteStmt = database.prepare(
+		`DELETE FROM health_daily_history
+		  WHERE user_id = ? AND source = '${APPLE_HEALTH_SOURCE}' AND date = ?`,
+	);
+	const newestWeightStmt = database.prepare<
+		{ date: string; weightKg: number },
+		[string, string]
+	>(
+		`SELECT date, json_extract(data, '$.weightKg') AS weightKg
+		   FROM health_daily_history
+		  WHERE user_id = ? AND source = '${APPLE_HEALTH_SOURCE}' AND date <= ?
+		    AND json_extract(data, '$.weightKg') IS NOT NULL
+		  ORDER BY date DESC LIMIT 1`,
+	);
 	const lastSyncStmt = database.prepare<{ at: string | null }, [string]>(
 		"SELECT apple_health_last_sync_at AS at FROM user_settings WHERE user_id = ?",
 	);
@@ -55,13 +69,26 @@ export function createHealthHistoryRepo(database: Database) {
 	return {
 		range,
 
-		/** Add a day's values to what is stored for it. */
-		merge(userId: string, date: string, day: HealthDay, now: Date): void {
-			if (isEmptyHealthDay(day)) return;
+		/**
+		 * Add a day's values to what is stored for it, without the `cleared`
+		 * ones. A day that has nothing left goes.
+		 */
+		merge(
+			userId: string,
+			date: string,
+			day: HealthDay,
+			cleared: readonly (keyof HealthDay)[],
+			now: Date,
+		): void {
+			if (isEmptyHealthDay(day) && cleared.length === 0) return;
 			const [stored] = rangeStmt.all(userId, date, date);
 			const merged = stored
-				? mergeHealthDays(JSON.parse(stored.data) as HealthDay, day)
+				? mergeHealthDays(JSON.parse(stored.data) as HealthDay, day, cleared)
 				: day;
+			if (isEmptyHealthDay(merged)) {
+				if (stored) deleteStmt.run(userId, date);
+				return;
+			}
 			const data = JSON.stringify(merged);
 			if (data === stored?.data) return;
 			upsertStmt.run(userId, date, data, now.toISOString());
@@ -75,6 +102,14 @@ export function createHealthHistoryRepo(database: Database) {
 					hasReadinessData(JSON.parse(row.data) as HealthDay),
 				)?.date ?? null
 			);
+		},
+
+		/** The newest weight up to `maxDate`, however old. */
+		newestWeight(
+			userId: string,
+			maxDate: string,
+		): { date: string; weightKg: number } | null {
+			return newestWeightStmt.get(userId, maxDate);
 		},
 
 		/** When the app last uploaded, or null before the first time. */

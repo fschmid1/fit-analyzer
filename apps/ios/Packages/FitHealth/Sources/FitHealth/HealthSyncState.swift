@@ -13,6 +13,12 @@ struct HealthSyncState: Codable, Equatable {
         /// Where to look on from once all of it is sent.
         var anchors: [HealthKind: Data]
         var total: Int
+        /// Values the server has and whose samples were deleted, by day. Kept
+        /// here because Apple Health tells of a deletion only once. Optional,
+        /// as earlier versions did not write it.
+        var cleared: [String: Set<HealthSyncValue>]?
+        /// Sends the days even if the server has them. Nil means no.
+        var isRepeat: Bool?
     }
 
     /// Up to where the server has everything. Nil before the first complete
@@ -20,7 +26,8 @@ struct HealthSyncState: Codable, Equatable {
     /// then brings its past, too.
     var anchors: [HealthKind: Data]?
     var plan: Plan?
-    /// The days as the server has them, so that only changes are sent.
+    /// The days as the server has them, so that only changes are sent. Also
+    /// with values Apple Health no longer gives, until they are cleared.
     var sent: [String: HealthSyncDay] = [:]
     var hasSentWorkouts = false
     /// Workouts that were sent in place of a twin, with their day. When one is

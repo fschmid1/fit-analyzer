@@ -119,7 +119,7 @@ final class HealthFeature: AccountFeature {
     }
 
     func sendEverythingAgain(_ connection: AppModel.Connection) async {
-        await engine.reset()
+        await engine.startOver()
         await sync(connection)
     }
 

@@ -9,6 +9,7 @@ import { db } from "../db.js";
 import { createCrossTrainingSessionRepo } from "./crossTrainingSessionRepo.js";
 import type { HealthDaySleep } from "./healthDay.js";
 import { createHealthHistoryRepo } from "./healthHistory.js";
+import { rounded } from "./healthSummary.js";
 import { isRideType } from "./intervalsIcuImportAdapter.js";
 import { sportName } from "./sportNames.js";
 
@@ -63,8 +64,7 @@ const sleepSchema = z
 		path: ["end"],
 	});
 
-const daySchema = z.object({
-	date: calendarDate,
+const dayValuesSchema = z.object({
 	restingHeartRate: optional(heartRate),
 	sleepHeartRate: optional(heartRate),
 	morningHeartRate: optional(heartRate),
@@ -78,6 +78,11 @@ const daySchema = z.object({
 	sleep: optional(sleepSchema).transform((sleep) =>
 		sleep && Math.round(sleep.durationMinutes) > 0 ? sleep : null,
 	),
+});
+
+const daySchema = dayValuesSchema.extend({
+	date: calendarDate,
+	cleared: z.array(dayValuesSchema.keyof()).optional(),
 });
 
 /** Swift writes UUIDs in capitals; one spelling keeps a workout one workout. */
@@ -137,9 +142,6 @@ function toStoredSleep(sleep: HealthSyncSleep): HealthDaySleep {
 	};
 }
 
-const rounded = (value: number | null) =>
-	value != null ? Math.round(value) : null;
-
 export function createHealthSync(database: Database) {
 	const history = createHealthHistoryRepo(database);
 	const sessions = createCrossTrainingSessionRepo(database);
@@ -155,11 +157,12 @@ export function createHealthSync(database: Database) {
 		/** Store one upload, all of it or nothing. Repeating it changes nothing. */
 		store: database.transaction(
 			(userId: string, body: HealthSyncBody, now: Date): HealthSyncStatus => {
-				for (const { date, sleep, ...values } of body.days) {
+				for (const { date, sleep, cleared, ...values } of body.days) {
 					history.merge(
 						userId,
 						date,
 						{ ...values, sleep: sleep && toStoredSleep(sleep) },
+						cleared ?? [],
 						now,
 					);
 				}

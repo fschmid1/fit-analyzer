@@ -24,6 +24,7 @@ const { crossTrainingSessionRepo } = await import(
 const { resolveActiveHealthContext } = await import(
 	"../lib/athleteHealthContext.js"
 );
+const { runProactiveTick } = await import("../lib/proactiveScheduler.js");
 const { proactiveSettingsRepo } = await import("../lib/proactiveSettings.js");
 const { areSessionsKnown, hasSessionSource } = await import(
 	"../lib/sessionCoverage.js"
@@ -245,11 +246,85 @@ describe("uploading days from Apple Health", () => {
 		expect(coach.formatted).toContain("- Weight: 71 kg (2026-12-10)");
 	});
 
+	it("keeps the last known weight, however old", async () => {
+		await accepted({
+			days: [
+				{ date: "2026-06-01", weightKg: 74 },
+				{ date: "2026-11-30", weightKg: 71 },
+			],
+		});
+		// Nothing recent: no health at all, which the stats pages rely on.
+		expect((await stats()).health).toBeNull();
+
+		await accepted({ days: [{ date: "2026-12-16", hrvMs: 80 }] });
+		await accepted({ days: [{ date: "2026-12-16", weightKg: 60 }] }, "kim");
+		const { health } = await stats();
+		expect(health?.bodyComposition).toEqual({
+			weightKg: 71,
+			asOf: "2026-11-30",
+		});
+		expect(health?.hrv?.trend7d).toBe(80);
+		expect(resolveActiveHealthContext("alex").formatted).toContain(
+			"- Weight: 71 kg (2026-11-30)",
+		);
+	});
+
 	it("does not take time in bed without sleep for a night", async () => {
 		const status = await accepted({
 			days: [{ date: "2026-12-16", sleep: night(0) }],
 		});
 		expect(status).toEqual({ lastSyncAt: NOW, newestDate: null });
+	});
+});
+
+describe("values deleted from Apple Health", () => {
+	const stored = () =>
+		db
+			.query<{ user_id: string; source: string; data: string }, []>(
+				"SELECT user_id, source, data FROM health_daily_history ORDER BY user_id, source",
+			)
+			.all()
+			.map(({ data, ...row }) => ({ ...row, ...JSON.parse(data) }));
+
+	it("go, unless the same day has a new one", async () => {
+		await accepted({
+			days: [
+				{ date: "2026-12-16", hrvMs: 60, weightKg: 70, sleep: night(420) },
+			],
+		});
+		const body: Upload = {
+			days: [
+				{ date: "2026-12-16", hrvMs: 65, cleared: ["hrvMs", "sleep", "spo2"] },
+			],
+		};
+		await accepted(body);
+		const once = stored();
+		expect(once).toEqual([
+			expect.objectContaining({ hrvMs: 65, weightKg: 70, sleep: null }),
+		]);
+		expect(once[0]).not.toHaveProperty("cleared");
+		await accepted(body);
+		expect(stored()).toEqual(once);
+	});
+
+	it("take the day with them when nothing is left, but only this one", async () => {
+		const day = { date: "2026-12-16", hrvMs: 60 };
+		await accepted({ days: [day] });
+		await accepted({ days: [day] }, "kim");
+		db.run(
+			"INSERT INTO health_daily_history (user_id, source, date, data) VALUES ('alex', 'openwearables', '2026-12-16', '{}')",
+		);
+		const body: Upload = { days: [{ date: "2026-12-16", cleared: ["hrvMs"] }] };
+		for (let i = 0; i < 2; i++) {
+			expect(await accepted(body)).toEqual({
+				lastSyncAt: NOW,
+				newestDate: null,
+			});
+			expect(stored()).toEqual([
+				{ user_id: "alex", source: "openwearables" },
+				expect.objectContaining({ user_id: "kim", hrvMs: 60 }),
+			]);
+		}
 	});
 });
 
@@ -275,6 +350,7 @@ describe("a bad upload", () => {
 		"a night that ends before it starts": day({
 			sleep: { ...night(420), end: "2026-12-15T06:00:00Z" },
 		}),
+		"an unknown value to clear": day({ cleared: ["date"] }),
 		"a ride": workout({ sport: "VirtualRide" }),
 		"no UUID": workout({ id: "1" }),
 		"no time": workout({ startTime: "24:00" }),
@@ -327,8 +403,36 @@ describe("the readiness check after an upload", () => {
 		db.run(
 			"UPDATE user_settings SET training_timezone = 'Pacific/Auckland' WHERE user_id = 'alex'",
 		);
-		setSystemTime(new Date("2026-12-15T12:00:00Z"));
+		setSystemTime(new Date("2026-12-15T18:00:00Z"));
 		await accepted({ days: [{ date: "2026-12-16", hrvMs: 60 }] });
+		expect(trigger()?.status).toBe("pending");
+	});
+
+	it.each([
+		["06:59", undefined],
+		["07:00", "pending"],
+		["07:01", "pending"],
+	])("waits for 07:00 local time: %s", async (time, status) => {
+		db.run(
+			"UPDATE user_settings SET training_timezone = 'Europe/Berlin' WHERE user_id = 'alex'",
+		);
+		setSystemTime(new Date(`2026-12-16T${time}:00+01:00`));
+		await accepted({ days: [{ date: "2026-12-16", hrvMs: 60 }] });
+		expect(trigger()?.status).toBe(status as "pending" | undefined);
+	});
+
+	it("leaves an early upload to the scheduler", async () => {
+		db.run(
+			"UPDATE user_settings SET training_timezone = 'Europe/Berlin' WHERE user_id = 'alex'",
+		);
+		db.run(
+			"INSERT INTO intervals_icu_connections (user_id, api_key, key_valid) VALUES ('alex', 'k', 1)",
+		);
+		setSystemTime(new Date("2026-12-16T00:30:00+01:00"));
+		await accepted({ days: [{ date: "2026-12-16", hrvMs: 60 }] });
+		await runProactiveTick(new Date("2026-12-16T06:59:00+01:00"));
+		expect(trigger()).toBeNull();
+		await runProactiveTick(new Date("2026-12-16T07:00:00+01:00"));
 		expect(trigger()?.status).toBe("pending");
 	});
 });

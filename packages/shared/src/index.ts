@@ -95,6 +95,7 @@ export type {
 
 export type {
 	HealthSyncBody,
+	HealthSyncClearable,
 	HealthSyncDay,
 	HealthSyncSleep,
 	HealthSyncStatus,

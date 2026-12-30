@@ -62,7 +62,8 @@ check-ins** produced from real training facts by **Coach triggers**:
   `health_daily_history` snapshot for the local date and qualifies only a sleep
   night, resting HR or HRV; daytime heart-rate readings, weight and temperature
   do not qualify. The snapshot comes from the iOS app, and its upload is what
-  sets off the readiness trigger (ADR-0013).
+  sets off the readiness trigger (ADR-0013), from 07:00 local time on; the
+  scheduler picks up what was uploaded earlier.
 
 ## Considered Options
 

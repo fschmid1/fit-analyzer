@@ -17,13 +17,18 @@ believed. Our own iOS app can read Apple Health directly.
   plausible limits and rejects the whole upload if one is wrong. An upload is
   stored in one transaction, so a failed one can simply be sent again.
 - **Days merge, nights do not.** A value that is present replaces the stored
-  one; a missing value keeps it, because the phone may read a day in parts. A
-  night is replaced as a whole: mixing two readings of it gives stages that do
-  not add up.
+  one; a missing value keeps it, because the phone may read a day in parts and
+  because a denied permission looks the same. What was deleted from Apple Health
+  the app names in the day's `cleared` list: the server then removes that value,
+  and the day once nothing is left of it. A night is replaced as a whole: mixing
+  two readings of it gives stages that do not add up.
 - **Workouts become Cross-training sessions** (ADR-0006), keyed by their
   HealthKit id, so sending one twice changes nothing and deleting it on the
-  phone removes it. Rides are never accepted: they are Activities and come with
-  their recording.
+  phone removes it. A workout that two apps wrote to Apple Health is sent once:
+  the app takes two of the same sport from different sources for one if they
+  overlap by at least 90 percent of the longer. It prefers the one with a heart
+  rate, then the one with a distance. Rides are never accepted: they are
+  Activities and come with their recording.
 - **A workout known twice is shown once, and intervals.icu wins**, because it
   adds load, notes and tags. Both rows stay stored; reads hide the Apple Health
   one when an intervals.icu session on the same date starts within five minutes
@@ -54,11 +59,16 @@ believed. Our own iOS app can read Apple Health directly.
 
 - Without the iOS app there is no health data. Android has no source.
 - Freshness depends on when iOS lets the app run. A readiness check-in comes
-  after the night arrives, not at a fixed time. If the phone first uploads after
-  the 12:00 missed-workout check, that check is skipped and not repeated.
+  after the night arrives, but not before 07:00 in the training timezone: there
+  is only one a day, and an upload just after midnight does not have the night
+  yet. The scheduler picks up what came earlier. If the phone first uploads
+  after the 12:00 missed-workout check, that check is skipped and not repeated.
 - Apple Health workouts have no training load. They count in durations, and the
   coach is told which sessions the load leaves out.
 - Body composition and blood pressure, which only OpenWearables had, are gone;
   weight remains.
-- If two apps write the same workout to Apple Health, it shows twice.
+- If two apps write the same workout to Apple Health under different sports, or
+  with times that overlap by less than 90 percent, it still shows twice.
+- The weight is the last known one, however old, and carries its date. Without
+  any day in the last week there is no current health, and so no weight either.
 - An older server on the same database would show doubled workouts twice.

@@ -20,7 +20,7 @@ export interface HealthSyncSleep {
 /**
  * One calendar day in the phone's timezone. Null means that Apple Health gave
  * nothing, which it also does when reading is not allowed: the server then
- * keeps what it has.
+ * keeps what it has, unless `cleared` names the value.
  */
 export interface HealthSyncDay {
 	/** YYYY-MM-DD */
@@ -40,7 +40,17 @@ export interface HealthSyncDay {
 	temperatureC: number | null;
 	weightKg: number | null;
 	sleep: HealthSyncSleep | null;
+	/**
+	 * Values the app sent before whose samples were deleted from Apple Health.
+	 * Absent means none. A value that is present wins over its name here.
+	 */
+	cleared?: HealthSyncClearable[];
 }
+
+export type HealthSyncClearable = Exclude<
+	keyof HealthSyncDay,
+	"date" | "cleared"
+>;
 
 /** A finished workout other than a ride; rides arrive as recordings. */
 export interface HealthSyncWorkout {

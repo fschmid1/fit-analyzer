@@ -901,7 +901,7 @@
 					"hrvMs": 71.5,
 					"respiratoryRate": 14.2,
 					"spo2": 97.5,
-					"temperatureC": 35.9,
+					"temperatureC": null,
 					"weightKg": 71.4,
 					"sleep": {
 						"durationMinutes": 435,
@@ -914,7 +914,32 @@
 						},
 						"start": "2026-03-13T22:10:00.000Z",
 						"end": "2026-03-14T06:00:30.000Z"
-					}
+					},
+					"cleared": [
+						"temperatureC"
+					]
+				},
+				{
+					"date": "2026-03-13",
+					"restingHeartRate": null,
+					"sleepHeartRate": null,
+					"morningHeartRate": null,
+					"hrvMs": null,
+					"respiratoryRate": null,
+					"spo2": null,
+					"temperatureC": 35.9,
+					"weightKg": null,
+					"sleep": null,
+					"cleared": [
+						"restingHeartRate",
+						"sleepHeartRate",
+						"morningHeartRate",
+						"hrvMs",
+						"respiratoryRate",
+						"spo2",
+						"weightKg",
+						"sleep"
+					]
 				}
 			],
 			"workouts": [

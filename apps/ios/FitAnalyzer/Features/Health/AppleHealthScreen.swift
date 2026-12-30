@@ -146,7 +146,9 @@ private struct AppleHealthForm: View {
             .confirmationDialog("Send everything again?", isPresented: $isConfirming, titleVisibility: .visible) {
                 Button("Send the last year again") { Task { await health.sendEverythingAgain(connection) } }
             } message: {
-                Text("Replaces what the server has of these days. Helps when days are missing or wrong.")
+                Text(
+                    "Helps when days are missing or wrong. Values from Apple Health replace those on the server. "
+                        + "What you deleted in Apple Health since the last sync is removed, everything else stays.")
             }
         } footer: {
             Text("Turning the sync off keeps what the server already has.")

@@ -74,7 +74,8 @@ health.post(
 
 		const today = todayInTrainingTimezone(userId);
 		if (body.days.some((day) => day.date === today && hasReadinessData(day))) {
-			// The data is stored, and the scheduler looks for it again anyway.
+			// The data is stored, and the scheduler looks for it again anyway: also
+			// when it is too early in the day for the check.
 			try {
 				if (enqueueReadiness(userId)) void coachTriggerQueue.pump();
 			} catch (error) {

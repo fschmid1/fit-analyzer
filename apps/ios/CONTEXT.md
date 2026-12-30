@@ -59,6 +59,10 @@ The first Health sync, a year in batches.
 **Night**:
 The longest sleep that ended on a day. Shorter sleep in the daytime is a nap and is left out.
 
+**Cleared value**:
+A value the server got and whose samples were deleted in Apple Health since. The sync names it, and the server removes it. A value that is only absent is never cleared, because without permission Apple Health also gives nothing.
+_Avoid_: missing value, null
+
 **Twin workout**:
 One workout two apps recorded. It is sent once.
 _Avoid_: duplicate

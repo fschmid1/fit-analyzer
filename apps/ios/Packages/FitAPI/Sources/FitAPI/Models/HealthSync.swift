@@ -21,8 +21,14 @@ public struct HealthSyncSleep: Codable, Hashable, Sendable {
     }
 }
 
+/// The values of a `HealthSyncDay`, by their names in JSON.
+public enum HealthSyncValue: String, Codable, CaseIterable, Sendable {
+    case restingHeartRate, sleepHeartRate, morningHeartRate, hrvMs, respiratoryRate, spo2, temperatureC, weightKg, sleep
+}
+
 /// One calendar day of Apple Health. Nil means that it gave nothing, which it
-/// also does when reading is not allowed; the server then keeps what it has.
+/// also does when reading is not allowed; the server then keeps what it has,
+/// unless the value is `cleared`.
 public struct HealthSyncDay: Codable, Hashable, Sendable {
     /// YYYY-MM-DD in the phone's timezone.
     public var date: String
@@ -40,11 +46,14 @@ public struct HealthSyncDay: Codable, Hashable, Sendable {
     public var temperatureC: Double?
     public var weightKg: Double?
     public var sleep: HealthSyncSleep?
+    /// Values that were sent before and whose samples were deleted. Nil rather
+    /// than empty.
+    public private(set) var cleared: [HealthSyncValue]?
 
     public init(
         date: String, restingHeartRate: Double? = nil, sleepHeartRate: Double? = nil, morningHeartRate: Double? = nil,
         hrvMs: Double? = nil, respiratoryRate: Double? = nil, spo2: Double? = nil, temperatureC: Double? = nil,
-        weightKg: Double? = nil, sleep: HealthSyncSleep? = nil
+        weightKg: Double? = nil, sleep: HealthSyncSleep? = nil, cleared: Set<HealthSyncValue> = []
     ) {
         self.date = date
         self.restingHeartRate = restingHeartRate
@@ -56,6 +65,28 @@ public struct HealthSyncDay: Codable, Hashable, Sendable {
         self.temperatureC = temperatureC
         self.weightKg = weightKg
         self.sleep = sleep
+        clear(cleared)
+    }
+
+    /// Replaces what was cleared before.
+    public mutating func clear(_ values: Set<HealthSyncValue>) {
+        cleared = values.isEmpty ? nil : HealthSyncValue.allCases.filter(values.contains)
+    }
+
+    /// As the contract has it: a value is null, only `cleared` can be absent.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(date, forKey: .date)
+        try container.encode(restingHeartRate, forKey: .restingHeartRate)
+        try container.encode(sleepHeartRate, forKey: .sleepHeartRate)
+        try container.encode(morningHeartRate, forKey: .morningHeartRate)
+        try container.encode(hrvMs, forKey: .hrvMs)
+        try container.encode(respiratoryRate, forKey: .respiratoryRate)
+        try container.encode(spo2, forKey: .spo2)
+        try container.encode(temperatureC, forKey: .temperatureC)
+        try container.encode(weightKg, forKey: .weightKg)
+        try container.encode(sleep, forKey: .sleep)
+        try container.encodeIfPresent(cleared, forKey: .cleared)
     }
 }
 

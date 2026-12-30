@@ -300,6 +300,208 @@ struct HealthSyncEngineTests {
         #expect(await inbox.days.count == 100)
     }
 
+    // MARK: - Deleted samples
+
+    private let old = "2026-11-02"
+
+    /// Two values on an old day, both sent.
+    private func sendWeight() async -> UUID {
+        await health.add(.hrv, 50, at("\(old) 08:00"))
+        let wrong = await health.add(.weight, 120, at("\(old) 08:00"))
+        _ = await sync()
+        await inbox.clear()
+        return wrong
+    }
+
+    private var withoutWeight: [HealthSyncBody] {
+        [HealthSyncBody(days: [HealthSyncDay(date: old, hrvMs: 50, cleared: [.weightKg])])]
+    }
+
+    @Test func aDeletedValueIsClearedOnce() async throws {
+        let wrong = await sendWeight()
+        await health.delete(.weight, wrong)
+        #expect(await sync() == .done)
+        #expect(await inbox.bodies == withoutWeight)
+        await inbox.clear()
+        #expect(await sync() == .done)
+        #expect(await inbox.bodies.isEmpty)
+
+        // The same value again is new to the server.
+        await health.add(.weight, 120, at("\(old) 08:00"))
+        _ = await sync()
+        #expect(await inbox.bodies == [HealthSyncBody(days: [HealthSyncDay(date: old, hrvMs: 50, weightKg: 120)])])
+    }
+
+    @Test func aDayThatBecameEmptyIsSent() async throws {
+        await addHistory(1)
+        let wrong = await health.add(.weight, 120, at("\(old) 08:00"))
+        _ = await sync()
+        await inbox.clear()
+        await health.delete(.weight, wrong)
+        _ = await sync()
+        #expect(await inbox.bodies == [HealthSyncBody(days: [HealthSyncDay(date: old, cleared: [.weightKg])])])
+        await inbox.clear()
+        _ = await sync()
+        #expect(await inbox.bodies.isEmpty)
+    }
+
+    @Test func aHiddenValueIsNotCleared() async throws {
+        await addHistory(1)
+        let today = await health.add(.weight, 70, at("2026-12-29 08:00"))
+        let other = await sendWeight()
+        await health.hide(.weight)
+        // Another kind has a deletion, and today is looked at every time.
+        await health.delete(.hrv, await health.add(.hrv, 90, at("\(old) 09:00")))
+        #expect(await sync() == .done)
+        #expect(await inbox.bodies.isEmpty)
+
+        // The app still knows that the server has them.
+        await health.hide()
+        await health.delete(.weight, today)
+        await health.delete(.weight, other)
+        _ = await sync()
+        #expect(await inbox.bodies.flatMap(\.days).map(\.cleared) == [[.weightKg], [.weightKg]])
+    }
+
+    @Test func oneThermometerDoesNotClearTheOther() async throws {
+        for day in 10...12 { await health.addWrist(NightlyValue(end: at("2026-11-\(day) 07:00"), value: 35)) }
+        let fever = await health.add(.bodyTemperature, 39, at("\(old) 08:00"))
+        _ = await sync()
+        await inbox.clear()
+        await health.hide(.wristTemperature)
+        await health.delete(.bodyTemperature, fever)
+        _ = await sync()
+        #expect(await inbox.bodies.isEmpty)
+    }
+
+    @Test func aFailedUploadKeepsTheDeletion() async throws {
+        let wrong = await sendWeight()
+        await health.delete(.weight, wrong)
+        await inbox.fail(Broken())
+        #expect(await sync() == .failed("Broken"))
+        #expect(await sync() == .failed("Broken"))
+        await inbox.recover()
+        // After a restart, and even if Apple Health now tells nothing.
+        await health.hide(.weight)
+        #expect(await sync(Self.engine(health, folder)) == .done)
+        #expect(await inbox.bodies == withoutWeight)
+    }
+
+    @Test func anInterruptedPlanKeepsItsDeletionsAndTakesNewOnes() async throws {
+        let night = await health.add(.restingHeartRate, 50, at("2026-10-01 08:00"))
+        let wrong = await sendWeight()
+        await addHistory(50)
+        await health.delete(.weight, wrong)
+        await inbox.fail(Broken(), after: 1)
+        #expect(await sync() == .failed("Broken"))
+        #expect(try HealthSyncStore(folder: folder).load().plan?.cleared == [old: [.weightKg]])
+        await inbox.recover()
+        await inbox.clear()
+        await health.delete(.restingHeartRate, night)
+        #expect(await sync() == .done)
+        let cleared = await inbox.bodies.flatMap(\.days).filter { $0.cleared != nil }
+        #expect(cleared.map(\.date) == ["2026-10-01", old])
+        #expect(cleared.map(\.cleared) == [[.restingHeartRate], [.weightKg]])
+        #expect(try HealthSyncStore(folder: folder).load().plan == nil)
+    }
+
+    @Test func aValueThatCameBackIsNotCleared() async throws {
+        let wrong = await sendWeight()
+        await health.delete(.weight, wrong)
+        await inbox.fail(Broken())
+        _ = await sync()
+        await inbox.recover()
+        await health.add(.weight, 70, at("\(old) 09:00"))
+        _ = await sync()
+        #expect(await inbox.bodies == [HealthSyncBody(days: [HealthSyncDay(date: old, hrvMs: 50, weightKg: 70)])])
+    }
+
+    @Test func theHeartRatesGoWithTheNight() async throws {
+        await health.add(slept("2026-11-01 23:00", "2026-11-02 07:00"))
+        await health.add(.heartRate, 48, at("2026-11-02 03:00"))
+        await health.add(.heartRate, 55, at("2026-11-02 07:10"))
+        _ = await sync()
+        #expect(await inbox.bodies.first?.days.first?.morningHeartRate == 55)
+        await inbox.clear()
+        await health.deleteSleep(endingAt: at("2026-11-02 07:00"))
+        _ = await sync()
+        #expect(
+            await inbox.bodies == [
+                HealthSyncBody(days: [HealthSyncDay(date: old, cleared: [.sleep, .sleepHeartRate, .morningHeartRate])])
+            ])
+    }
+
+    @Test func startingOverSendsEverythingAndTheDeletions() async throws {
+        await addHistory(40)
+        let run = UUID()
+        await health.add(
+            WorkoutSample(
+                id: run, sport: .run, start: at("2026-10-01 08:00"), end: at("2026-10-01 09:00"), activeSeconds: 0,
+                source: "watch"))
+        let wrong = await sendWeight()
+        await health.delete(.weight, wrong)
+        await engine.startOver()
+        // One batch at a time, also when it is interrupted.
+        await inbox.fail(Broken(), after: 1)
+        #expect(await sync() == .failed("Broken"))
+        await inbox.recover()
+        #expect(await sync(Self.engine(health, folder)) == .done)
+        let days = await inbox.bodies.flatMap(\.days)
+        #expect(Set(days.map(\.date)).count == 41)
+        #expect(days.filter { $0.cleared != nil } == withoutWeight[0].days)
+        #expect(await inbox.bodies.flatMap(\.workouts).map(\.id) == [run.uuidString])
+
+        await inbox.clear()
+        #expect(await sync() == .done)
+        #expect(await inbox.bodies.isEmpty)
+    }
+
+    @Test func startingOverKeepsADeletionThatWaits() async throws {
+        let wrong = await sendWeight()
+        await health.delete(.weight, wrong)
+        await inbox.fail(Broken())
+        _ = await sync()
+        await inbox.recover()
+        await engine.startOver()
+        _ = await sync()
+        #expect(await inbox.bodies.flatMap(\.days) == withoutWeight[0].days)
+    }
+
+    @Test func startingOverWithoutPermissionSaysSoAndClearsNothing() async throws {
+        _ = await sendWeight()
+        await health.hide(.hrv, .weight)
+        await engine.startOver()
+        #expect(await sync() == .nothingFound)
+        #expect(await inbox.bodies.isEmpty)
+    }
+
+    @Test func aResetForgetsDeletionsToo() async throws {
+        let wrong = await sendWeight()
+        await health.delete(.weight, wrong)
+        await engine.reset()
+        // Nothing to start over from, and nothing is written.
+        await engine.startOver()
+        #expect(((try? FileManager.default.contentsOfDirectory(atPath: folder.path())) ?? []) == [])
+        _ = await sync()
+        #expect(await inbox.bodies == [HealthSyncBody(days: [HealthSyncDay(date: old, hrvMs: 50)])])
+    }
+
+    @Test func theStateOfAnEarlierVersionLoads() async throws {
+        let wrong = await health.add(.weight, 120, at("\(old) 08:00"))
+        // Written by hand: "MQ==" is the place after one change.
+        let saved = """
+            {"anchors":["weight","MQ=="],"hasSentWorkouts":false,"preferredWorkouts":{},"lastUpload":"2026-12-29",
+            "sent":{"\(old)":{"date":"\(old)","weightKg":120}},
+            "plan":{"days":["2026-11-01"],"workoutDays":[],"deletedWorkouts":[],"anchors":["weight","MQ=="],"total":40}}
+            """
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try Data(saved.utf8).write(to: folder.appending(path: "health-sync.json"))
+        #expect(try HealthSyncStore(folder: folder).load().plan?.days == ["2026-11-01"])
+        await health.delete(.weight, wrong)
+        _ = await sync()
+        #expect(await inbox.bodies == [HealthSyncBody(days: [HealthSyncDay(date: old, cleared: [.weightKg])])])
+    }
+
     private func until(_ condition: () async -> Bool) async throws {
         for _ in 0..<1000 {
             if await condition() { return }

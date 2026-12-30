@@ -11,6 +11,9 @@ type AveragedMetric = "rhr" | "hrv" | "respiratoryRate" | "spo2";
 
 export const round1 = (value: number): number => Math.round(value * 10) / 10;
 
+export const rounded = (value: number | null): number | null =>
+	value != null ? Math.round(value) : null;
+
 export function mean(values: number[]): number | null {
 	return values.length > 0
 		? values.reduce((sum, value) => sum + value, 0) / values.length

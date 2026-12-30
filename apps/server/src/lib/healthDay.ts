@@ -49,20 +49,26 @@ export function isEmptyHealthDay(day: HealthDay): boolean {
 	return Object.values(day).every((value) => value == null);
 }
 
-/** Each value that came in replaces the stored one; null keeps it. */
+/**
+ * Each value that came in replaces the stored one. Null keeps it, unless the
+ * value is among the `cleared` ones.
+ */
 export function mergeHealthDays(
 	stored: HealthDay,
 	incoming: HealthDay,
+	cleared: readonly (keyof HealthDay)[],
 ): HealthDay {
+	const kept = { ...stored };
+	for (const key of cleared) kept[key] = null;
 	return {
-		restingHeartRate: incoming.restingHeartRate ?? stored.restingHeartRate,
-		sleepHeartRate: incoming.sleepHeartRate ?? stored.sleepHeartRate,
-		morningHeartRate: incoming.morningHeartRate ?? stored.morningHeartRate,
-		hrvMs: incoming.hrvMs ?? stored.hrvMs,
-		respiratoryRate: incoming.respiratoryRate ?? stored.respiratoryRate,
-		spo2: incoming.spo2 ?? stored.spo2,
-		temperatureC: incoming.temperatureC ?? stored.temperatureC,
-		weightKg: incoming.weightKg ?? stored.weightKg,
-		sleep: incoming.sleep ?? stored.sleep,
+		restingHeartRate: incoming.restingHeartRate ?? kept.restingHeartRate,
+		sleepHeartRate: incoming.sleepHeartRate ?? kept.sleepHeartRate,
+		morningHeartRate: incoming.morningHeartRate ?? kept.morningHeartRate,
+		hrvMs: incoming.hrvMs ?? kept.hrvMs,
+		respiratoryRate: incoming.respiratoryRate ?? kept.respiratoryRate,
+		spo2: incoming.spo2 ?? kept.spo2,
+		temperatureC: incoming.temperatureC ?? kept.temperatureC,
+		weightKg: incoming.weightKg ?? kept.weightKg,
+		sleep: incoming.sleep ?? kept.sleep,
 	};
 }

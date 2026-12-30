@@ -9,6 +9,7 @@ import { healthHistoryRepo } from "./healthHistory.js";
 import {
 	mean,
 	round1,
+	rounded,
 	summarizeMetric,
 	summarizeSleep,
 	summarizeTemperature,
@@ -45,15 +46,20 @@ function summarizeMorningHeartRate(
 	};
 }
 
-/** "Now" and 7-day figures, over the seven days ending at the newest one. */
-export function summarizeHealth(days: DatedHealthDay[]): HealthData | null {
+/**
+ * "Now" and 7-day figures, over the seven days ending at the newest one. The
+ * weight comes separately: it is the last known one, whatever its date.
+ */
+function summarizeHealth(
+	days: DatedHealthDay[],
+	weighed: { date: string; weightKg: number } | null,
+): HealthData | null {
 	if (days.length === 0) return null;
 	const newestFirst = recentDateWindow(
 		days.toSorted((a, b) => b.date.localeCompare(a.date)),
 		HEALTH_CONTEXT_DAYS,
 	);
 	const temperature = newestFirst.find((day) => day.temperatureC != null);
-	const weighed = newestFirst.find((day) => day.weightKg != null);
 
 	return {
 		rhr: summarizeMetric(newestFirst.map(restingHeartRate), "rhr"),
@@ -101,17 +107,21 @@ export function summarizeHealth(days: DatedHealthDay[]): HealthData | null {
 	};
 }
 
-/** The athlete's current health, or null without any recent day. */
+/**
+ * The athlete's current health, or null without any recent day, also when an
+ * older weight is known: the stats pages go by it to show health at all.
+ */
 export function getHealthData(userId: string): HealthData | null {
 	// One day more than the window, for a phone whose timezone is ahead.
 	const { startDate, endDate } = healthHistoryDateRange(
 		HEALTH_CONTEXT_DAYS + 1,
 	);
-	return summarizeHealth(healthHistoryRepo.range(userId, startDate, endDate));
+	return summarizeHealth(
+		healthHistoryRepo.range(userId, startDate, endDate),
+		healthHistoryRepo.newestWeight(userId, endDate),
+	);
 }
 
-const rounded = (value: number | null) =>
-	value != null ? Math.round(value) : null;
 const roundedTo1 = (value: number | null) =>
 	value != null ? round1(value) : null;
 

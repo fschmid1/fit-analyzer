@@ -26,6 +26,7 @@ import {
 import {
 	enqueueReadiness,
 	isRetryableReadinessOutcome,
+	READINESS_EARLIEST_TIME,
 } from "./proactiveTriggers.js";
 import { wallClockMinute, wallClockToInstant } from "./wallClock.js";
 
@@ -181,7 +182,7 @@ export function createProactiveScheduler(deps: ProactiveSchedulerDeps) {
 		await forEachCandidate(
 			candidates.all,
 			nowDate,
-			"07:00",
+			READINESS_EARLIEST_TIME,
 			"candidate",
 			(candidate, today) => runReadiness(candidate, nowDate, today),
 		);

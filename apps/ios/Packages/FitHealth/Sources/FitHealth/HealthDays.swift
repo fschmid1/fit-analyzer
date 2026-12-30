@@ -45,12 +45,18 @@ struct HealthDays: Sendable {
     }
 
     /// Finds the days whose value of one kind is no longer the one that was
-    /// sent. For deleted samples, which do not say when they were taken.
-    func changed(_ kind: HealthKind, in range: ClosedRange<String>, sent: [String: HealthSyncDay]) async throws -> Set<String> {
-        func differing<Value: Equatable>(_ now: [String: Value], _ before: (HealthSyncDay) -> Value?) -> Set<String> {
-            Set(now.keys).union(sent.keys).filter { day in
+    /// sent, and which of these have none now. For deleted samples, which do not
+    /// say when they were taken.
+    func changed(
+        _ kind: HealthKind, in range: ClosedRange<String>, sent: [String: HealthSyncDay]
+    ) async throws -> (days: Set<String>, empty: Set<String>) {
+        func differing<Value: Equatable>(
+            _ now: [String: Value], _ before: (HealthSyncDay) -> Value?
+        ) -> (days: Set<String>, empty: Set<String>) {
+            let days = Set(now.keys).union(sent.keys).filter { day in
                 range.contains(day) && now[day] != sent[day].flatMap(before)
             }
+            return (days, days.filter { now[$0] == nil })
         }
         switch kind {
         case .sleep: return differing(try await nights(range).mapValues(\.sleep), \.sleep)
@@ -60,7 +66,7 @@ struct HealthDays: Sendable {
         case .respiratoryRate: return differing(try await values(kind, range), \.respiratoryRate)
         case .spo2: return differing(try await values(kind, range), \.spo2)
         case .weight: return differing(try await values(kind, range), \.weightKg)
-        case .workouts, .heartRate: return []
+        case .workouts, .heartRate: return ([], [])
         }
     }
 

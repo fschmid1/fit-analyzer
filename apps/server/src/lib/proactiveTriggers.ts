@@ -3,7 +3,7 @@ import type { Database } from "bun:sqlite";
 import { db } from "../db.js";
 import { coachTriggerRepo, type CoachTriggerRepo } from "./coachTriggerRepo.js";
 import { hasHealthForLocalDate } from "./athleteHealthContext.js";
-import { localDateInTimezone } from "./wallClock.js";
+import { localDateInTimezone, localTimeInTimezone } from "./wallClock.js";
 import { rideReferenceFromSourceColumns } from "./rideReference.js";
 import { rideFreshness } from "./proactiveMatching.js";
 import {
@@ -104,6 +104,12 @@ export function isRetryableReadinessOutcome(
 	return READINESS_RETRYABLE_OUTCOMES.some((value) => value === outcome);
 }
 
+/**
+ * The earliest local time for a readiness check-in. There is one a day, so it
+ * must not go out on what the phone knows before the night is over.
+ */
+export const READINESS_EARLIEST_TIME = "07:00";
+
 export interface ReadinessEnqueueDeps {
 	triggerRepo?: CoachTriggerRepo;
 	settingsRepo?: ProactiveSettingsRepo;
@@ -113,8 +119,9 @@ export interface ReadinessEnqueueDeps {
 }
 
 /**
- * Queue today's readiness check-in only when proactive readiness is enabled
- * and fresh qualifying health data for today exists. Re-arms retryable skips
+ * Queue today's readiness check-in only when proactive readiness is enabled,
+ * the local time has come and fresh qualifying health data for today exists.
+ * Before that time the data waits for the scheduler. Re-arms retryable skips
  * (`no_health`, `plan_unavailable`); done and `no_planned_workout` stay closed.
  */
 export function enqueueReadiness(
@@ -129,6 +136,8 @@ export function enqueueReadiness(
 			? deps.getTimezone(userId)
 			: getTrainingTimezone(userId)) || "UTC";
 	const now = deps.now ?? new Date();
+	if (localTimeInTimezone(now, timezone) < READINESS_EARLIEST_TIME)
+		return false;
 	const today = localDateInTimezone(now, timezone);
 	const hasHealth = deps.hasHealth ?? hasHealthForLocalDate;
 	if (!hasHealth(userId, today, timezone)) return false;
