@@ -34,7 +34,7 @@ struct WaitingRides: Sendable {
     let folder: URL
 
     /// Takes a copy of a file. Throws `FitFile.Problem` for one that is no ride.
-    nonisolated func add(copyOf url: URL, isClaimed: Bool) async throws -> WaitingRide {
+    nonisolated func add(_ id: UUID, copyOf url: URL, isClaimed: Bool) async throws -> WaitingRide {
         // Files outside the app are only readable in between.
         let isScoped = url.startAccessingSecurityScopedResource()
         defer {
@@ -47,7 +47,7 @@ struct WaitingRides: Sendable {
         try? reader.close()
         try FitFile.check(start: start, size: size)
 
-        let ride = WaitingRide(id: UUID(), name: url.lastPathComponent, addedAt: .now, isClaimed: isClaimed)
+        let ride = WaitingRide(id: id, name: url.lastPathComponent, addedAt: .now, isClaimed: isClaimed)
         do {
             try FileManager.default.createDirectory(at: directory(ride.id), withIntermediateDirectories: true)
             var values = URLResourceValues()
@@ -71,20 +71,38 @@ struct WaitingRides: Sendable {
 
     func delete(_ id: UUID) { try? FileManager.default.removeItem(at: directory(id)) }
 
-    /// What an earlier launch left, oldest first.
-    func load() -> [WaitingRide] {
-        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))) ?? []
-        return names.compactMap(UUID.init(uuidString:)).compactMap { id in
-            guard let data = try? Data(contentsOf: directory(id).appending(path: "ride.json")),
-                var ride = try? JSONDecoder().decode(WaitingRide.self, from: data)
-            else {
+    func deleteAll() { try? FileManager.default.removeItem(at: folder) }
+
+    /// Every file there is, readable or not. Throws when nobody can tell.
+    func ids() throws -> Set<UUID> {
+        do {
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder.path(percentEncoded: false))
+            return Set(names.compactMap(UUID.init(uuidString:)))
+        } catch where error.isNoSuchFile {
+            return []
+        }
+    }
+
+    /// What an earlier launch left, oldest first, and what of it cannot be read
+    /// now. Only for files this launch has nothing to do with yet: one that is
+    /// being copied looks unfinished, and one that is being sent looks lost.
+    func load(_ ids: Set<UUID>) -> (rides: [WaitingRide], unreadable: Set<UUID>) {
+        var rides: [WaitingRide] = []
+        var unreadable: Set<UUID> = []
+        for id in ids {
+            do {
+                let data = try Data(contentsOf: directory(id).appending(path: "ride.json"))
+                var ride = try JSONDecoder().decode(WaitingRide.self, from: data)
+                if ride.state == .sending { ride.state = .unknown }
+                rides.append(ride)
+            } catch where error.isNoSuchFile {
                 // The copy was never finished.
                 delete(id)
-                return nil
+            } catch {
+                unreadable.insert(id)
             }
-            if ride.state == .sending { ride.state = .unknown }
-            return ride
-        }.sorted { $0.addedAt < $1.addedAt }
+        }
+        return (rides.sorted { $0.addedAt < $1.addedAt }, unreadable)
     }
 
     private func directory(_ id: UUID) -> URL { folder.appending(path: id.uuidString, directoryHint: .isDirectory) }

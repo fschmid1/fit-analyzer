@@ -11,7 +11,7 @@ struct TestApp {
     let app: AppModel
     let server: ScriptedServer.Script
 
-    init() throws {
+    init(openCache: @escaping () async throws -> FitStore = { try await FitStore.inMemory() }) throws {
         let (url, server) = try ScriptedServer.open()
         self.server = server
         let defaults = try #require(UserDefaults(suiteName: UUID().uuidString))
@@ -20,7 +20,7 @@ struct TestApp {
         defaults.set("\(url)", forKey: SettingKey.apiURL)
         app = AppModel(
             defaults: defaults, tokenStorage: InMemoryTokenStorage(), makeURLSession: ScriptedServer.makeURLSession,
-            openCache: { try await FitStore.inMemory() }, exportFolder: temporaryFolder())
+            openCache: openCache, exportFolder: temporaryFolder())
         server["GET issuer/.well-known/openid-configuration"] = .json(
             200, #"{"authorization_endpoint":"\#(url)/authorize","token_endpoint":"\#(url)/token"}"#)
         server["GET coach/checkins/unread-count"] = .json(200, #"{"unreadCount":0}"#)

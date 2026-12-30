@@ -122,6 +122,100 @@ struct RideUploadsTests {
         try await wait("It is stored") { uploads.rides.isEmpty }
     }
 
+    /// Leaves a file as an earlier launch did.
+    private func leave(_ state: WaitingRide.State, isClaimed: Bool = true) async throws -> UUID {
+        let files = WaitingRides(folder: folder)
+        var ride = try await files.add(UUID(), copyOf: file(), isClaimed: isClaimed)
+        ride.state = state
+        try files.save(ride)
+        return ride.id
+    }
+
+    private func setReadable(_ isReadable: Bool, _ url: URL) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: isReadable ? 0o700 : 0], ofItemAtPath: url.path(percentEncoded: false))
+    }
+
+    private func note(_ id: UUID) -> URL { folder.appending(path: "\(id.uuidString)/ride.json") }
+
+    @Test func whatCannotBeReadIsKeptAndFoundLater() async throws {
+        let ids = [try await leave(.waiting), try await leave(.sending)]
+        for id in ids { try setReadable(false, note(id)) }
+        let next = RideUploads(app: app, folder: folder)
+        app.uploads = next
+        app.features = [next]
+        #expect(next.rides.isEmpty)
+        #expect(filesLeft() == 2)
+        await app.activate()
+        #expect(next.rides.isEmpty)
+        #expect(filesLeft() == 2)
+
+        for id in ids { try setReadable(true, note(id)) }
+        await app.activate()
+        await app.activate()
+        #expect(next.rides.map(\.id) == ids)
+        #expect(next.rides.map(\.state) == [.waiting, .unknown])
+        #expect(sent == 0)
+    }
+
+    @Test func aFolderThatCannotBeReadIsReadLater() async throws {
+        let id = try await leave(.unknown)
+        try setReadable(false, folder)
+        let next = RideUploads(app: app, folder: folder)
+        #expect(next.rides.isEmpty)
+        try setReadable(true, folder)
+        // It must not come twice.
+        next.add([try file("new.fit")])
+        try await wait("It is taken") { next.rides.count == 1 }
+        next.loadLeftOver()
+        #expect(next.rides.map(\.name) == ["ride.fit", "new.fit"])
+        #expect(next.rides.first?.id == id)
+    }
+
+    @Test func aFormatNobodyKnowsIsKept() async throws {
+        let id = try await leave(.waiting)
+        try Data("{}".utf8).write(to: note(id))
+        #expect(RideUploads(app: app, folder: folder).rides.isEmpty)
+        #expect(filesLeft() == 1)
+    }
+
+    @Test func anUnfinishedCopyIsRemoved() async throws {
+        let id = try await leave(.waiting)
+        try FileManager.default.removeItem(at: note(id))
+        #expect(RideUploads(app: app, folder: folder).rides.isEmpty)
+        #expect(filesLeft() == 0)
+    }
+
+    @Test func lookingAgainLeavesARunningUploadAlone() async throws {
+        await app.start()
+        try await test.signIn("alex")
+        test.server[Self.upload] = .held
+        uploads.add([try file()])
+        try await wait("It is on its way") { sent == 1 }
+        await app.activate()
+        #expect(uploads.rides.map(\.state) == [.sending])
+        test.server[Self.upload] = .json(201, #"{"id":"new"}"#)
+        try await wait("It is stored") { uploads.changes == 1 }
+        await app.activate()
+        #expect(sent == 1)
+        #expect(uploads.rides.isEmpty)
+    }
+
+    @Test func aSignOutAlsoDeletesWhatCannotBeRead() async throws {
+        await app.start()
+        try await test.signIn("alex")
+        let id = try await leave(.waiting)
+        try setReadable(false, note(id))
+        let next = RideUploads(app: app, folder: folder)
+        app.uploads = next
+        app.features = [next]
+        #expect(filesLeft() == 1)
+        try await app.signOut()
+        #expect(filesLeft() == 0)
+        await app.activate()
+        #expect(next.rides.isEmpty)
+    }
+
     @Test func offlineTheFileIsOfferedAgain() async throws {
         await app.start()
         try await test.signIn("alex")

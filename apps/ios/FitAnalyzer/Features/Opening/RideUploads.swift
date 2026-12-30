@@ -27,6 +27,11 @@ final class RideUploads: AccountFeature {
     /// Files are taken in the order they came.
     @ObservationIgnored private var adding: Task<Void, Never>?
     @ObservationIgnored private var sending: Task<Void, Never>?
+    /// What earlier launches left and nobody could read yet, as before the first
+    /// unlock. Nil while not even the folder could be read.
+    @ObservationIgnored private var unread: Set<UUID>?
+    /// The files that came since the launch.
+    @ObservationIgnored private var taken: Set<UUID> = []
     /// Where the athlete was when the last file came.
     @ObservationIgnored private var place: Place?
 
@@ -34,7 +39,16 @@ final class RideUploads: AccountFeature {
         self.app = app
         self.lock = lock
         files = WaitingRides(folder: folder)
-        rides = files.load()
+        loadLeftOver()
+    }
+
+    /// Finds what earlier launches left. Later calls only look at what could not
+    /// be read before, so nothing comes twice or back.
+    func loadLeftOver() {
+        guard let ids = unread ?? (try? files.ids())?.subtracting(taken) else { return }
+        let found = files.load(ids)
+        unread = found.unreadable
+        if !found.rides.isEmpty { rides = found.rides + rides }
     }
 
     /// The one that is being sent.
@@ -67,7 +81,7 @@ final class RideUploads: AccountFeature {
     /// not add rides to the account.
     func add(_ urls: [URL]) {
         guard let app else { return }
-        // Nil while the app still starts, which ends before anyone can sign in.
+        // Nil until the app has started, before which nobody can sign in.
         let owner = app.state == .starting ? nil : Owner(app)
         let assertion = BackgroundAssertion(name: "Opening files")
         let previous = adding
@@ -88,8 +102,10 @@ final class RideUploads: AccountFeature {
     }
 
     private func add(_ url: URL, _ known: Owner?) async {
+        let id = UUID()
+        taken.insert(id)
         do {
-            let ride = try await files.add(copyOf: url, isClaimed: false)
+            let ride = try await files.add(id, copyOf: url, isClaimed: false)
             guard let app else { return }
             if known == nil { await app.start() }
             let owner = known ?? Owner(app)
@@ -149,7 +165,16 @@ final class RideUploads: AccountFeature {
     func forgetAccount() async {
         sending?.cancel()
         sending = nil
+        loadLeftOver()
         for ride in rides where ride.isClaimed { remove(ride.id) }
+        // Nobody can tell whose the others are, so they go as well.
+        if let unread {
+            for id in unread { files.delete(id) }
+        } else {
+            files.deleteAll()
+            rides = []
+        }
+        unread = []
         stored = []
         problem = nil
         place = nil

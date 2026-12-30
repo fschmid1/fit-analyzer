@@ -12,6 +12,15 @@ func describe(_ error: Error) -> String {
     return "\(ns.localizedDescription)\n[\(ns.domain) \(ns.code)] \(error)"
 }
 
+extension Error {
+    /// Whether a file certainly is not there, and not just unreadable, as every
+    /// file is before the first unlock.
+    var isNoSuchFile: Bool {
+        let code = (self as? CocoaError)?.code
+        return code == .fileReadNoSuchFile || code == .fileNoSuchFile
+    }
+}
+
 enum LogKey {
     static let isForeground = "isForeground"
     static let healthLastWake = "healthLastWake"

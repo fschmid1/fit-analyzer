@@ -204,15 +204,16 @@ struct BackgroundRefreshTests {
 
     private let defaults = UserDefaults(suiteName: UUID().uuidString)!
 
-    private func makeApp(signedIn: Bool) throws -> AppModel {
+    private func makeApp(
+        signedIn: Bool, openCache: @escaping () async throws -> FitStore = { try await FitStore.inMemory() }
+    ) throws -> AppModel {
         defaults.set("https://issuer.test", forKey: SettingKey.issuer)
         defaults.set("client", forKey: SettingKey.clientID)
         defaults.set("https://api.test", forKey: SettingKey.apiURL)
         let tokens = TokenSet(accessToken: "t", refreshToken: nil, expiresAt: .now + 3600)
         return AppModel(
             defaults: defaults, tokenStorage: signedIn ? InMemoryTokenStorage(tokens) : InMemoryTokenStorage(),
-            makeURLSession: ScriptedServer.makeURLSession, openCache: { try await FitStore.inMemory() },
-            exportFolder: temporaryFolder())
+            makeURLSession: ScriptedServer.makeURLSession, openCache: openCache, exportFolder: temporaryFolder())
     }
 
     private var lastRun: String { defaults.string(forKey: LogKey.refreshLastRun) ?? "" }
@@ -220,10 +221,26 @@ struct BackgroundRefreshTests {
     @Test func startsTheAppAndCompletes() async throws {
         for signedIn in [true, false] {
             let time = Time()
-            await BackgroundRefresh.run(time, of: try makeApp(signedIn: signedIn), defaults: defaults).value
+            var cancelled = 0
+            defaults.set(signedIn, forKey: SettingKey.wasSignedIn)
+            let app = try makeApp(signedIn: signedIn)
+            await BackgroundRefresh.run(time, of: app, defaults: defaults, cancelNext: { cancelled += 1 }).value
             #expect(time.completed == [true])
+            #expect(cancelled == (signedIn ? 0 : 1))
             #expect(lastRun.contains(signedIn ? "finished after" : "not signed in"))
         }
+    }
+
+    @Test func aStartThatFailsKeepsTheNextRun() async throws {
+        let time = Time()
+        defaults.set(true, forKey: SettingKey.wasSignedIn)
+        let app = try makeApp(signedIn: true, openCache: { throw CocoaError(.fileReadNoPermission) })
+        var cancelled = 0
+        await BackgroundRefresh.run(time, of: app, defaults: defaults, cancelNext: { cancelled += 1 }).value
+        #expect(cancelled == 0)
+        #expect(time.completed == [false])
+        #expect(app.state == .starting)
+        #expect(lastRun.contains("could not start"))
     }
 
     @Test func completesOnceWhenTheTimeIsTakenBack() async throws {

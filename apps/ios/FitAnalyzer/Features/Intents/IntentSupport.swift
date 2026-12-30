@@ -10,6 +10,7 @@ struct IntentProblem: Error, CustomLocalizedStringResourceConvertible {
     var localizedStringResource: LocalizedStringResource { "\(text)" }
 
     static let signedOut = IntentProblem("You are not signed in. Open FIT Analyzer and sign in first.")
+    static let notStarted = IntentProblem("FIT Analyzer could not open its data. Open the app and try again.")
 }
 
 extension AppModel {
@@ -17,6 +18,7 @@ extension AppModel {
     /// this also starts the app.
     func connectionForIntent() async throws -> Connection {
         await start()
+        if state == .starting { throw IntentProblem.notStarted }
         guard state == .signedIn, let connection else { throw IntentProblem.signedOut }
         return connection
     }

@@ -13,7 +13,17 @@ struct RootView: View {
     @ViewBuilder private var content: some View {
         switch app.state {
         case .starting:
-            Color(.systemBackground).ignoresSafeArea()
+            if let problem = app.startProblem {
+                ContentUnavailableView {
+                    Label("Could not open your data", systemImage: "exclamationmark.triangle")
+                } description: {
+                    Text(problem.localizedDescription)
+                } actions: {
+                    Button("Try again") { Task { await app.activate() } }
+                }
+            } else {
+                Color(.systemBackground).ignoresSafeArea()
+            }
         case .signedOut:
             SignInScreen()
         case .signedIn, .expired:

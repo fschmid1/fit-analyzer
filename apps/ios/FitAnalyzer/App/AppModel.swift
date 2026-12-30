@@ -2,6 +2,7 @@ import FitAPI
 import FitStore
 import Foundation
 import Observation
+import Security
 
 /// UserDefaults keys. The first three are as old as the Phase 0 probe app, so
 /// its configuration and login carry over.
@@ -28,6 +29,7 @@ final class AppModel {
     }()
 
     enum State {
+        /// Also after a start that failed, see `startProblem`.
         case starting
         case signedOut
         case signedIn
@@ -53,6 +55,9 @@ final class AppModel {
     @ObservationIgnored lazy var uploads = RideUploads(app: self)
     private(set) var highlights = ChartHighlights()
     private(set) var state = State.starting
+    /// Why the last start failed although somebody may be signed in. The next
+    /// one tries again.
+    private(set) var startProblem: (any Error)?
     private(set) var connection: Connection?
     /// The username the server knows, once it has told.
     private(set) var account: String?
@@ -95,14 +100,20 @@ final class AppModel {
     }
 
     /// Picks up where the last launch ended. Whoever comes later waits for the
-    /// same start: a scene, a background task and an intent can all ask.
+    /// same start: a scene, a background task and an intent can all ask. Does
+    /// nothing once it is known whether somebody is signed in.
     func start() async {
-        let start = starting ?? Task { await performStart() }
+        guard state == .starting else { return }
+        let start = starting ?? Task {
+            await performStart()
+            starting = nil
+        }
         starting = start
         await start.value
     }
 
     private func performStart() async {
+        startProblem = nil
         account = defaults.string(forKey: SettingKey.account)
         let wasSignedIn = defaults.bool(forKey: SettingKey.wasSignedIn)
         do {
@@ -110,6 +121,8 @@ final class AppModel {
             // An unreadable Keychain says nothing about the sign-in.
             let isSignedIn = (try? await connection.session.isSignedIn) ?? wasSignedIn
             state = isSignedIn ? .signedIn : wasSignedIn ? .expired : .signedOut
+        } catch where mayBeSignedIn(error, wasSignedIn: wasSignedIn) {
+            startProblem = error
         } catch {
             state = .signedOut
         }
@@ -118,8 +131,25 @@ final class AppModel {
         }
     }
 
+    /// Whether a start that failed with `error` says nothing about the sign-in.
+    private func mayBeSignedIn(_ error: any Error, wasSignedIn: Bool) -> Bool {
+        var hasTokens = false
+        do {
+            hasTokens = try tokenStorage.load() != nil
+        } catch AuthError.keychain(status: errSecInteractionNotAllowed, detail: _) {
+            // Before the first unlock the settings may be missing just as well.
+            return true
+        } catch {}
+        switch error {
+        // Only the sign-in screen can change that.
+        case AuthError.invalidConfiguration, APIError.invalidConfiguration: return false
+        default: return wasSignedIn || hasTokens
+        }
+    }
+
     /// Fetches the little that is shown outside the screens.
     func activate() async {
+        uploads.loadLeftOver()
         await start()
         guard state == .signedIn, let connection else { return }
         if account == nil, let me = try? await connection.client.send(API.Me.get()),
@@ -175,6 +205,9 @@ final class AppModel {
     /// The same account goes on where it was when its sign-in ended. Another
     /// one starts as after a sign-out.
     func signIn(authenticate: (URL) async throws -> URL) async throws {
+        // A start that ends later would replace the new connection and state.
+        await start()
+        if state == .starting, let startProblem { throw startProblem }
         let before = connection?.id
         let oidc = try makeOIDCClient()
         let received = try await oidc.signIn(authenticate: authenticate)
@@ -302,6 +335,12 @@ final class AppModel {
         var values = URLResourceValues()
         values.isExcludedFromBackup = true
         try directory.setResourceValues(values)
-        return try await FitStore.open(at: directory.appending(path: "cache.store"))
+        let file = directory.appending(path: "cache.store")
+        // `FitStore` replaces what it cannot open, but before the first unlock
+        // nothing is wrong with it.
+        do {
+            try FileHandle(forReadingFrom: file).close()
+        } catch where error.isNoSuchFile {}
+        return try await FitStore.open(at: file)
     }
 }

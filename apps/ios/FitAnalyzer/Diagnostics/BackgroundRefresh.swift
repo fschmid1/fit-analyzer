@@ -48,9 +48,12 @@ enum BackgroundRefresh {
     }
 
     /// Completes the time exactly once, also when iOS takes it back while the
-    /// work does not react to being cancelled.
+    /// work does not react to being cancelled. `cancelNext` is for tests.
     @MainActor @discardableResult
-    static func run(_ time: some BackgroundTime, of app: AppModel, defaults: UserDefaults = .standard) -> Task<Void, Never> {
+    static func run(
+        _ time: some BackgroundTime, of app: AppModel, defaults: UserDefaults = .standard,
+        cancelNext: @escaping () -> Void = BackgroundRefresh.cancel
+    ) -> Task<Void, Never> {
         let start = ContinuousClock.now
         var isOver = false
         func finish(_ outcome: String, success: Bool) {
@@ -64,12 +67,19 @@ enum BackgroundRefresh {
         EventLog.record("started, did not finish", key: LogKey.refreshLastRun, defaults: defaults)
         let work = Task {
             await app.start()
-            guard app.state == .signedIn else {
-                if app.state == .signedOut { cancel() }
-                return finish("not signed in", success: true)
+            switch app.state {
+            case .signedIn:
+                await app.updateFeatures(.background)
+                finish("finished", success: true)
+            case .starting:
+                // The next run tries again.
+                finish("could not start", success: false)
+            case .signedOut:
+                cancelNext()
+                finish("not signed in", success: true)
+            case .expired:
+                finish("not signed in", success: true)
             }
-            await app.updateFeatures(.background)
-            finish("finished", success: true)
         }
         time.onExpiration {
             work.cancel()
