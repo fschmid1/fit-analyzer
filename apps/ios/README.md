@@ -42,6 +42,17 @@ xcodegen generate        # FitAnalyzer.xcodeproj, to open in Xcode
 
 The `.xcodeproj` is generated and git-ignored; change `project.yml` instead.
 
+## Release
+
+A push to `main` that changes `apps/ios` runs the package tests, builds the
+`.ipa` and publishes it as a GitHub release (`.github/workflows/ios.yml`). To
+start one by hand, run that workflow on `main`. The newest build is always at:
+
+    https://github.com/fschmid1/fit-analyzer/releases/latest/download/FitAnalyzer.ipa
+
+The version comes from `project.yml`; the build number is the number of commits.
+Other releases in this repository must not be marked "latest", or the link breaks.
+
 ## Test
 
 ```bash
@@ -166,7 +177,8 @@ Traefik labels, for a router without the Authentik middleware:
 - [ ] Install [Sideloadly](https://sideloadly.io) on the Mac and connect the
       iPhone by USB. In Finder: select the phone > General > **Show this iPhone
       when on Wi-Fi**.
-- [ ] Drag in `build/FitAnalyzer.ipa`, enter the Apple ID, and turn on
+- [ ] Drag in the `.ipa` of the [newest release](#release) or your own
+      `build/FitAnalyzer.ipa`, enter the Apple ID, and turn on
       **automatic refresh**. Do **not** pick an option that removes PlugIns: the
       widget is one.
 - [ ] On the phone: Settings > Privacy & Security > **Developer Mode** on, then
