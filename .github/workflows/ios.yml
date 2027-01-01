@@ -1,0 +1,85 @@
+name: Build and Release iOS App
+
+on:
+  push:
+    branches: [main]
+    paths: ["apps/ios/**", ".github/workflows/ios.yml"]
+  pull_request:
+    paths: ["apps/ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  # A newer push replaces a pull request's run, but never stops a release.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: apps/ios/scripts/test.sh --packages
+
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    outputs:
+      version: ${{ steps.build.outputs.version }}
+      number: ${{ steps.build.outputs.number }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The build number is the number of commits.
+          fetch-depth: 0
+
+      - run: brew install xcodegen
+
+      - name: Build the .ipa
+        id: build
+        run: |
+          export BUILD_NUMBER=$(git rev-list --count HEAD)
+          apps/ios/scripts/build-ipa.sh
+          plist=apps/ios/build/FitAnalyzer.xcarchive/Products/Applications/FitAnalyzer.app/Info.plist
+          echo "version=$(plutil -extract CFBundleShortVersionString raw "$plist")" >> "$GITHUB_OUTPUT"
+          echo "number=$(plutil -extract CFBundleVersion raw "$plist")" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FitAnalyzer-ipa
+          path: apps/ios/build/FitAnalyzer.ipa
+          if-no-files-found: error
+
+  release:
+    needs: [test, build]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.build.outputs.version }}
+      NUMBER: ${{ needs.build.outputs.number }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: FitAnalyzer-ipa
+
+      # The file name stays the same, so releases/latest/download/FitAnalyzer.ipa
+      # always gives the newest build.
+      - name: Publish the release
+        run: |
+          tag="ios-v$VERSION-$NUMBER"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" FitAnalyzer.ipa --clobber
+          else
+            gh release create "$tag" FitAnalyzer.ipa \
+              --target "$GITHUB_SHA" \
+              --title "iOS $VERSION ($NUMBER)" \
+              --notes "Built from $GITHUB_SHA. Not signed for a device: install it with Sideloadly." \
+              --latest
+          fi

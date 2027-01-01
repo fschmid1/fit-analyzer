@@ -108,7 +108,7 @@ What building it showed, for the later phases:
 
 - A FIT upload always becomes its own row, so the app must not repeat one whose outcome it does not know.
 - Posting to analyze after the run ended starts a new one, so a client that lost its connection could start an analysis nobody asked for. Phase 2 therefore added `GET /api/trainer/analyze/:activityId`, which only attaches, and `DELETE`, which stops the run.
-- CI runs on Linux. It checks the server side of the contract fixtures; the Swift tests run only on a Mac, with `apps/ios/scripts/test.sh`.
+- CI checks the server side of the contract fixtures on Linux, and runs the Swift package tests on a Mac when `apps/ios` changes. The app tests run only locally, with `apps/ios/scripts/test.sh`.
 
 ## Phase 2: feature parity with the web app
 
