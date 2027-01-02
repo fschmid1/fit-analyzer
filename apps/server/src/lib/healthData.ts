@@ -21,11 +21,12 @@ import {
  */
 
 /**
- * Apple recomputes its resting heart rate through the day, and it drifts
- * upwards. The average while asleep stays put, so it comes first.
+ * Apple's own value, so that the app agrees with Apple Health. The average
+ * while asleep is a different figure, often some beats higher. It only stands
+ * in on days without Apple's.
  */
 function restingHeartRate(day: HealthDay): number | null {
-	return day.sleepHeartRate ?? day.restingHeartRate;
+	return day.restingHeartRate ?? day.sleepHeartRate;
 }
 
 function summarizeMorningHeartRate(
