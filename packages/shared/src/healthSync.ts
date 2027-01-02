@@ -25,9 +25,9 @@ export interface HealthSyncSleep {
 export interface HealthSyncDay {
 	/** YYYY-MM-DD */
 	date: string;
-	/** Apple's own resting heart rate. */
+	/** Apple's own resting heart rate, the one the app shows. */
 	restingHeartRate: number | null;
-	/** Average heart rate while asleep, which the app prefers as resting HR. */
+	/** Average heart rate while asleep. Stands in for a missing resting HR. */
 	sleepHeartRate: number | null;
 	/** Lowest heart rate in the 30 minutes after waking. */
 	morningHeartRate: number | null;

@@ -1695,8 +1695,8 @@
 			"readiness": {
 				"asOf": "2026-03-14",
 				"rhr": {
-					"current": 48,
-					"trend7d": 48,
+					"current": 52,
+					"trend7d": 52,
 					"status": "normal"
 				},
 				"hrv": {

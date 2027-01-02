@@ -205,11 +205,16 @@ describe("uploading days from Apple Health", () => {
 		});
 	});
 
-	it("shows the heart rate asleep as resting heart rate, else Apple's", async () => {
+	it("shows Apple's resting heart rate, else the one asleep", async () => {
 		await accepted({
 			days: [
-				{ date: "2026-12-15", restingHeartRate: 60, sleepHeartRate: 50 },
-				{ date: "2026-12-16", restingHeartRate: 54, morningHeartRate: 47 },
+				{ date: "2026-12-15", sleepHeartRate: 50 },
+				{
+					date: "2026-12-16",
+					restingHeartRate: 54,
+					sleepHeartRate: 60,
+					morningHeartRate: 47,
+				},
 			],
 		});
 		const { history, health } = await stats();
