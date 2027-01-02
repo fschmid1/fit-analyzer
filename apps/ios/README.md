@@ -44,9 +44,10 @@ The `.xcodeproj` is generated and git-ignored; change `project.yml` instead.
 
 ## Release
 
-A push to `main` that changes `apps/ios` runs the package tests, builds the
-`.ipa` and publishes it as a GitHub release (`.github/workflows/ios.yml`). To
-start one by hand, run that workflow on `main`. The newest build is always at:
+Nothing runs by itself: a push or pull request starts no iOS checks or builds.
+To make a release, run the workflow `.github/workflows/ios.yml` by hand on
+`main`. It runs the package tests, builds the `.ipa` and publishes it as a GitHub
+release. The newest release is always at:
 
     https://github.com/fschmid1/fit-analyzer/releases/latest/download/FitAnalyzer.ipa
 
